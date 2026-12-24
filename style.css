@@ -63,13 +63,14 @@ a { color: var(--primary); font-weight: 700; }
 
 /* ───────── 배경 장식 ───────── */
 .bg-deco { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
-.deco { position: absolute; font-size: 46px; opacity: 0.13; animation: floatDeco 9s ease-in-out infinite; user-select: none; }
-.d1 { color: var(--red); top: 14%; left: 4%; }
-.d2 { color: var(--blue); top: 56%; left: 8%; font-size: 38px; animation-delay: -2s; }
-.d3 { color: var(--amber); top: 22%; right: 6%; animation-delay: -4s; }
-.d4 { color: var(--green); top: 68%; right: 9%; font-size: 40px; animation-delay: -6s; }
-.d5 { color: var(--blue); bottom: 6%; left: 42%; font-size: 30px; animation-delay: -1s; }
-.d6 { color: var(--red); top: 40%; right: 2%; font-size: 26px; animation-delay: -7s; }
+/* v1.3: 배경 장식도 유니코드 도형 대신 CSS로만 그림 */
+.deco { position: absolute; width: 42px; height: 42px; background: currentColor; opacity: 0.13; animation: floatDeco 9s ease-in-out infinite; user-select: none; }
+.d1 { color: var(--red); top: 14%; left: 4%; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.d2 { color: var(--blue); top: 56%; left: 8%; width: 34px; height: 34px; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); animation-delay: -2s; }
+.d3 { color: var(--amber); top: 22%; right: 6%; border-radius: 50%; animation-delay: -4s; }
+.d4 { color: var(--green); top: 68%; right: 9%; width: 36px; height: 36px; border-radius: 7px; animation-delay: -6s; }
+.d5 { color: var(--blue); bottom: 6%; left: 42%; width: 26px; height: 26px; clip-path: polygon(50% 0, 100% 100%, 0 100%); animation-delay: -1s; }
+.d6 { color: var(--red); top: 40%; right: 2%; width: 22px; height: 22px; border-radius: 50%; animation-delay: -7s; }
 @keyframes floatDeco {
   0%, 100% { transform: translateY(0) rotate(0deg); }
   50% { transform: translateY(-16px) rotate(10deg); }
@@ -435,9 +436,12 @@ main { position: relative; z-index: 1; width: min(1160px, 100%); margin: 0 auto;
   font-size: clamp(18px, 2.4vw, 25px); line-height: 1.25; letter-spacing: -0.3px; word-break: keep-all; overflow-wrap: anywhere;
   transition: transform 0.12s, filter 0.15s, box-shadow 0.15s; box-shadow: 0 7px 0 var(--tile-dark, rgba(0, 0, 0, 0.3)), 0 12px 22px rgba(30, 45, 90, 0.16);
 }
+/* v1.3: 보기 배지(숫자 1·2·3·4·5) — 어느 기기에서도 똑같은 정사각 크기 */
 .answer-tile .shape {
-  flex: 0 0 auto; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 14px;
-  background: rgba(255, 255, 255, 0.22); font-size: 30px; line-height: 1;
+  flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center;
+  width: 52px; height: 52px; min-width: 52px; padding: 0; border-radius: 14px;
+  background: rgba(255, 255, 255, 0.22); font-size: 30px; font-weight: 900; line-height: 1;
+  font-family: inherit; font-variant-numeric: tabular-nums; text-align: center;
 }
 .answer-tile .opt-text { flex: 1 1 auto; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.18); }
 .answer-tile:not(.static):not(:disabled):hover { filter: brightness(1.07); transform: translateY(-2px); }
@@ -469,7 +473,7 @@ main { position: relative; z-index: 1; width: min(1160px, 100%); margin: 0 auto;
 .dist-row { display: grid; grid-template-columns: minmax(140px, 36%) minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 16px; border: 2px solid transparent; transition: background 0.2s; }
 .dist-row.correct { background: #effcf1; border-color: #a6e7b0; }
 .dist-label { display: flex; align-items: center; gap: 9px; min-width: 0; }
-.opt-badge { flex: 0 0 auto; display: inline-grid; place-items: center; width: 38px; height: 38px; border-radius: 11px; color: #fff; font-size: 19px; font-weight: 900; }
+.opt-badge { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; min-width: 38px; padding: 0; border-radius: 11px; color: #fff; font-size: 19px; font-weight: 900; line-height: 1; font-family: inherit; font-variant-numeric: tabular-nums; text-align: center; }
 .opt-badge.c-red, .dist-bar.c-red { background: linear-gradient(180deg, #f23b58, #d8153a); }
 .opt-badge.c-blue, .dist-bar.c-blue { background: linear-gradient(180deg, #2f82e8, #0f5fc2); }
 .opt-badge.c-amber, .dist-bar.c-amber { background: linear-gradient(180deg, #f2a81e, #d48500); }
@@ -496,7 +500,7 @@ main { position: relative; z-index: 1; width: min(1160px, 100%); margin: 0 auto;
 .exp-answer-card.c-green { background: linear-gradient(160deg, #3aa521, #1d6f08); }
 .exp-answer-card .card-label { color: rgba(255, 255, 255, 0.82); }
 .answer-reveal { display: flex; align-items: center; gap: 12px; background: rgba(255, 255, 255, 0.18); border-radius: 18px; padding: 14px 16px; font-size: clamp(20px, 2.6vw, 28px); font-weight: 900; word-break: keep-all; overflow-wrap: anywhere; }
-.answer-reveal .shape { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 12px; background: rgba(255, 255, 255, 0.25); font-size: 28px; flex: 0 0 auto; }
+.answer-reveal .shape { display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; min-width: 48px; padding: 0; border-radius: 12px; background: rgba(255, 255, 255, 0.25); font-size: 28px; font-weight: 900; line-height: 1; flex: 0 0 auto; font-family: inherit; font-variant-numeric: tabular-nums; text-align: center; }
 .exp-prompt-small { font-size: 14.5px; font-weight: 600; line-height: 1.6; color: rgba(255, 255, 255, 0.92); }
 .exp-prompt-small b { display: inline-block; margin-right: 6px; background: rgba(255, 255, 255, 0.22); padding: 1px 8px; border-radius: 999px; font-size: 12px; }
 .exp-body { display: flex; flex-direction: column; gap: 12px; }
@@ -505,7 +509,8 @@ main { position: relative; z-index: 1; width: min(1160px, 100%); margin: 0 auto;
 .exp-media { display: flex; flex-direction: column; gap: 10px; align-items: center; }
 .exp-card { display: flex; flex-direction: column; gap: 12px; }
 .exp-answer-line { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 17px; font-weight: 900; }
-.answer-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 14px; border-radius: 999px; color: #fff; font-weight: 900; font-size: 15px; }
+.answer-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 14px; border-radius: 999px; color: #fff; font-weight: 900; font-size: 15px; line-height: 1.2; }
+.answer-chip .chip-num { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; min-width: 22px; padding: 0; border-radius: 7px; background: rgba(0, 0, 0, 0.22); font-size: 13px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
 .answer-chip.c-red { background: var(--red); }
 .answer-chip.c-blue { background: var(--blue); }
 .answer-chip.c-amber { background: var(--amber); }
@@ -693,7 +698,7 @@ main { position: relative; z-index: 1; width: min(1160px, 100%); margin: 0 auto;
 .opt-edit-grid { display: flex; flex-direction: column; gap: 8px; }
 .opt-edit { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 14px; border: 2px solid transparent; background: #f7f9fe; }
 .opt-edit.is-correct { border-color: #22c55e; background: #f2fcf4; }
-.opt-symbol { flex: 0 0 auto; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 11px; color: #fff; font-weight: 900; font-size: 19px; }
+.opt-symbol { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; min-width: 40px; padding: 0; border-radius: 11px; color: #fff; font-weight: 900; font-size: 19px; line-height: 1; font-family: inherit; font-variant-numeric: tabular-nums; text-align: center; }
 .opt-edit.c-red .opt-symbol { background: var(--red); }
 .opt-edit.c-blue .opt-symbol { background: var(--blue); }
 .opt-edit.c-amber .opt-symbol { background: var(--amber); }
@@ -817,9 +822,9 @@ main { position: relative; z-index: 1; width: min(1160px, 100%); margin: 0 auto;
   .mode-icon { width: 52px; height: 52px; font-size: 25px; border-radius: 16px; }
   .mode-title { font-size: 18.5px; }
   .answer-tile { min-height: 84px; padding: 12px 14px; gap: 10px; }
-  .answer-tile .shape { width: 42px; height: 42px; font-size: 24px; }
+  .answer-tile .shape { width: 42px; height: 42px; min-width: 42px; font-size: 24px; }
   .answer-tile.ox-tile { min-height: 104px; }
-  .answer-tile.ox-tile .shape { width: 54px; height: 54px; font-size: 34px; }
+  .answer-tile.ox-tile .shape { width: 54px; height: 54px; min-width: 54px; font-size: 34px; }
   .dist-row { grid-template-columns: minmax(0, 1fr) auto; }
   .dist-row .dist-label { grid-column: 1 / 2; }
   .dist-row .dist-count { grid-column: 2 / 3; grid-row: 1; }
@@ -1013,7 +1018,7 @@ body[data-screen="teacher"] #toast-root { bottom: 86px; }
    · 발표 도우미 플로팅 버튼 · 캡슐 추첨 오버레이
    ═══════════════════════════════════════════════════════════ */
 
-/* ───────── 5지 선택형 (보라색 ★) ───────── */
+/* ───────── 5지 선택형 (보라색 · 숫자 5) ───────── */
 .answer-tile.c-purple { background: linear-gradient(180deg, #b06bf5, #7e22ce); --tile-dark: #5b1797; }
 .opt-badge.c-purple, .dist-bar.c-purple { background: linear-gradient(180deg, #b06bf5, #7e22ce); }
 .opt-edit.c-purple .opt-symbol { background: #7e22ce; }
@@ -1138,7 +1143,7 @@ div.order-item { cursor: default; }
 .order-reset { margin-left: auto; }
 .match-edit-grid, .order-edit-grid { display: flex; flex-direction: column; gap: 8px; }
 .match-edit-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; padding: 6px 8px; border-radius: 14px; background: #f7f9fe; }
-.match-edit-row .opt-symbol { width: 34px; height: 34px; border-radius: 10px; background: var(--blue); font-size: 15px; }
+.match-edit-row .opt-symbol { width: 34px; height: 34px; min-width: 34px; border-radius: 10px; background: var(--blue); font-size: 15px; }
 .match-edit-row .input { min-height: 44px; padding: 7px 10px; }
 .pair-tilde { font-size: 18px; font-weight: 900; color: var(--muted); }
 .order-edit-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 14px; background: #f7f9fe; }
@@ -1289,3 +1294,30 @@ div.order-item { cursor: default; }
 
 /* v1.2: 발표자 추첨 중에도 토스트가 보이도록 오버레이 위로 */
 #toast-root { z-index: 110; }
+
+/* ═══════════════════════════════════════════════════════════
+   Quizkiz v1.3 추가 기능
+   · AI 출제 문항 수 직접 입력(1~50) + 빠른 선택 5/10/15
+   · 선택형 보기 숫자 배지 1·2·3·4·5 (기기별 크기 균일)
+   · 제한 시간 기본 규칙(기본 30초 · 긴 문제 60초)
+   ═══════════════════════════════════════════════════════════ */
+
+/* ───────── AI 출제 문항 수 직접 입력 ───────── */
+.ai-count-field { flex: 1 1 100%; min-width: 0; }
+.ai-count-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ai-count-chips { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.ai-count-custom { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 800; color: var(--ink-2); white-space: nowrap; }
+.ai-count-custom .input { width: 82px; min-height: 40px; padding: 4px 8px; text-align: center; font-weight: 900; font-size: 16px; font-variant-numeric: tabular-nums; }
+.ai-count-custom .input.invalid { border-color: #e11d48; background: #fff1f3; color: #b3122c; }
+.ai-count-hint { margin-top: 0; }
+.ai-count-hint.warn { color: #b3122c; font-weight: 800; }
+@media (max-width: 640px) {
+  .ai-count-field { flex: 1 1 100%; }
+  .ai-count-custom .input { width: 74px; }
+}
+
+/* ───────── 숫자 배지(1~5) 공통: 고정 정사각 + 가운데 정렬 ───────── */
+.opt-badge, .opt-symbol, .answer-tile .shape, .answer-reveal .shape {
+  box-sizing: border-box;
+  font-feature-settings: "tnum";
+}

@@ -1,11 +1,13 @@
 /* ═══════════════════════════════════════════════════════════════════
-   Quizkiz (퀴즈키즈) · app.js  (Version 1.2)
+   Quizkiz (퀴즈키즈) · app.js  (Version 1.3)
    ───────────────────────────────────────────────────────────────────
    · 홈 / 수업용(교사 진행) / 학생 참가 / 반복 모드 / 문제 편집기
    · v1.1: 2단계 문제 흐름(intro 설명 시간 → question 풀이), 상단 PIN 바,
      중간 참여, 🏆 현재 순위 보기, 하단 실시간 1~5등 바, 멀티 퀴즈 보관함
    · v1.2: 초1~고3 학년 · 5단계 난이도, 🎤 발표 도우미(캡슐 추첨),
      문제 유형 7종(선택형 4/5지 · OX · 선잇기형 · 서술형 · 빈칸형 · 발표형 · 순서형)
+   · v1.3: AI 출제 문항 수 직접 입력(1~50), 선택형 보기 숫자 배지(1·2·3·4·5),
+     제한 시간 기본 규칙(기본 30초 · 긴 문제 60초), Gemini 출제 최적화 프롬프트
    · 실시간 동기화: Firebase Realtime Database(설정 시) 또는
      로컬 데모 모드(BroadcastChannel + localStorage)
    · Web Audio 5단계 배경음악 + 효과음, CSV(UTF-8 BOM), 포디움·컨페티
@@ -14,7 +16,7 @@
   'use strict';
 
   /* ───────────────────────── 상수 & 유틸 ───────────────────────── */
-  const APP_VERSION = '1.2.0'; // Quizkiz v1.2
+  const APP_VERSION = '1.3.0'; // Quizkiz v1.3
   const QUIZ_KEY = 'quizkiz.quiz.v1';
   const LIBRARY_KEY = 'quizkiz.library.v1';
   const SETTINGS_KEY = 'quizkiz.settings.v1';
@@ -26,13 +28,16 @@
 
   const DEFAULT_SETTINGS = { shuffleQuestions: false, shuffleOptions: false, bgmLevel: 2, liveTop5: true };
 
+  // v1.3: 보기 기호를 숫자 1·2·3·4·5로 통일 (색 구분은 유지 → 색약 접근성 + 기기별 크기 균일)
   const CHOICE_STYLES = [
-    { shape: '▲', cls: 'c-red' },
-    { shape: '◆', cls: 'c-blue' },
-    { shape: '●', cls: 'c-amber' },
-    { shape: '■', cls: 'c-green' },
-    { shape: '★', cls: 'c-purple' },
+    { shape: '1', cls: 'c-red' },
+    { shape: '2', cls: 'c-blue' },
+    { shape: '3', cls: 'c-amber' },
+    { shape: '4', cls: 'c-green' },
+    { shape: '5', cls: 'c-purple' },
   ];
+  const AI_COUNT_MIN = 1;
+  const AI_COUNT_MAX = 50;
   const OX_STYLES = [
     { shape: 'O', cls: 'c-blue' },
     { shape: 'X', cls: 'c-red' },
@@ -820,7 +825,7 @@
       acceptedAnswers: acceptedAnswers,
       items: items,
       answerOrder: answerOrder,
-      timeLimit: type === 'present' ? 0 : clamp(Math.round(num(r.timeLimit != null ? r.timeLimit : (r.time != null ? r.time : r.seconds), 20)), 5, 120),
+      timeLimit: type === 'present' ? 0 : clamp(Math.round(num(r.timeLimit != null ? r.timeLimit : (r.time != null ? r.time : r.seconds), 30)), 5, 120),
       points: type === 'present' ? 0 : clamp(Math.round(num(r.points != null ? r.points : r.score, 1000) / 10) * 10, 100, 10000),
       image: String(r.image != null ? r.image : (r.imageUrl || '')).trim(),
       youtubeUrl: youtubeUrl.trim(),
@@ -907,7 +912,7 @@
 
   /* ───────────────────────── AI 출제 통로 (PDF·자료 → Quizkiz) ───────────────────────── */
   function buildAiPrompt(count, grade, difficulty) {
-    const n = Number(count) || 10;
+    const n = clamp(Math.round(Number(count) || 10), AI_COUNT_MIN, AI_COUNT_MAX);
     let g = '', d = '';
     const gRaw = String(grade == null ? '' : grade).trim();
     if (difficulty != null) {
@@ -931,27 +936,33 @@
     return [
       "당신은 대한민국 초·중·고등학교 교실에서 쓸 퀴즈를 만드는 '출제 도우미'입니다.",
       '',
-      '첨부한 자료(교과서 PDF·전자책 페이지·수업 자료·그림)를 꼼꼼히 읽고, 아래 조건에 맞는 퀴즈를 만들어 주세요.',
+      '첨부한 자료(교과서 PDF·전자책 페이지·주석교과서·수업 자료·그림)를 꼼꼼히 읽고, 아래 조건에 맞는 퀴즈를 만들어 주세요.',
       '',
       '[출제 조건]',
-      '- 문제 수: 정확히 ' + n + '문제',
+      '- 문제 수: 정확히 ' + n + '문제 (전체 문제가 딱 ' + n + '개여야 합니다)',
       '- 대상 학년: ' + g + ' (선택 가능: ' + GRADES.join(', ') + ')',
       '- 난이도: ' + d + ' (선택 가능: ' + DIFFICULTIES.join(', ') + ')',
       '- 문제 유형: 아래 7가지 중 자료와 학년에 맞게 골라 섞어 주세요.',
-      '  · mc(선택형): 보기 4개 또는 5개 + answerIndex',
+      '  · choice(선택형): 보기 4개 또는 5개 + answerIndex',
       '  · ox(OX): 맞으면 O, 틀리면 X',
       '  · match(선잇기형): pairs 3~5쌍 { "left": "...", "right": "..." }',
       '  · short(서술형): 주관식 입력 + acceptedAnswers(정답으로 인정할 답 여러 개)',
       '  · blank(빈칸형): 질문에 * (또는 초성 ㅅㄱㅅㄱ)로 빈칸을 두고 acceptedAnswers 여러 개',
       '  · present(발표형): 정답·점수 없이 말로 발표·토의하는 문제',
       '  · order(순서형): items 3~6개 + 정답 순서 answerOrder(항목 번호 0부터)',
-      '- 모든 문제는 첨부 자료에 근거해야 하며, 자료에 없는 내용을 지어내지 마세요.',
+      '- 모든 문제는 첨부 자료(교과서·주석교과서)에 근거해야 하며, 자료에 없는 내용을 지어내지 마세요.',
       '- 자료 전체 범위에서 고르게 출제하고, 선택형 보기에는 그럴듯한 오답을 넣어 주세요.',
       '',
+      '[제한 시간(timeLimit) 규칙 — 꼭 지켜 주세요]',
+      '- 기본 30초: OX, 짧은 선택형, 짧은 빈칸형·서술형',
+      '- 60초: 선지가 길거나 읽기·조작량이 많은 문제 — 긴 지문·긴 보기 선택형, 선잇기형(match), 순서형(order), 생각할 시간이 필요한 서술형',
+      '- 발표형(present)은 0',
+      '',
       '[출력 형식 — 꼭 지켜 주세요]',
-      '- 오직 하나의 JSON 객체만 출력하세요. 인사말, 설명글, 마크다운 코드 블록(```)을 붙이지 마세요.',
+      '- JSON 코드 블록 1개만 출력하세요. 그 안에 JSON 객체 하나만 넣고, 앞뒤 인사말·설명은 최소화하세요(가능하면 쓰지 마세요).',
       '- 모든 글은 한국어로 쓰세요. 키 이름은 아래 예시와 똑같이 쓰세요.',
       '',
+      '```json',
       '{',
       '  "title": "퀴즈 제목 (예: 4학년 과학 2단원 — 물의 상태 변화)",',
       '  "description": "퀴즈 한 줄 소개",',
@@ -959,26 +970,26 @@
       '  "difficulty": "' + d + '",',
       '  "questions": [',
       '    {',
-      '      "type": "mc",',
-      '      "question": "질문 문장",',
+      '      "type": "choice",',
+      '      "question": "질문 문장 (짧은 선택형 · 30초)",',
       '      "options": ["보기1", "보기2", "보기3", "보기4"],',
       '      "answerIndex": 0,',
-      '      "timeLimit": 20,',
+      '      "timeLimit": 30,',
       '      "points": 1000,',
       '      "imageUrl": "",',
       '      "youtubeUrl": "",',
       '      "youtubeStart": 0,',
-      '      "explanation": "정답인 이유를 학생 눈높이로 2~3문장 설명",',
+      '      "explanation": "정답인 이유를 학생 눈높이로 2~3문장 설명 (자료 근거)",',
       '      "explanationImageUrl": "",',
       '      "explanationYoutubeUrl": "",',
       '      "explanationYoutubeStart": 0',
       '    },',
       '    {',
-      '      "type": "mc",',
-      '      "question": "보기가 5개인 선택형 질문(선택)",',
+      '      "type": "choice",',
+      '      "question": "보기가 5개이고 선지가 긴 선택형 질문 (60초)",',
       '      "options": ["보기1", "보기2", "보기3", "보기4", "보기5"],',
       '      "answerIndex": 4,',
-      '      "timeLimit": 20,',
+      '      "timeLimit": 60,',
       '      "points": 1000,',
       '      "explanation": "정답인 이유 설명"',
       '    },',
@@ -987,7 +998,7 @@
       '      "question": "맞으면 O, 틀리면 X인 문장",',
       '      "options": ["O", "X"],',
       '      "answerIndex": 0,',
-      '      "timeLimit": 10,',
+      '      "timeLimit": 30,',
       '      "points": 1000,',
       '      "explanation": "정답인 이유 설명"',
       '    },',
@@ -999,15 +1010,15 @@
       '        { "left": "증발", "right": "물이 수증기로 변하는 과정" },',
       '        { "left": "응결", "right": "수증기가 물방울로 변하는 과정" }',
       '      ],',
-      '      "timeLimit": 30,',
+      '      "timeLimit": 60,',
       '      "points": 1000,',
       '      "explanation": "각 낱말의 뜻을 떠올려 짝지어 보세요."',
       '    },',
       '    {',
       '      "type": "short",',
-      '      "question": "우리나라에서 일어난 3·1 운동이 일어난 날짜를 쓰세요.",',
+      '      "question": "생각할 시간이 필요한 서술형 질문 (60초)",',
       '      "acceptedAnswers": ["삼일운동", "31운동", "31 운동", "삼일 운동"],',
-      '      "timeLimit": 25,',
+      '      "timeLimit": 60,',
       '      "points": 1000,',
       '      "explanation": "여러 표현 중 하나만 써도 정답으로 인정해요."',
       '    },',
@@ -1015,7 +1026,7 @@
       '      "type": "blank",',
       '      "question": "김부식이 쓴 역사서는 ****이다.",',
       '      "acceptedAnswers": ["삼국사기", "삼국 사기"],',
-      '      "timeLimit": 20,',
+      '      "timeLimit": 30,',
       '      "points": 1000,',
       '      "explanation": "빈칸에는 삼국사기가 들어가요."',
       '    },',
@@ -1033,30 +1044,32 @@
       '      "question": "물의 상태 변화를 일어나는 순서대로 나열하세요.",',
       '      "items": ["물", "수증기", "구름", "비"],',
       '      "answerOrder": [0, 1, 2, 3],',
-      '      "timeLimit": 30,',
+      '      "timeLimit": 60,',
       '      "points": 1000,',
       '      "explanation": "물이 증발해 수증기가 되고, 구름이 되어 비로 내려와요."',
       '    }',
       '  ]',
       '}',
+      '```',
       '',
       '[규칙]',
-      '1. type 값은 "mc", "ox", "match", "short", "blank", "present", "order" 중 하나만 쓰세요.',
-      '2. mc(선택형): options는 4개 또는 5개이고 서로 다른 내용이어야 합니다. answerIndex는 0부터 시작하는 정답 보기 번호(0~3 또는 0~4)입니다.',
+      '1. type 값은 "choice", "ox", "match", "short", "blank", "present", "order" 중 하나만 쓰세요. ("mc"도 선택형으로 인식돼요)',
+      '2. choice(선택형): options는 4개 또는 5개이고 서로 다른 내용이어야 합니다. answerIndex는 0부터 시작하는 정답 보기 번호(0~3 또는 0~4)입니다.',
       '3. ox: options는 ["O", "X"] 그대로. answerIndex는 0(O, 맞다) 또는 1(X, 아니다).',
-      '4. match(선잇기형): pairs는 3~5쌍이고 각 쌍은 { "left": "...", "right": "..." } 입니다.',
-      '5. short(서술형): acceptedAnswers에 정답으로 인정할 표현을 1개 이상(쉼표로 나열 가능한 변형까지) 넣으세요. 예: ["삼일운동", "31운동", "31 운동", "삼일 운동"].',
-      '6. blank(빈칸형): question 안에 빈칸 자리를 * 여러 개(예: ****) 또는 초성(예: ㅅㄱㅅㄱ)으로 표시하고, acceptedAnswers에 정답을 1개 이상 넣으세요.',
-      '7. present(발표형): 정답이 없는 문제입니다. acceptedAnswers·answerIndex를 넣지 말고, 시간 제한은 0으로 두세요. 점수에도 포함되지 않습니다.',
-      '8. order(순서형): items는 3~6개, answerOrder는 정답 순서대로 items의 번호(0부터 시작)를 나열합니다. 예: items ["물","수증기","구름","비"] → answerOrder [0,1,2,3].',
-      '9. timeLimit: mc는 15~25초, ox는 10초, match·order는 30초, short·blank는 20~25초를 권장합니다. points는 1000으로 통일하세요.',
-      '10. explanation에는 왜 정답인지, 헷갈리는 부분을 반드시 설명하세요.',
-      '11. imageUrl·explanationImageUrl은 정확하고 공개된 이미지 주소가 있을 때만 넣고, 없으면 ""로 두세요.',
-      '12. youtubeUrl·explanationYoutubeUrl은 정확한 유튜브 주소(https://www.youtube.com/watch?v=... 또는 https://youtu.be/...)가 있을 때만 넣고, 없으면 ""로 두세요. youtubeStart는 영상 시작 초(정수, 없으면 0)입니다.',
-      '13. 출력하기 전에 JSON이 유효한지(쉼표·따옴표·괄호) 다시 확인하세요.',
+      '4. match(선잇기형): pairs는 3~5쌍이고 각 쌍은 { "left": "...", "right": "..." } 입니다. timeLimit은 60입니다.',
+      '5. short(서술형): acceptedAnswers에 정답으로 인정할 표현을 1개 이상 넣고, 동의어·띄어쓰기 변형까지 여러 개 만들어 주세요. 예: ["삼일운동", "31운동", "31 운동", "삼일 운동"].',
+      '6. blank(빈칸형): question 안에 빈칸 자리를 * 여러 개(예: ****) 또는 초성(예: ㅅㄱㅅㄱ)으로 표시하고, acceptedAnswers에 정답과 변형을 여러 개 넣으세요.',
+      '7. present(발표형): 정답이 없는 문제입니다. acceptedAnswers·answerIndex를 넣지 말고, timeLimit은 0, points는 0으로 두세요.',
+      '8. order(순서형): items는 3~6개, answerOrder는 정답 순서대로 items의 번호(0부터 시작)를 나열합니다. 예: items ["물","수증기","구름","비"] → answerOrder [0,1,2,3]. timeLimit은 60입니다.',
+      '9. timeLimit: 기본 30초(OX, 짧은 choice, 짧은 blank·short) · 긴 지문이나 긴 보기 choice, match, order, 생각이 필요한 short는 60초 · present는 0. points는 1000으로 통일하세요(present는 0).',
+      '10. grade는 초1~고3 중 하나, difficulty는 기초·기본·보통·응용·심화 중 하나를 top-level에 꼭 넣으세요.',
+      '11. explanation은 교과서·주석교과서·첨부 자료에 근거해 반드시 작성하세요. 왜 정답인지와 헷갈리는 부분을 학생 눈높이로 2~3문장 설명합니다.',
+      '12. 정답 누출 금지: 문제 문장·보기 안에 정답을 그대로 알려 주거나 정답이 드러나는 힌트를 넣지 마세요. 정답과 정답인 이유는 explanation에만 쓰세요.',
+      '13. imageUrl·explanationImageUrl은 정확하고 공개된 이미지 주소가 있을 때만 넣고, 없으면 ""로 두세요.',
+      '14. youtubeUrl·explanationYoutubeUrl은 정확한 유튜브 주소(https://www.youtube.com/watch?v=... 또는 https://youtu.be/...)가 있을 때만 넣고, 없으면 ""로 두세요. youtubeStart는 영상 시작 초(정수, 없으면 0)입니다.',
+      '15. 출력하기 전에 문제 수가 정확히 ' + n + '문제인지, timeLimit이 30/60 규칙에 맞는지, JSON이 유효한지(쉼표·따옴표·괄호) 다시 확인하세요.',
     ].join('\n');
   }
-
   // AI 답변에서 JSON 부분만 안전하게 뽑아내기 (```json 코드 블록·앞뒤 설명글 제거)
   function extractJsonText(input) {
     let s = String(input || '').trim();
@@ -1277,14 +1290,71 @@
     }
   }
 
+  /* ── v1.3: AI 출제 문항 수 직접 입력 (빠른 선택 5/10/15 + 1~50 직접 입력) ── */
+  function clampAiCount(v) {
+    const n = Math.round(Number(v));
+    if (!Number.isFinite(n)) return 10;
+    return clamp(n, AI_COUNT_MIN, AI_COUNT_MAX);
+  }
+  function syncAiCountUI(opts) {
+    const input = $('#ai-count-custom');
+    const hint = $('#ai-count-hint');
+    const chips = $$('[data-ai-count]');
+    if (!input) return;
+    const val = String(input.value).trim();
+    const num = Number(val);
+    const valid = val !== '' && Number.isFinite(num) && Math.floor(num) === num && num >= AI_COUNT_MIN && num <= AI_COUNT_MAX;
+    if (chips.length) chips.forEach(function (b) { b.classList.toggle('active', valid && Number(b.dataset.aiCount) === num); });
+    input.classList.toggle('invalid', !valid);
+    if (hint) {
+      hint.classList.toggle('warn', !valid);
+      if (!valid) {
+        hint.textContent = (val === '')
+          ? '문제 수를 입력해 주세요. 1~50 사이 숫자로 넣을 수 있어요.'
+          : '1~50 사이 숫자로 입력해 주세요. (예: 7, 12, 16, 25)';
+      } else if (opts && opts.clamped) {
+        hint.textContent = '1~50 사이로 맞췄어요 — 정확히 ' + num + '문제로 프롬프트를 만들어요.';
+      } else {
+        hint.textContent = '정확히 ' + num + '문제로 프롬프트를 만들어요. (1~50, 직접 입력 OK)';
+      }
+    }
+  }
+  function setAiCount(n) {
+    const input = $('#ai-count-custom');
+    if (!input) return;
+    const v = clampAiCount(n);
+    input.value = String(v);
+    syncAiCountUI();
+  }
+  function readAiCount() {
+    const input = $('#ai-count-custom');
+    if (!input) return 10;
+    const raw = String(input.value).trim();
+    const num = Number(raw);
+    const valid = raw !== '' && Number.isFinite(num) && num >= AI_COUNT_MIN && num <= AI_COUNT_MAX;
+    if (!valid) {
+      const fixed = clampAiCount(raw === '' ? 10 : num);
+      input.value = String(fixed);
+      syncAiCountUI({ clamped: true });
+      return fixed;
+    }
+    const rounded = Math.round(num);
+    if (rounded !== num) {
+      const fixed = clampAiCount(rounded);
+      input.value = String(fixed);
+      syncAiCountUI({ clamped: true });
+      return fixed;
+    }
+    return clamp(num, AI_COUNT_MIN, AI_COUNT_MAX);
+  }
+
   function copyAiPrompt() {
-    const countSel = $('#ai-count');
+    const count = readAiCount();
     const gradeEl = $('#ai-grade');
     const diffEl = $('#ai-difficulty');
-    const count = countSel ? Number(countSel.value) || 10 : 10;
     const grade = gradeEl ? gradeEl.value : '';
     const difficulty = diffEl ? diffEl.value : '';
-    copyText(buildAiPrompt(count, grade, difficulty), '출제 프롬프트를 복사했어요! AI 채팅에 붙여넣고 PDF·자료를 함께 올려 주세요.');
+    copyText(buildAiPrompt(count, grade, difficulty), '정확히 ' + count + '문제 출제 프롬프트를 복사했어요! AI 채팅에 붙여넣고 PDF·자료를 함께 올려 주세요.');
   }
 
   async function downloadPromptDoc() {
@@ -2258,7 +2328,7 @@
     } else {
       const st = answerStyleFor(q);
       answerLine = '<div class="exp-answer-line"><span class="card-label">정답</span>' +
-        '<span class="answer-chip ' + st.cls + '">' + st.shape + ' ' + esc(correctAnswerLabel(q)) + '</span></div>';
+        '<span class="answer-chip ' + st.cls + '"><span class="chip-num" aria-hidden="true">' + st.shape + '</span>' + esc(correctAnswerLabel(q)) + '</span></div>';
     }
     const promptBlock = q.type === 'blank'
       ? '<p style="font-size:15px;font-weight:700;color:var(--ink-2);line-height:1.55;white-space:pre-wrap">' + esc(transformBlankPrompt(q.prompt)) + '</p>' +
@@ -4411,7 +4481,7 @@
       }).join('') +
       '</div>' +
       '<label class="five-toggle"><input type="checkbox" id="ed-five-toggle"' + (optCount === 5 ? ' checked' : '') + '>' +
-      '<span>5지(선택)</span><small>5번째 보기(★ 보라색)를 추가해요</small></label>' +
+      '<span>5지(선택)</span><small>5번째 보기(보라색 · 숫자 5)를 추가해요</small></label>' +
       '</div>';
 
     const oxBlock =
@@ -4491,7 +4561,7 @@
 
     const timePointsRow = q.type === 'present' ? '' :
       '<div class="form-row two">' +
-      '<label class="field"><span>제한 시간 (초)</span><input id="ed-time" class="input" type="number" min="5" max="120" step="1" value="' + q.timeLimit + '"></label>' +
+      '<label class="field"><span>제한 시간 (초) <small>기본 30 · 긴 문제 60</small></span><input id="ed-time" class="input" type="number" min="5" max="120" step="1" value="' + q.timeLimit + '"></label>' +
       '<label class="field"><span>배점 (점)</span><input id="ed-points" class="input" type="number" min="100" max="10000" step="100" value="' + q.points + '"></label>' +
       '</div>';
 
@@ -4721,7 +4791,7 @@
         q.points = 0;
       }
       if (oldType === 'present' && type !== 'present' && !q.points) q.points = 1000;
-      if (oldType === 'present' && type !== 'present' && q.timeLimit < 5) q.timeLimit = 20;
+      if (oldType === 'present' && type !== 'present' && q.timeLimit < 5) q.timeLimit = 30;
       scheduleSaveQuiz();
       renderEditorList();
       renderEditorForm();
@@ -4810,13 +4880,13 @@
       options: t === 'ox' ? ['O', 'X'] : ['', '', '', ''],
       correctIndex: 0,
       answer: true,
-      timeLimit: t === 'ox' ? 10 : 20,
+      timeLimit: 30,
       points: t === 'present' ? 0 : 1000,
     }, state.quiz.questions.length);
     if (t === 'match' && (!q.pairs || !q.pairs.length)) q.pairs = [{ left: '', right: '' }, { left: '', right: '' }, { left: '', right: '' }];
     if (t === 'order') { q.items = ['', '', '']; q.answerOrder = []; }
     if (t === 'short' || t === 'blank') q.acceptedAnswers = [];
-    if (t === 'present') { q.points = 0; q.timeLimit = 20; }
+    if (t === 'present') { q.points = 0; q.timeLimit = 0; }
     q.id = 'q_' + uid();
     state.quiz.questions.push(q);
     E.selectedId = q.id;
@@ -5197,6 +5267,20 @@
     // AI 출제 통로
     const copyPromptBtn = $('#btn-copy-ai-prompt');
     if (copyPromptBtn) copyPromptBtn.addEventListener('click', copyAiPrompt);
+    // v1.3: 문항 수 빠른 선택(5/10/15) + 직접 입력(1~50)
+    const aiCountInput = $('#ai-count-custom');
+    if (aiCountInput) {
+      aiCountInput.addEventListener('input', function () { syncAiCountUI(); });
+      aiCountInput.addEventListener('change', function () { readAiCount(); });
+      aiCountInput.addEventListener('blur', function () { readAiCount(); });
+      aiCountInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); readAiCount(); }
+      });
+      syncAiCountUI();
+    }
+    $$('[data-ai-count]').forEach(function (btn) {
+      btn.addEventListener('click', function () { setAiCount(Number(btn.dataset.aiCount)); });
+    });
     const openPasteBtn = $('#btn-open-paste');
     if (openPasteBtn) openPasteBtn.addEventListener('click', openAiPasteModal);
     const importAiEl = $('#editor-import-ai');
@@ -5287,6 +5371,10 @@
     // v1.2
     GRADES: GRADES,
     DIFFICULTIES: DIFFICULTIES,
+    // v1.3
+    CHOICE_STYLES: CHOICE_STYLES,
+    AI_COUNT_MIN: AI_COUNT_MIN,
+    AI_COUNT_MAX: AI_COUNT_MAX,
     TYPE_LABELS: TYPE_LABELS,
     detectQuestionType: detectQuestionType,
     transformBlankPrompt: transformBlankPrompt,
