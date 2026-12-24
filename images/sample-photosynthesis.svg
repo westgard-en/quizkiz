@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" role="img" aria-label="식물이 햇빛, 물, 이산화 탄소로 양분을 만드는 광합성 그림">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#d8f1ff"/>
+      <stop offset="1" stop-color="#f6fff0"/>
+    </linearGradient>
+    <radialGradient id="sunGlow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#fff3a8"/>
+      <stop offset="0.65" stop-color="#ffd23f"/>
+      <stop offset="1" stop-color="#ffd23f" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="800" height="450" fill="url(#sky)"/>
+  <!-- sun -->
+  <circle cx="675" cy="82" r="92" fill="url(#sunGlow)"/>
+  <circle cx="675" cy="82" r="46" fill="#ffc928"/>
+  <g stroke="#ffc928" stroke-width="8" stroke-linecap="round">
+    <line x1="675" y1="12" x2="675" y2="28"/>
+    <line x1="735" y1="42" x2="722" y2="54"/>
+    <line x1="752" y1="105" x2="735" y2="100"/>
+    <line x1="605" y1="40" x2="618" y2="53"/>
+    <line x1="590" y1="100" x2="607" y2="96"/>
+    <line x1="675" y1="148" x2="675" y2="132"/>
+  </g>
+  <!-- ground -->
+  <path d="M0 360 C160 330 300 350 430 356 C570 362 690 336 800 352 L800 450 L0 450 Z" fill="#6fcf6f"/>
+  <path d="M0 392 C180 368 360 396 520 386 C650 378 730 392 800 384 L800 450 L0 450 Z" fill="#4fb54f"/>
+  <!-- plant -->
+  <g>
+    <path d="M400 372 C396 300 396 240 404 176" stroke="#2f8f3e" stroke-width="12" fill="none" stroke-linecap="round"/>
+    <path d="M400 280 C340 270 300 230 286 190 C340 186 388 214 402 260 Z" fill="#3fae4f"/>
+    <path d="M402 246 C462 240 506 204 522 162 C468 156 418 184 402 226 Z" fill="#37a047"/>
+    <path d="M400 322 C346 318 308 290 292 258 C340 252 384 272 402 304 Z" fill="#4cbb5c"/>
+    <path d="M404 312 C458 308 500 284 520 254 C470 244 424 264 406 294 Z" fill="#41b151"/>
+    <!-- flower -->
+    <circle cx="404" cy="162" r="26" fill="#ff8a3d"/>
+    <circle cx="404" cy="162" r="11" fill="#ffe066"/>
+  </g>
+  <!-- arrows: sunlight -->
+  <g fill="none" stroke="#f5a800" stroke-width="7" stroke-linecap="round" stroke-dasharray="2 14">
+    <path d="M640 118 C560 130 500 148 452 168"/>
+  </g>
+  <path d="M452 168 l-22 -12 l4 26 z" fill="#f5a800"/>
+  <text x="560" y="110" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif" font-size="26" font-weight="800" fill="#b37400">햇빛</text>
+  <!-- CO2 -->
+  <g font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif" text-anchor="middle">
+    <rect x="92" y="118" width="176" height="66" rx="33" fill="#ffffff" stroke="#8fd3ff" stroke-width="4"/>
+    <text x="180" y="160" font-size="27" font-weight="800" fill="#2176a8">이산화 탄소</text>
+  </g>
+  <path d="M268 158 C300 170 322 190 338 212" fill="none" stroke="#4aa8e0" stroke-width="7" stroke-linecap="round" stroke-dasharray="2 14"/>
+  <path d="M338 212 l-4 -24 l-17 18 z" fill="#4aa8e0"/>
+  <!-- water -->
+  <g font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif" text-anchor="middle">
+    <path d="M168 300 c-18 26 -30 42 -30 58 a30 30 0 0 0 60 0 c0 -16 -12 -32 -30 -58 z" fill="#39a9f5"/>
+    <text x="168" y="420" font-size="27" font-weight="800" fill="#1a6ea8">물 (뿌리)</text>
+  </g>
+  <path d="M204 340 C260 330 320 318 366 324" fill="none" stroke="#39a9f5" stroke-width="7" stroke-linecap="round" stroke-dasharray="2 14"/>
+  <path d="M366 324 l-20 -6 l6 22 z" fill="#39a9f5"/>
+  <!-- oxygen & food -->
+  <g font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif" text-anchor="middle">
+    <rect x="566" y="238" width="150" height="60" rx="30" fill="#e9fbff" stroke="#7fd6c2" stroke-width="4"/>
+    <text x="641" y="277" font-size="26" font-weight="800" fill="#1d8a72">산소 ↑</text>
+    <rect x="566" y="336" width="186" height="60" rx="30" fill="#fff6d9" stroke="#ffc94d" stroke-width="4"/>
+    <text x="659" y="375" font-size="26" font-weight="800" fill="#9a6b00">양분 (포도당)</text>
+  </g>
+  <path d="M514 250 C540 246 554 256 568 264" fill="none" stroke="#46b9a2" stroke-width="7" stroke-linecap="round" stroke-dasharray="2 14"/>
+  <path d="M568 264 l-18 -10 l2 22 z" fill="#46b9a2"/>
+  <path d="M470 332 C512 340 540 350 562 356" fill="none" stroke="#e0a92c" stroke-width="7" stroke-linecap="round" stroke-dasharray="2 14"/>
+  <path d="M562 356 l-20 -4 l8 22 z" fill="#e0a92c"/>
+  <!-- title -->
+  <text x="40" y="58" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif" font-size="30" font-weight="900" fill="#1c3d5a">식물의 광합성</text>
+</svg>

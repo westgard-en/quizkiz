@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" role="img" aria-label="광합성 공식: 빛 + 물 + 이산화 탄소가 양분과 산소로 바뀌는 과정">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#eef9ff"/>
+      <stop offset="1" stop-color="#f4fff0"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="450" rx="28" fill="url(#bg)"/>
+  <text x="400" y="64" text-anchor="middle" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif" font-size="32" font-weight="900" fill="#1c3d5a">광합성: 식물이 양분을 만드는 과정</text>
+
+  <g font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif" font-weight="800" font-size="28" text-anchor="middle">
+    <rect x="42" y="150" width="138" height="86" rx="22" fill="#ffe27a" stroke="#f0b400" stroke-width="4"/>
+    <text x="111" y="204" fill="#7a5800">빛</text>
+
+    <rect x="216" y="150" width="138" height="86" rx="22" fill="#bfe6ff" stroke="#3aa3e8" stroke-width="4"/>
+    <text x="285" y="204" fill="#175f8f">물</text>
+
+    <rect x="390" y="150" width="190" height="86" rx="22" fill="#d6f4ff" stroke="#3aa3e8" stroke-width="4"/>
+    <text x="485" y="204" fill="#175f8f" font-size="26">이산화 탄소</text>
+
+    <text x="198" y="205" font-size="40" fill="#4a5a78">+</text>
+    <text x="372" y="205" font-size="40" fill="#4a5a78">+</text>
+  </g>
+
+  <!-- arrow -->
+  <path d="M604 193 L668 193" stroke="#f26d5b" stroke-width="10" stroke-linecap="round"/>
+  <path d="M668 193 l-26 -20 v40 z" fill="#f26d5b"/>
+
+  <g font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif" font-weight="800" font-size="27" text-anchor="middle">
+    <rect x="120" y="298" width="240" height="84" rx="22" fill="#fff3c4" stroke="#f0b400" stroke-width="4"/>
+    <text x="240" y="350" fill="#8a6400">양분 (포도당)</text>
+
+    <rect x="440" y="298" width="240" height="84" rx="22" fill="#d9f7ef" stroke="#2fb394" stroke-width="4"/>
+    <text x="560" y="350" fill="#137562">산소 (공기로)</text>
+  </g>
+  <text x="400" y="350" text-anchor="middle" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif" font-size="42" font-weight="900" fill="#4a5a78">+</text>
+
+  <path d="M520 238 C520 262 550 272 560 292" fill="none" stroke="#2fb394" stroke-width="6" stroke-dasharray="2 12" stroke-linecap="round"/>
+  <path d="M266 238 C262 262 244 276 240 292" fill="none" stroke="#f0b400" stroke-width="6" stroke-dasharray="2 12" stroke-linecap="round"/>
+
+  <text x="400" y="428" text-anchor="middle" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif" font-size="21" fill="#5b6885">식물은 잎에서 이 과정을 하루 종일 해요. 그래서 낮에는 산소가 나와요!</text>
+</svg>
