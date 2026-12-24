@@ -1587,7 +1587,7 @@
   function importRepoQuiz(key) {
     const r = repoQuizzes.find(function (x) { return x.key === key; });
     if (!r) return;
-    const item = makeQuizItem({ title: r.title || r.quiz.title, description: r.description || r.quiz.description, questions: clone(r.quiz.questions) });
+    const item = makeQuizItem({ title: r.title || r.quiz.title, description: r.description || r.quiz.description, grade: r.quiz.grade || '', difficulty: r.quiz.difficulty || '', questions: clone(r.quiz.questions) });
     item.questions.forEach(function (q) { q.id = 'q_' + uid(); });
     library.quizzes.push(item);
     saveLibrary();
