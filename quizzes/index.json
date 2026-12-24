@@ -1,0 +1,10 @@
+{
+  "note": "저장소 퀴즈 목록이에요. quizzes/ 폴더에 .json 퀴즈 파일을 넣고 아래 quizzes 배열에 항목을 추가한 뒤 GitHub에 push하면, Quizkiz 홈의 '내 퀴즈 보관함 → 저장소 퀴즈'에 자동으로 나타나요. 항목은 파일 이름 문자열(\"내퀴즈.json\") 또는 { \"file\": \"내퀴즈.json\", \"title\": \"보여 줄 제목\", \"description\": \"한 줄 소개\" } 형식이에요. file 경로는 quizzes/ 폴더 기준이에요.",
+  "quizzes": [
+    {
+      "file": "../sample-quiz.json",
+      "title": "우리 반 첫 퀴즈 — 과학·사회 상식 (예시)",
+      "description": "4지선다 3문제 + OX 1문제로 구성된 샘플 퀴즈예요."
+    }
+  ]
+}

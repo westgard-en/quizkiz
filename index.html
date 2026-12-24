@@ -4,12 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#4f46e5">
+  <meta name="quizkiz-version" content="1.1.0">
   <title>Quizkiz</title>
   <meta name="description" content="Quizkiz(퀴즈키즈) — 교실에서 바로 쓰는 실시간 퀴즈 플랫폼. 문제와 해설에 이미지·유튜브를 넣고, 4지선다·OX 퀴즈를 반 친구들과 함께 풀어요.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8E%AF%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
 </head>
-<body data-screen="home">
+<body data-screen="home" data-app-version="1.1.0">
 
   <!-- 장식용 배경 도형 -->
   <div class="bg-deco" aria-hidden="true">
@@ -28,6 +29,8 @@
       <span class="brand-text">Quiz<b>kiz</b></span>
       <span class="brand-sub">퀴즈키즈</span>
     </button>
+    <!-- 방 번호(PIN) 바 · 교사 화면에서는 순위 보기 버튼까지 항상 표시 (v1.1) -->
+    <div id="room-pin" class="room-pin" hidden aria-live="polite"></div>
     <div class="topbar-right">
       <div class="volume-mini" data-volume-control role="group" aria-label="배경음악 볼륨"></div>
       <span id="conn-badge" class="conn-badge local" title="로컬 데모 모드">🧪 로컬 데모 모드</span>
@@ -51,7 +54,7 @@
           <span class="mode-icon" aria-hidden="true">🏫</span>
           <span class="mode-body">
             <span class="mode-title">수업용 <small>교사 진행</small></span>
-            <span class="mode-desc">방을 열고 아이들과 실시간으로 함께 풀어요. 문제 → 정답 분포 → 해설 → 시상식!</span>
+            <span class="mode-desc">방을 열고 아이들과 실시간으로 함께 풀어요. 설명 시간 → 카운트다운 풀이 → 정답 분포 → 해설 → 시상식!</span>
           </span>
           <span class="mode-arrow" aria-hidden="true">→</span>
         </button>
@@ -84,6 +87,9 @@
           <span class="mode-arrow" aria-hidden="true">→</span>
         </button>
       </div>
+
+      <!-- 📚 내 퀴즈 보관함 (멀티 퀴즈) -->
+      <div id="home-library" class="library-card card"></div>
 
       <div id="home-settings" class="settings-card"></div>
 
@@ -147,7 +153,7 @@
                 <label class="btn soft file-btn">📂 .json 파일 올리기<input type="file" id="editor-import-ai" accept=".json,.txt,application/json,text/plain" hidden></label>
                 <button type="button" class="btn ghost" id="btn-download-prompt-md">📄 프롬프트 파일 받기 (AI_PROMPT.md)</button>
               </div>
-              <p class="helper">AI 답변에 <code>```json ... ```</code> 코드 블록이나 앞뒤 설명글이 섞여 있어도 자동으로 정리해요. 문제가 있으면 몇 번 문제의 무엇이 잘못됐는지 한국어로 알려 드려요.</p>
+              <p class="helper">AI 답변에 <code>```json ... ```</code> 코드 블록이나 앞뒤 설명글이 섞여 있어도 자동으로 정리해요. 문제가 있으면 몇 번 문제의 무엇이 잘못됐는지 한국어로 알려 드려요. <b>새 퀴즈로 보관함에 저장</b>(추천) · 현재 퀴즈에 추가 · 현재 퀴즈 덮어쓰기 중에 골라요.</p>
             </div>
           </div>
         </div>
@@ -174,6 +180,9 @@
           </label>
         </div>
         <div class="editor-tools">
+          <label class="editor-switch-wrap"><span>📚 보관함</span>
+            <select id="editor-quiz-switch" class="input editor-switch" aria-label="보관함에서 퀴즈 전환"></select>
+          </label>
           <label class="btn file-btn">📂 JSON 가져오기
             <input type="file" id="editor-import" accept=".json,application/json" hidden>
           </label>

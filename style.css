@@ -83,7 +83,8 @@ a { color: var(--primary); font-weight: 700; }
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 8px 12px;
+  flex-wrap: wrap;
   padding: 10px clamp(14px, 3vw, 32px);
   background: rgba(255, 255, 255, 0.86);
   backdrop-filter: blur(12px);
@@ -832,4 +833,176 @@ main { position: relative; z-index: 1; width: min(1160px, 100%); margin: 0 auto;
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}
+
+/* ═══════════════════════════════════════════════════════════
+   Quizkiz v1.1 추가 기능
+   · 상단 PIN 바 · 설명(intro) 화면 · 실시간 1~5등 하단 바
+   · 현재 순위 모달 · 내 퀴즈 보관함(멀티 퀴즈)
+   ═══════════════════════════════════════════════════════════ */
+
+/* ───────── 상단 방 번호(PIN) 바 ───────── */
+.room-pin {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.room-pin[hidden] { display: none; }
+.room-pin-badge {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: var(--primary-soft);
+  border: 2px solid #cfd3ff;
+  color: var(--primary-dark);
+  white-space: nowrap;
+}
+.room-pin-badge.compact { padding: 3px 11px; border-width: 1.5px; }
+.room-pin-label { font-size: 12px; font-weight: 900; letter-spacing: 0.2px; color: var(--primary-dark); opacity: 0.85; }
+.room-pin-num { font-size: 24px; font-weight: 900; letter-spacing: 0.14em; line-height: 1; font-variant-numeric: tabular-nums; color: var(--primary); }
+.room-pin-badge.compact .room-pin-num { font-size: 17px; letter-spacing: 0.1em; }
+.room-pin-btns { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: center; }
+.room-pin-btn { min-height: 38px; padding: 4px 11px; font-size: 13px; border-radius: 11px; white-space: nowrap; }
+
+/* ───────── 설명 시간 (intro) ───────── */
+.stage-intro { gap: 16px; }
+.intro-pill {
+  display: inline-flex; align-items: center; gap: 4px; padding: 6px 14px; border-radius: 999px;
+  background: #fff4d6; color: #8a5b00; border: 1.5px solid #ffe0a3; font-size: 13.5px; font-weight: 900; white-space: nowrap;
+}
+.intro-hint { text-align: center; font-size: 13.5px; font-weight: 700; color: var(--muted); }
+.intro-banner {
+  text-align: center; padding: 12px 16px; border-radius: 16px; background: #fff4d6; border: 2px solid #ffe0a3;
+  color: #8a5b00; font-size: 15.5px; font-weight: 900; line-height: 1.5;
+}
+.wait-banner.locked { background: #f4f6fc; border-style: solid; border-color: #dbe2f2; color: var(--ink-2); }
+.answer-tile.locked { filter: grayscale(0.55) brightness(0.92); opacity: 0.82; }
+.answer-tile.locked::after {
+  content: "🔒 잠김"; position: absolute; top: -12px; right: 14px; background: #1b2340; color: #fff;
+  font-size: 12.5px; font-weight: 800; padding: 3px 10px; border-radius: 999px;
+}
+.btn.pulse-cta { animation: glowPulse 1.6s ease-in-out infinite; }
+@keyframes glowPulse {
+  0%, 100% { box-shadow: 0 5px 0 var(--primary-dark), 0 0 0 0 rgba(79, 70, 229, 0.45); }
+  50% { box-shadow: 0 5px 0 var(--primary-dark), 0 0 0 12px rgba(79, 70, 229, 0); }
+}
+
+/* ───────── 하단 실시간 1~5등 랭킹 바 ───────── */
+body[data-screen="teacher"] #teacher-root { padding-bottom: 78px; }
+body[data-screen="teacher"] #toast-root { bottom: 86px; }
+.top5-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  z-index: 35;
+  width: min(1160px, calc(100% - 24px));
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(27, 35, 64, 0.94);
+  color: #fff;
+  box-shadow: 0 12px 30px rgba(15, 25, 60, 0.35);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  animation: fadeIn 0.24s ease both;
+}
+.top5-label { flex: 0 0 auto; font-size: 12.5px; font-weight: 900; color: #ffe27a; white-space: nowrap; }
+.top5-items { display: flex; align-items: center; gap: 7px; overflow-x: auto; scrollbar-width: none; min-width: 0; flex: 1 1 auto; padding: 1px; }
+.top5-items::-webkit-scrollbar { display: none; }
+.top5-item {
+  display: inline-flex; align-items: center; gap: 5px; flex: 0 0 auto;
+  background: rgba(255, 255, 255, 0.12); border-radius: 999px; padding: 4px 11px;
+  font-size: 13.5px; font-weight: 800; white-space: nowrap;
+}
+.top5-item.rank-1 { background: rgba(255, 197, 49, 0.28); }
+.top5-item .top5-medal { font-size: 15px; line-height: 1; }
+.top5-item .top5-name { max-width: 96px; overflow: hidden; text-overflow: ellipsis; }
+.top5-item .top5-score { color: #ffe27a; font-weight: 900; font-variant-numeric: tabular-nums; }
+
+/* ───────── 현재 순위 모달 ───────── */
+.ranking-modal { width: min(100%, 560px); max-height: 88vh; overflow-y: auto; }
+.ranking-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ranking-head h3 { font-size: 22px; font-weight: 900; margin-right: auto; }
+.ranking-sub { margin-top: 6px; font-size: 13.5px; font-weight: 700; color: var(--muted); }
+.ranking-modal .table-scroll { margin-top: 12px; }
+.ranking-table { min-width: 340px; }
+.ranking-modal .empty-state { margin-top: 12px; }
+
+/* ───────── 학생 내 순위 칩 ───────── */
+.my-rank-chip {
+  display: inline-flex; align-items: center; gap: 4px; padding: 6px 12px; border-radius: 999px;
+  background: #eefbf1; border: 1.5px solid #a6e7b0; color: #17692f; font-size: 13.5px; font-weight: 800; white-space: nowrap;
+}
+.my-rank-chip b { font-weight: 900; }
+.stu-top .my-rank-chip { margin-left: auto; }
+.stu-top .my-rank-chip + .score-pill { margin-left: 0; }
+.stu-rank-row { display: flex; justify-content: center; }
+
+/* ───────── 내 퀴즈 보관함 ───────── */
+.library-card { margin-top: 22px; display: flex; flex-direction: column; gap: 12px; }
+.lib-head .card-head-row { margin-bottom: 4px; flex-wrap: wrap; }
+.lib-head h3 { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.lib-tools { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.lib-tools .btn { min-height: 40px; padding: 5px 12px; font-size: 13.5px; }
+.library-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 12px; }
+.lib-item {
+  display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; border-radius: 18px;
+  background: #f8faff; border: 2px solid #e1e7f7; min-width: 0;
+}
+.lib-item.active { background: var(--primary-soft); border-color: var(--primary); }
+.lib-title-row { display: flex; align-items: flex-start; gap: 6px 8px; flex-wrap: wrap; }
+.lib-title { flex: 1 1 auto; min-width: 0; font-size: 16.5px; font-weight: 900; line-height: 1.35; word-break: keep-all; overflow-wrap: anywhere; }
+.lib-active-badge { flex: 0 0 auto; font-size: 11.5px; font-weight: 900; padding: 3px 9px; border-radius: 999px; background: var(--primary); color: #fff; white-space: nowrap; }
+.lib-meta { font-size: 12.5px; font-weight: 700; color: var(--muted); }
+.lib-desc { font-size: 13px; font-weight: 600; color: var(--ink-2); line-height: 1.5; overflow-wrap: anywhere; }
+.lib-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.lib-actions .btn { min-height: 38px; padding: 4px 10px; font-size: 13px; border-radius: 11px; }
+.repo-section { border-top: 2px dashed #e1e7f4; padding-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+.repo-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.repo-head h4 { margin: 0; font-size: 15.5px; font-weight: 900; }
+.repo-list { display: flex; flex-direction: column; gap: 8px; }
+.repo-item {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  padding: 10px 14px; border-radius: 14px; background: #fffaf0; border: 1.5px solid #ffe0a3;
+}
+.repo-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.repo-body b { font-size: 14.5px; font-weight: 900; overflow-wrap: anywhere; }
+
+/* ───────── 가져오기 선택 모달 · 붙여넣기 힌트 ───────── */
+.paste-hint { margin-top: 8px; font-size: 12.5px; font-weight: 700; color: var(--muted); text-align: right; }
+.import-choice { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
+.import-choice .btn { width: 100%; }
+.import-choice .btn small { font-size: 11.5px; font-weight: 800; opacity: 0.85; margin-left: 4px; }
+.import-choice .btn.ghost.sm { align-self: center; }
+
+/* ───────── 편집기 보관함 전환 ───────── */
+.editor-switch-wrap { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 800; color: var(--ink-2); min-width: 0; max-width: 100%; }
+.editor-switch { min-height: 42px; padding: 6px 10px; font-size: 14px; width: auto; max-width: 240px; min-width: 0; }
+@media (max-width: 760px) {
+  .room-pin { order: 3; flex: 1 0 100%; padding-top: 6px; border-top: 1px dashed #dde5f7; }
+  body[data-screen="teacher"] #teacher-root { padding-bottom: 86px; }
+}
+@media (max-width: 640px) {
+  .room-pin-num { font-size: 20px; }
+  .room-pin-badge { padding: 4px 11px; }
+  .room-pin-btn { min-height: 36px; padding: 4px 9px; font-size: 12.5px; }
+  .top5-bar { bottom: 8px; padding: 7px 11px; gap: 7px; width: calc(100% - 16px); }
+  .top5-label { font-size: 11.5px; }
+  .top5-item { font-size: 12.5px; padding: 3px 9px; }
+  .ranking-modal { padding: 18px; }
+  .library-card { padding: 14px; }
+  .lib-tools { width: 100%; }
+  .lib-tools .btn { flex: 1 1 auto; }
+  .editor-switch { max-width: 100%; width: 100%; }
+  .editor-switch-wrap { flex: 1 1 100%; }
+  .editor-switch-wrap span { flex: 0 0 auto; }
 }
