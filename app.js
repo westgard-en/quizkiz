@@ -1,9 +1,11 @@
 /* ═══════════════════════════════════════════════════════════════════
-   Quizkiz (퀴즈키즈) · app.js  (Version 1.1)
+   Quizkiz (퀴즈키즈) · app.js  (Version 1.2)
    ───────────────────────────────────────────────────────────────────
    · 홈 / 수업용(교사 진행) / 학생 참가 / 반복 모드 / 문제 편집기
    · v1.1: 2단계 문제 흐름(intro 설명 시간 → question 풀이), 상단 PIN 바,
      중간 참여, 🏆 현재 순위 보기, 하단 실시간 1~5등 바, 멀티 퀴즈 보관함
+   · v1.2: 초1~고3 학년 · 5단계 난이도, 🎤 발표 도우미(캡슐 추첨),
+     문제 유형 7종(선택형 4/5지 · OX · 선잇기형 · 서술형 · 빈칸형 · 발표형 · 순서형)
    · 실시간 동기화: Firebase Realtime Database(설정 시) 또는
      로컬 데모 모드(BroadcastChannel + localStorage)
    · Web Audio 5단계 배경음악 + 효과음, CSV(UTF-8 BOM), 포디움·컨페티
@@ -12,7 +14,7 @@
   'use strict';
 
   /* ───────────────────────── 상수 & 유틸 ───────────────────────── */
-  const APP_VERSION = '1.1.0'; // Quizkiz v1.1
+  const APP_VERSION = '1.2.0'; // Quizkiz v1.2
   const QUIZ_KEY = 'quizkiz.quiz.v1';
   const LIBRARY_KEY = 'quizkiz.library.v1';
   const SETTINGS_KEY = 'quizkiz.settings.v1';
@@ -29,11 +31,36 @@
     { shape: '◆', cls: 'c-blue' },
     { shape: '●', cls: 'c-amber' },
     { shape: '■', cls: 'c-green' },
+    { shape: '★', cls: 'c-purple' },
   ];
   const OX_STYLES = [
     { shape: 'O', cls: 'c-blue' },
     { shape: 'X', cls: 'c-red' },
   ];
+
+  // v1.2: 학년(초1~고3) · 난이도 5단계
+  const GRADES = ['초1', '초2', '초3', '초4', '초5', '초6', '중1', '중2', '중3', '고1', '고2', '고3'];
+  const DIFFICULTIES = ['기초', '기본', '보통', '응용', '심화'];
+
+  const TYPE_LABELS = {
+    choice: '선택형', ox: 'OX 퀴즈', match: '선잇기형', short: '서술형',
+    blank: '빈칸형', present: '발표형', order: '순서형',
+  };
+  const TYPE_SHORT = {
+    choice: '선택형', ox: 'OX', match: '선잇기', short: '서술형',
+    blank: '빈칸형', present: '발표형', order: '순서형',
+  };
+  const TYPE_ORDER = ['choice', 'ox', 'match', 'short', 'blank', 'present', 'order'];
+  const TYPE_ALIASES = {
+    choice: ['choice', 'mc', 'multiple', 'multiplechoice', '4지선다', '5지선다', '선택형', '객관식', '객관식형', '사지선다', '오지선다'],
+    ox: ['ox', 'o/x', 'truefalse', 'true_false', 'tf', 'oxquiz', 'ox퀴즈', '참거짓', '참/거짓'],
+    match: ['match', 'matching', '선잇기', '선잇기형', '연결', '연결형', 'pair', 'pairs', '짝짓기'],
+    short: ['short', 'shortanswer', 'short_answer', '주관식', '서술형', '단답형', '단답', 'text', 'input'],
+    blank: ['blank', 'fillblank', 'fill_blank', 'fillintheblank', '빈칸', '빈칸형', 'cloze'],
+    present: ['present', 'presentation', '발표', '발표형', 'discussion', '토의', '토의형'],
+    order: ['order', 'ordering', 'sequence', '순서', '순서형', '나열'],
+  };
+  const MATCH_COLORS = ['#e11d48', '#2563eb', '#d97706', '#16a34a', '#9333ea'];
 
   // sample-quiz.json 을 불러오지 못할 때(file:// 등) 쓰는 내장 사본
   const SAMPLE_QUIZ_FALLBACK = {
@@ -107,6 +134,116 @@
     return s;
   }
   function normName(s) { return String(s || '').trim().replace(/\s+/g, ' ').toLowerCase(); }
+
+  /* ───────────────────────── v1.2 유틸 (유형 · 채점 · 빈칸) ───────────────────────── */
+  function hashStr(s) {
+    const str = String(s || '');
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return h >>> 0;
+  }
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  // 같은 문제 id면 항상 같은 섞인 순서가 나오도록(화면을 다시 그려도 순서 유지)
+  function seededShuffle(arr, seedStr) {
+    const a = arr.slice();
+    const rnd = mulberry32(hashStr(seedStr || 'seed'));
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(rnd() * (i + 1));
+      const t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+  function deriveShuffledIndices(n, key) {
+    const base = [];
+    for (let i = 0; i < n; i++) base.push(i);
+    if (n <= 1) return base;
+    const out = seededShuffle(base, key);
+    // 우연히 원래 순서 그대로 나오면 답이 그대로 보이므로 한 번 뒤집어요
+    if (out.every(function (v, i) { return v === i; })) out.reverse();
+    return out;
+  }
+  // 서술형·빈칸형 답 비교: 앞뒤 공백 제거 · 내부 연속 공백 1칸 · 영어 소문자
+  function normAnswerText(s) { return String(s == null ? '' : s).trim().replace(/\s+/g, ' ').toLowerCase(); }
+  function answerTextMatches(q, input) {
+    const got = normAnswerText(input);
+    if (!got) return false;
+    const list = (q && Array.isArray(q.acceptedAnswers)) ? q.acceptedAnswers : [];
+    return list.some(function (a) { return normAnswerText(a) === got; });
+  }
+  // 빈칸형: 연속된 * 를 같은 수의 □ 로 (예: **** → □□□□). 초성은 그대로 둬요.
+  function transformBlankPrompt(text) { return String(text == null ? '' : text).replace(/\*+/g, function (m) { return '□'.repeat(m.length); }); }
+  function blankPromptHTML(q) {
+    if (q && q.type === 'blank') {
+      return esc(transformBlankPrompt(q.prompt)).replace(/□+/g, function (m) { return '<span class="blank-boxes">' + m + '</span>'; });
+    }
+    return esc(q ? q.prompt : '');
+  }
+  function filledBlankText(q) {
+    const t = transformBlankPrompt(q && q.prompt ? q.prompt : '');
+    const primary = (q && q.acceptedAnswers && q.acceptedAnswers[0]) || '';
+    if (!primary) return t;
+    return t.replace(/□+/g, primary);
+  }
+  function isScorable(q) { return !!q && q.type !== 'present'; }
+  function typeLabelOf(q) { return (q && TYPE_LABELS[q.type]) || '선택형'; }
+  function typeShortOf(q) { return (q && TYPE_SHORT[q.type]) || '선택형'; }
+  // 순서 지정(편집기 체크 버튼 · 학생 순서 선택 공용): 번호가 있으면 빼고, 없으면 맨 뒤에 붙여요
+  function toggleSequence(arr, idx) {
+    const out = Array.isArray(arr) ? arr.slice() : [];
+    const p = out.indexOf(idx);
+    if (p >= 0) out.splice(p, 1); else out.push(idx);
+    return out;
+  }
+  function gradeAnswer(q, ans) {
+    if (!q || !ans) return false;
+    if (q.type === 'choice' || q.type === 'ox') return Number(ans.choice) === Number(q.correctIndex);
+    if (q.type === 'match') {
+      const m = ans.match;
+      const pairs = q.pairs || [];
+      if (!Array.isArray(m) || m.length !== pairs.length || !pairs.length) return false;
+      return pairs.every(function (p, i) { return m[i] != null && Number(m[i]) === i; });
+    }
+    if (q.type === 'short' || q.type === 'blank') return answerTextMatches(q, ans.text);
+    if (q.type === 'order') {
+      const o = ans.order;
+      const ao = q.answerOrder || [];
+      if (!Array.isArray(o) || o.length !== ao.length || !ao.length) return false;
+      return o.every(function (v, i) { return Number(v) === Number(ao[i]); });
+    }
+    return false;
+  }
+  function correctAnswerLabel(q) {
+    if (!q) return '';
+    if (q.type === 'choice' || q.type === 'ox') return choiceLabel(q, q.correctIndex);
+    if (q.type === 'match') return (q.pairs || []).map(function (p) { return p.left + ' – ' + p.right; }).join(', ');
+    if (q.type === 'short' || q.type === 'blank') return (q.acceptedAnswers || []).join(' / ');
+    if (q.type === 'order') return (q.answerOrder || []).map(function (i) { return (q.items || [])[i] || ''; }).join(' → ');
+    return '';
+  }
+  function formatAnswerText(q, a) {
+    if (!q || !a) return '';
+    if (q.type === 'choice' || q.type === 'ox') return choiceLabel(q, Number(a.choice));
+    if (q.type === 'match') {
+      const m = Array.isArray(a.match) ? a.match : [];
+      return (q.pairs || []).map(function (p, i) {
+        const r = m[i] != null ? (q.pairs || [])[Number(m[i])] : null;
+        return r ? (p.left + ' – ' + r.right) : null;
+      }).filter(Boolean).join(', ');
+    }
+    if (q.type === 'short' || q.type === 'blank') return String(a.text == null ? '' : a.text);
+    if (q.type === 'order') {
+      const o = Array.isArray(a.order) ? a.order : [];
+      return o.map(function (i) { return (q.items || [])[Number(i)] || ''; }).join(' → ');
+    }
+    return '';
+  }
   function safeFilename(name) {
     const s = String(name || '').replace(/[\\/:*?"<>|\r\n]+/g, ' ').replace(/\s+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40);
     return s || 'quiz';
@@ -326,6 +463,8 @@
       else if (kind === 'timeup') seq([[76, 0, 0.12], [72, 0.14, 0.12], [67, 0.28, 0.3]]);
       else if (kind === 'podium') seq([[72, 0, 0.16], [76, 0.13, 0.16], [79, 0.26, 0.16], [84, 0.39, 0.5], [79, 0.39, 0.5, 'sine', 0.12], [88, 0.39, 0.55, 'sine', 0.08]]);
       else if (kind === 'pop') seq([[79, 0, 0.08, 'sine', 0.14]]);
+      else if (kind === 'drawRoll') seq([[64, 0, 0.06, 'square', 0.07], [67, 0.08, 0.06, 'square', 0.07], [69, 0.16, 0.06, 'square', 0.07], [72, 0.24, 0.06, 'square', 0.07], [74, 0.32, 0.07, 'square', 0.08], [76, 0.42, 0.07, 'square', 0.08], [79, 0.52, 0.09, 'square', 0.08], [83, 0.64, 0.12, 'triangle', 0.16]]);
+      else if (kind === 'chime') seq([[84, 0, 0.18, 'sine', 0.2], [88, 0.12, 0.2, 'sine', 0.18], [91, 0.24, 0.42, 'sine', 0.16], [96, 0.24, 0.5, 'triangle', 0.12]]);
     }
     return { unlock: unlock, setLevel: setLevel, setBgmAllowed: setBgmAllowed, sfx: sfx };
   })();
@@ -352,7 +491,7 @@
     phase: 'join', pin: null, playerId: null, name: '', lastName: '',
     room: null, unsub: null, viewKey: '', timerId: null, answering: false,
     timeUpShown: false, lastSfxKey: null, podiumFxDone: false, roomClosedShown: false,
-    sawPodium: false,
+    sawPodium: false, draft: null, draftKey: '',
   };
 
   // 반복 모드
@@ -360,11 +499,14 @@
     phase: 'config', questions: [], idx: 0, score: 0, combo: 0, maxCombo: 0,
     correctCount: 0, answers: [], prevBest: null, newBest: false,
     timerId: null, questionStartedAt: 0, questionEndsAt: 0, lastTickSec: null,
-    lastAnswered: null,
+    lastAnswered: null, draft: null,
   };
 
   // 편집기
   const E = { selectedId: null, saveTimer: null };
+
+  // v1.2: 발표 도우미(캡슐 추첨) 상태
+  const PH = { allowRepeat: true, picked: new Set(), drawing: false, pressTimer: null, longFired: false, revealTimer: null, winner: null };
 
   // 내 퀴즈 보관함(멀티 퀴즈) + 저장소 퀴즈
   const library = { activeId: null, quizzes: [] };
@@ -446,11 +588,127 @@
   }
 
   /* ───────────────────────── 퀴즈 데이터 정규화 ───────────────────────── */
+  function detectQuestionType(r) {
+    const raw = String(r.type != null ? r.type : (r.kind != null ? r.kind : '')).trim().toLowerCase().replace(/\s+/g, '');
+    if (raw) {
+      let found = null;
+      TYPE_ORDER.some(function (t) {
+        if (TYPE_ALIASES[t].indexOf(raw) >= 0) { found = t; return true; }
+        return false;
+      });
+      if (found) return found;
+      const compact = raw.replace(/[\s_-]/g, '');
+      TYPE_ORDER.some(function (t) {
+        if (TYPE_ALIASES[t].indexOf(compact) >= 0) { found = t; return true; }
+        return false;
+      });
+      if (found) return found;
+    }
+    // type 이 없거나 낯선 이름이면 구조로 추측
+    if (Array.isArray(r.pairs) || Array.isArray(r.matches)) return 'match';
+    if (Array.isArray(r.items) && (Array.isArray(r.answerOrder) || Array.isArray(r.correctOrder) || Array.isArray(r.order))) return 'order';
+    if (r.acceptedAnswers != null || r.accept != null || r.correctAnswers != null) {
+      const p = String(r.prompt != null ? r.prompt : (r.question != null ? r.question : (r.text || '')));
+      return /\*+|[\u3131-\u318E]/.test(p) ? 'blank' : 'short';
+    }
+    if (typeof r.answer === 'boolean' && r.correctIndex == null && !Array.isArray(r.options)) return 'ox';
+    return 'choice';
+  }
+
+  function collectAcceptedAnswers(r) {
+    let src = null;
+    const keys = ['acceptedAnswers', 'accept', 'correctAnswers', 'answers', 'correctAnswer'];
+    for (let i = 0; i < keys.length; i++) {
+      if (r[keys[i]] != null) { src = r[keys[i]]; break; }
+    }
+    if (src == null && typeof r.answer === 'string') src = r.answer;
+    if (src == null && typeof r.acceptedAnswer === 'string') src = r.acceptedAnswer;
+    let arr = [];
+    if (Array.isArray(src)) {
+      arr = src.map(function (x) {
+        return (x && typeof x === 'object') ? String(x.text != null ? x.text : (x.answer != null ? x.answer : (x.value != null ? x.value : ''))) : x;
+      });
+    } else if (typeof src === 'string') {
+      arr = src.split(/[\n,，、]+/);
+    } else if (src != null) {
+      arr = [src];
+    }
+    const out = [];
+    const seen = {};
+    arr.forEach(function (x) {
+      const s = String(x == null ? '' : x).trim();
+      if (!s) return;
+      const k = normAnswerText(s);
+      if (seen[k]) return;
+      seen[k] = 1;
+      out.push(s);
+    });
+    return out;
+  }
+
+  function collectMatchPairs(r) {
+    const raw = Array.isArray(r.pairs) ? r.pairs
+      : (Array.isArray(r.matches) ? r.matches
+        : (Array.isArray(r.pairsList) ? r.pairsList
+          : (Array.isArray(r.matchPairs) ? r.matchPairs : [])));
+    const pairs = [];
+    raw.forEach(function (p) {
+      if (!p) return;
+      let left = '', right = '';
+      if (Array.isArray(p)) { left = p[0]; right = p[1]; }
+      else if (typeof p === 'object') {
+        left = p.left != null ? p.left : (p.l != null ? p.l : (p.from != null ? p.from : (p.term != null ? p.term : p.key)));
+        right = p.right != null ? p.right : (p.r != null ? p.r : (p.to != null ? p.to : (p.definition != null ? p.definition : p.value)));
+        if (left && typeof left === 'object') left = left.text != null ? left.text : (left.label || '');
+        if (right && typeof right === 'object') right = right.text != null ? right.text : (right.label || '');
+      }
+      left = String(left == null ? '' : left).trim();
+      right = String(right == null ? '' : right).trim();
+      if (left || right) pairs.push({ left: left, right: right });
+    });
+    // { left: [...], right: [...] } 형태도 허용
+    if (!pairs.length && Array.isArray(r.left) && Array.isArray(r.right)) {
+      const m = Math.max(r.left.length, r.right.length);
+      for (let i = 0; i < m; i++) {
+        const l = String(r.left[i] == null ? '' : r.left[i]).trim();
+        const rr = String(r.right[i] == null ? '' : r.right[i]).trim();
+        if (l || rr) pairs.push({ left: l, right: rr });
+      }
+    }
+    return pairs.slice(0, 5);
+  }
+
+  function collectOrderItems(r) {
+    let raw = Array.isArray(r.items) ? r.items
+      : (Array.isArray(r.orderItems) ? r.orderItems
+        : (Array.isArray(r.options) ? r.options
+          : (Array.isArray(r.choices) ? r.choices : [])));
+    return raw.map(function (o) {
+      const s = (o && typeof o === 'object') ? (o.text != null ? o.text : (o.label != null ? o.label : '')) : (o == null ? '' : o);
+      return String(s).trim();
+    }).slice(0, 6);
+  }
+
+  function collectOrderAnswer(r, items) {
+    const src = r.answerOrder != null ? r.answerOrder
+      : (r.correctOrder != null ? r.correctOrder
+        : (r.order != null ? r.order : r.sequence));
+    let arr = [];
+    if (Array.isArray(src)) arr = src;
+    else if (typeof src === 'string') arr = src.split(/[\n,，、→>]+/);
+    else if (src != null) arr = [src];
+    return arr.map(function (v) {
+      if (typeof v === 'number' && Number.isFinite(v)) return Math.floor(v);
+      const s = String(v == null ? '' : v).trim();
+      if (/^\d+$/.test(s)) return Number(s);
+      const f = items.findIndex(function (it) { return normAnswerText(it) === normAnswerText(s); });
+      return f;
+    }).filter(function (v) { return Number.isInteger(v) && v >= 0 && v < items.length; });
+  }
+
   function normalizeQuestion(raw, idx) {
     const r = (raw && typeof raw === 'object') ? raw : {};
-    const typeStr = String(r.type || r.kind || '').toLowerCase();
-    let type = ['ox', 'o/x', 'truefalse', 'true_false', 'tf', 'ox quiz'].indexOf(typeStr) >= 0 ? 'ox' : 'choice';
-    if (!r.type && typeof r.answer === 'boolean' && r.correctIndex == null && !Array.isArray(r.options)) type = 'ox';
+    const type = detectQuestionType(r);
 
     // 해설 (문자열 또는 {text, image, youtube} 객체 모두 허용)
     const expRaw = r.explanation;
@@ -478,36 +736,39 @@
       : (r.videoUrl != null ? r.videoUrl : (typeof r.youtube === 'string' ? r.youtube : ytObj.url));
     const youtubeUrl = String(ytRaw || '');
 
-    // 보기
+    // 유형별 데이터
     let options = [];
+    let correctIndex = 0;
+    let answer = true;
+    let pairs = [];
+    let acceptedAnswers = [];
+    let items = [];
+    let answerOrder = [];
+
     if (type === 'choice') {
       const rawOpts = Array.isArray(r.options) ? r.options : (Array.isArray(r.choices) ? r.choices : []);
-      for (let i = 0; i < 4; i++) {
+      const optCount = rawOpts.length >= 5 ? 5 : 4;
+      for (let i = 0; i < optCount; i++) {
         const o = rawOpts[i];
         options.push(o && typeof o === 'object' ? String(o.text != null ? o.text : (o.label || '')) : String(o == null ? '' : o));
       }
-    } else {
-      options = ['O', 'X'];
-    }
-
-    // 정답 (correctIndex / answerIndex / correct / answer 모두 허용)
-    let correctIndex = 0, answer = true;
-    if (type === 'choice') {
       const ci = r.correctIndex != null ? r.correctIndex
         : (r.answerIndex != null ? r.answerIndex
           : (r.correct != null ? r.correct : r.answer));
-      if (typeof ci === 'number' && ci >= 0 && ci < 4) correctIndex = Math.floor(ci);
+      if (typeof ci === 'number' && ci >= 0 && ci < optCount) correctIndex = Math.floor(ci);
       else if (typeof ci === 'string') {
         const s = ci.trim();
-        if (/^[0-3]$/.test(s)) correctIndex = Number(s);
+        if (/^\d+$/.test(s) && Number(s) < optCount) correctIndex = Number(s);
         else { const found = options.findIndex(function (o) { return o.trim() === s; }); if (found >= 0) correctIndex = found; }
       }
       if (r.correctAnswer != null) {
         const ca = r.correctAnswer;
         if (typeof ca === 'string') { const f = options.findIndex(function (o) { return o.trim() === ca.trim(); }); if (f >= 0) correctIndex = f; }
-        if (typeof ca === 'number' && ca >= 0 && ca < 4) correctIndex = ca;
+        if (typeof ca === 'number' && ca >= 0 && ca < optCount) correctIndex = Math.floor(ca);
       }
-    } else {
+      if (correctIndex >= optCount) correctIndex = 0;
+    } else if (type === 'ox') {
+      options = ['O', 'X'];
       const ans = r.answer != null ? r.answer
         : (r.correct != null ? r.correct
           : (r.answerIndex != null ? r.answerIndex : r.correctIndex));
@@ -518,7 +779,19 @@
       } else if (typeof ans === 'number') {
         answer = ans === 0;
       } else answer = ans !== false;
+      correctIndex = answer ? 0 : 1;
+    } else if (type === 'match') {
+      pairs = collectMatchPairs(r);
+    } else if (type === 'short' || type === 'blank') {
+      acceptedAnswers = collectAcceptedAnswers(r);
+    } else if (type === 'order') {
+      items = collectOrderItems(r);
+      answerOrder = collectOrderAnswer(r, items);
+      // 중복 제거 (앞선 것 유지)
+      const seen = {};
+      answerOrder = answerOrder.filter(function (v) { if (seen[v]) return false; seen[v] = 1; return true; });
     }
+    // present: 정답·점수 없음
 
     function num(v, def) { const n = Number(v); return Number.isFinite(n) ? n : def; }
 
@@ -543,8 +816,12 @@
       options: options,
       correctIndex: correctIndex,
       answer: answer,
-      timeLimit: clamp(Math.round(num(r.timeLimit != null ? r.timeLimit : (r.time != null ? r.time : r.seconds), 20)), 5, 120),
-      points: clamp(Math.round(num(r.points != null ? r.points : r.score, 1000) / 10) * 10, 100, 10000),
+      pairs: pairs,
+      acceptedAnswers: acceptedAnswers,
+      items: items,
+      answerOrder: answerOrder,
+      timeLimit: type === 'present' ? 0 : clamp(Math.round(num(r.timeLimit != null ? r.timeLimit : (r.time != null ? r.time : r.seconds), 20)), 5, 120),
+      points: type === 'present' ? 0 : clamp(Math.round(num(r.points != null ? r.points : r.score, 1000) / 10) * 10, 100, 10000),
       image: String(r.image != null ? r.image : (r.imageUrl || '')).trim(),
       youtubeUrl: youtubeUrl.trim(),
       youtubeStart: ytStartVal(r.youtubeStart != null ? r.youtubeStart : ytObj.start, ytParsed),
@@ -555,6 +832,23 @@
       explanationYoutubeStart: ytStartVal(r.explanationYoutubeStart != null ? r.explanationYoutubeStart : exYtObj.start, expYtParsed),
       explanationYoutubeEnd: ytEndVal(r.explanationYoutubeEnd != null ? r.explanationYoutubeEnd : exYtObj.end, expYtParsed),
     };
+  }
+
+  function normalizeMetaValue(v, list) {
+    const s = String(v == null ? '' : v).trim();
+    if (!s) return '';
+    if (list.indexOf(s) >= 0) return s;
+    if (list === GRADES) {
+      const m = s.match(/(초|중|고)\s*(?:등)?\s*(?:학[교년])?\s*([1-6])/);
+      if (m) {
+        const g = m[1] + m[2];
+        if (GRADES.indexOf(g) >= 0) return g;
+      }
+    }
+    for (let i = 0; i < list.length; i++) {
+      if (s.indexOf(list[i]) >= 0) return list[i];
+    }
+    return '';
   }
 
   function normalizeQuiz(raw) {
@@ -568,6 +862,8 @@
       version: 1,
       title: String(src.title || (APP_NAME + ' 퀴즈')).trim() || (APP_NAME + ' 퀴즈'),
       description: String(src.description || '').trim(),
+      grade: normalizeMetaValue(src.grade != null ? src.grade : src.gradeLevel, GRADES),
+      difficulty: normalizeMetaValue(src.difficulty != null ? src.difficulty : src.level, DIFFICULTIES),
       questions: questions,
     };
   }
@@ -582,8 +878,11 @@
       if (nq.type === 'ox') {
         nq.options = ['O', 'X'];
         nq.correctIndex = nq.answer ? 0 : 1;
-      } else {
-        nq.options = nq.options.slice(0, 4);
+      } else if (nq.type === 'choice') {
+        const n = nq.options.length >= 5 ? 5 : 4;
+        nq.options = nq.options.slice(0, n);
+        while (nq.options.length < n) nq.options.push('');
+        if (nq.correctIndex >= n) nq.correctIndex = 0;
       }
       list.push(nq);
     });
@@ -600,25 +899,54 @@
   }
 
   function choiceLabel(q, idx) {
+    if (!q) return '';
     if (q.type === 'ox') return idx === 0 ? 'O (맞다)' : 'X (아니다)';
-    return (q.options && q.options[idx]) || ('보기 ' + (idx + 1));
+    if (q.type === 'choice') return (q.options && q.options[idx]) || ('보기 ' + (idx + 1));
+    return correctAnswerLabel(q);
   }
 
   /* ───────────────────────── AI 출제 통로 (PDF·자료 → Quizkiz) ───────────────────────── */
-  function buildAiPrompt(count, level) {
+  function buildAiPrompt(count, grade, difficulty) {
     const n = Number(count) || 10;
-    const lv = String(level || '').trim() || '초등학생 눈높이 · 보통 난이도';
+    let g = '', d = '';
+    const gRaw = String(grade == null ? '' : grade).trim();
+    if (difficulty != null) {
+      g = normalizeMetaValue(gRaw, GRADES);
+      d = normalizeMetaValue(difficulty, DIFFICULTIES);
+      if (!g && gRaw) g = gRaw;
+      if (!d && String(difficulty).trim()) d = String(difficulty).trim();
+    } else if (gRaw) {
+      // 예전처럼 "초등 4학년 · 보통" 처럼 한 문자열로 들어온 경우도 알아서 나눠요
+      const parts = gRaw.split(/[·,/|]/).map(function (s) { return s.trim(); }).filter(Boolean);
+      parts.forEach(function (p) {
+        const fg = normalizeMetaValue(p, GRADES);
+        const fd = normalizeMetaValue(p, DIFFICULTIES);
+        if (fg && !g) g = fg;
+        else if (fd && !d) d = fd;
+      });
+      if (!g && !d) d = gRaw;
+    }
+    if (!g) g = '초4';
+    if (!d) d = '보통';
     return [
-      "당신은 대한민국 초등학교 교실에서 쓸 퀴즈를 만드는 '출제 도우미'입니다.",
+      "당신은 대한민국 초·중·고등학교 교실에서 쓸 퀴즈를 만드는 '출제 도우미'입니다.",
       '',
       '첨부한 자료(교과서 PDF·전자책 페이지·수업 자료·그림)를 꼼꼼히 읽고, 아래 조건에 맞는 퀴즈를 만들어 주세요.',
       '',
       '[출제 조건]',
       '- 문제 수: 정확히 ' + n + '문제',
-      '- 대상 학년/난이도: ' + lv,
-      '- 문제 유형: 4지선다(mc) 위주로, 필요하면 OX(ox) 문제를 1~2개 섞어 주세요.',
+      '- 대상 학년: ' + g + ' (선택 가능: ' + GRADES.join(', ') + ')',
+      '- 난이도: ' + d + ' (선택 가능: ' + DIFFICULTIES.join(', ') + ')',
+      '- 문제 유형: 아래 7가지 중 자료와 학년에 맞게 골라 섞어 주세요.',
+      '  · mc(선택형): 보기 4개 또는 5개 + answerIndex',
+      '  · ox(OX): 맞으면 O, 틀리면 X',
+      '  · match(선잇기형): pairs 3~5쌍 { "left": "...", "right": "..." }',
+      '  · short(서술형): 주관식 입력 + acceptedAnswers(정답으로 인정할 답 여러 개)',
+      '  · blank(빈칸형): 질문에 * (또는 초성 ㅅㄱㅅㄱ)로 빈칸을 두고 acceptedAnswers 여러 개',
+      '  · present(발표형): 정답·점수 없이 말로 발표·토의하는 문제',
+      '  · order(순서형): items 3~6개 + 정답 순서 answerOrder(항목 번호 0부터)',
       '- 모든 문제는 첨부 자료에 근거해야 하며, 자료에 없는 내용을 지어내지 마세요.',
-      '- 자료 전체 범위에서 고르게 출제하고, 보기에는 그럴듯한 오답을 넣어 주세요.',
+      '- 자료 전체 범위에서 고르게 출제하고, 선택형 보기에는 그럴듯한 오답을 넣어 주세요.',
       '',
       '[출력 형식 — 꼭 지켜 주세요]',
       '- 오직 하나의 JSON 객체만 출력하세요. 인사말, 설명글, 마크다운 코드 블록(```)을 붙이지 마세요.',
@@ -627,6 +955,8 @@
       '{',
       '  "title": "퀴즈 제목 (예: 4학년 과학 2단원 — 물의 상태 변화)",',
       '  "description": "퀴즈 한 줄 소개",',
+      '  "grade": "' + g + '",',
+      '  "difficulty": "' + d + '",',
       '  "questions": [',
       '    {',
       '      "type": "mc",',
@@ -638,10 +968,19 @@
       '      "imageUrl": "",',
       '      "youtubeUrl": "",',
       '      "youtubeStart": 0,',
-      '      "explanation": "정답인 이유를 초등학생 눈높이로 2~3문장 설명",',
+      '      "explanation": "정답인 이유를 학생 눈높이로 2~3문장 설명",',
       '      "explanationImageUrl": "",',
       '      "explanationYoutubeUrl": "",',
       '      "explanationYoutubeStart": 0',
+      '    },',
+      '    {',
+      '      "type": "mc",',
+      '      "question": "보기가 5개인 선택형 질문(선택)",',
+      '      "options": ["보기1", "보기2", "보기3", "보기4", "보기5"],',
+      '      "answerIndex": 4,',
+      '      "timeLimit": 20,',
+      '      "points": 1000,',
+      '      "explanation": "정답인 이유 설명"',
       '    },',
       '    {',
       '      "type": "ox",',
@@ -650,23 +989,71 @@
       '      "answerIndex": 0,',
       '      "timeLimit": 10,',
       '      "points": 1000,',
-      '      "explanation": "정답인 이유 설명",',
-      '      "explanationImageUrl": "",',
-      '      "explanationYoutubeUrl": "",',
-      '      "explanationYoutubeStart": 0',
+      '      "explanation": "정답인 이유 설명"',
+      '    },',
+      '    {',
+      '      "type": "match",',
+      '      "question": "서로 알맞은 것을 선으로 이어 보세요.",',
+      '      "pairs": [',
+      '        { "left": "광합성", "right": "식물이 양분을 만드는 과정" },',
+      '        { "left": "증발", "right": "물이 수증기로 변하는 과정" },',
+      '        { "left": "응결", "right": "수증기가 물방울로 변하는 과정" }',
+      '      ],',
+      '      "timeLimit": 30,',
+      '      "points": 1000,',
+      '      "explanation": "각 낱말의 뜻을 떠올려 짝지어 보세요."',
+      '    },',
+      '    {',
+      '      "type": "short",',
+      '      "question": "우리나라에서 일어난 3·1 운동이 일어난 날짜를 쓰세요.",',
+      '      "acceptedAnswers": ["삼일운동", "31운동", "31 운동", "삼일 운동"],',
+      '      "timeLimit": 25,',
+      '      "points": 1000,',
+      '      "explanation": "여러 표현 중 하나만 써도 정답으로 인정해요."',
+      '    },',
+      '    {',
+      '      "type": "blank",',
+      '      "question": "김부식이 쓴 역사서는 ****이다.",',
+      '      "acceptedAnswers": ["삼국사기", "삼국 사기"],',
+      '      "timeLimit": 20,',
+      '      "points": 1000,',
+      '      "explanation": "빈칸에는 삼국사기가 들어가요."',
+      '    },',
+      '    {',
+      '      "type": "present",',
+      '      "question": "오늘 배운 내용 중 가장 인상 깊었던 것을 친구들에게 발표해 보세요.",',
+      '      "timeLimit": 0,',
+      '      "points": 0,',
+      '      "imageUrl": "",',
+      '      "youtubeUrl": "",',
+      '      "explanation": "정답이 없는 발표형 문제예요. 점수와 정답률에 포함되지 않아요."',
+      '    },',
+      '    {',
+      '      "type": "order",',
+      '      "question": "물의 상태 변화를 일어나는 순서대로 나열하세요.",',
+      '      "items": ["물", "수증기", "구름", "비"],',
+      '      "answerOrder": [0, 1, 2, 3],',
+      '      "timeLimit": 30,',
+      '      "points": 1000,',
+      '      "explanation": "물이 증발해 수증기가 되고, 구름이 되어 비로 내려와요."',
       '    }',
       '  ]',
       '}',
       '',
       '[규칙]',
-      '1. type: 4지선다는 "mc", OX는 "ox".',
-      '2. mc: options는 정확히 4개이고 서로 다른 내용이어야 합니다. answerIndex는 0~3 중 정답 보기의 위치(0부터 시작)입니다.',
+      '1. type 값은 "mc", "ox", "match", "short", "blank", "present", "order" 중 하나만 쓰세요.',
+      '2. mc(선택형): options는 4개 또는 5개이고 서로 다른 내용이어야 합니다. answerIndex는 0부터 시작하는 정답 보기 번호(0~3 또는 0~4)입니다.',
       '3. ox: options는 ["O", "X"] 그대로. answerIndex는 0(O, 맞다) 또는 1(X, 아니다).',
-      '4. timeLimit: mc는 15~25초, ox는 10초를 권장합니다. points는 1000으로 통일하세요.',
-      '5. explanation에는 왜 정답인지, 헷갈리는 부분을 반드시 설명하세요.',
-      '6. imageUrl·explanationImageUrl은 정확하고 공개된 이미지 주소가 있을 때만 넣고, 없으면 ""로 두세요.',
-      '7. youtubeUrl·explanationYoutubeUrl은 정확한 유튜브 주소(https://www.youtube.com/watch?v=... 또는 https://youtu.be/...)가 있을 때만 넣고, 없으면 ""로 두세요. youtubeStart는 영상 시작 초(정수, 없으면 0)입니다.',
-      '8. 출력하기 전에 JSON이 유효한지(쉼표·따옴표·괄호) 다시 확인하세요.',
+      '4. match(선잇기형): pairs는 3~5쌍이고 각 쌍은 { "left": "...", "right": "..." } 입니다.',
+      '5. short(서술형): acceptedAnswers에 정답으로 인정할 표현을 1개 이상(쉼표로 나열 가능한 변형까지) 넣으세요. 예: ["삼일운동", "31운동", "31 운동", "삼일 운동"].',
+      '6. blank(빈칸형): question 안에 빈칸 자리를 * 여러 개(예: ****) 또는 초성(예: ㅅㄱㅅㄱ)으로 표시하고, acceptedAnswers에 정답을 1개 이상 넣으세요.',
+      '7. present(발표형): 정답이 없는 문제입니다. acceptedAnswers·answerIndex를 넣지 말고, 시간 제한은 0으로 두세요. 점수에도 포함되지 않습니다.',
+      '8. order(순서형): items는 3~6개, answerOrder는 정답 순서대로 items의 번호(0부터 시작)를 나열합니다. 예: items ["물","수증기","구름","비"] → answerOrder [0,1,2,3].',
+      '9. timeLimit: mc는 15~25초, ox는 10초, match·order는 30초, short·blank는 20~25초를 권장합니다. points는 1000으로 통일하세요.',
+      '10. explanation에는 왜 정답인지, 헷갈리는 부분을 반드시 설명하세요.',
+      '11. imageUrl·explanationImageUrl은 정확하고 공개된 이미지 주소가 있을 때만 넣고, 없으면 ""로 두세요.',
+      '12. youtubeUrl·explanationYoutubeUrl은 정확한 유튜브 주소(https://www.youtube.com/watch?v=... 또는 https://youtu.be/...)가 있을 때만 넣고, 없으면 ""로 두세요. youtubeStart는 영상 시작 초(정수, 없으면 0)입니다.',
+      '13. 출력하기 전에 JSON이 유효한지(쉼표·따옴표·괄호) 다시 확인하세요.',
     ].join('\n');
   }
 
@@ -712,16 +1099,15 @@
       if (!r || typeof r !== 'object') throw new Error(n + '번 문제의 형식이 잘못됐어요.');
       const promptText = String(r.prompt != null ? r.prompt : (r.question != null ? r.question : (r.text || ''))).trim();
       if (!promptText) throw new Error(n + '번 문제: 질문(question)이 비어 있어요.');
-      const typeStr = String(r.type || r.kind || '').toLowerCase();
-      const isOx = ['ox', 'o/x', 'truefalse', 'true_false', 'tf', 'ox quiz'].indexOf(typeStr) >= 0
-        || (!r.type && typeof r.answer === 'boolean' && r.correctIndex == null && !Array.isArray(r.options));
-      if (!isOx) {
+      const type = detectQuestionType(r);
+
+      if (type === 'choice') {
         const optsRaw = Array.isArray(r.options) ? r.options : (Array.isArray(r.choices) ? r.choices : []);
         const opts = optsRaw.map(function (o) {
           return String(o && typeof o === 'object' ? (o.text != null ? o.text : (o.label || '')) : (o == null ? '' : o)).trim();
         });
-        if (opts.length !== 4) throw new Error(n + '번 문제: 보기(options)는 정확히 4개가 필요해요. (현재 ' + opts.length + '개)');
-        if (opts.some(function (t) { return !t; })) throw new Error(n + '번 문제: 비어 있는 보기가 있어요. 4개 보기를 모두 채워 주세요.');
+        if (opts.length < 4 || opts.length > 5) throw new Error(n + '번 문제: 선택형 보기(options)는 4개 또는 5개가 필요해요. (현재 ' + opts.length + '개)');
+        if (opts.some(function (t) { return !t; })) throw new Error(n + '번 문제: 비어 있는 보기가 있어요. 보기를 모두 채워 주세요.');
         const ai = r.correctIndex != null ? r.correctIndex
           : (r.answerIndex != null ? r.answerIndex : (r.correct != null ? r.correct : r.answer));
         let ci = null;
@@ -731,10 +1117,46 @@
           else { const f = opts.findIndex(function (t) { return t === ai.trim(); }); if (f >= 0) ci = f; }
         }
         if (ci == null) throw new Error(n + '번 문제: 정답 번호(answerIndex)가 없어요. 0부터 시작하는 정답 보기 번호를 넣어 주세요.');
-        if (ci < 0 || ci > 3) throw new Error(n + '번 문제: answerIndex(' + ci + ')는 0~3 사이여야 해요.');
-      } else {
+        if (ci < 0 || ci >= opts.length) throw new Error(n + '번 문제: answerIndex(' + ci + ')는 0~' + (opts.length - 1) + ' 사이여야 해요.');
+      } else if (type === 'ox') {
         const hasAns = (r.answer != null) || (r.correct != null) || (r.answerIndex != null) || (typeof r.correctIndex === 'number');
         if (!hasAns) throw new Error(n + '번 문제(OX): 정답(answer 또는 answerIndex)이 없어요.');
+      } else if (type === 'match') {
+        const rawPairs = Array.isArray(r.pairs) ? r.pairs : (Array.isArray(r.matches) ? r.matches : (Array.isArray(r.matchPairs) ? r.matchPairs : null));
+        if (!rawPairs) throw new Error(n + '번 문제(선잇기형): pairs 배열이 없어요. { "left": "...", "right": "..." } 3~5쌍을 넣어 주세요.');
+        if (rawPairs.length < 3 || rawPairs.length > 5) throw new Error(n + '번 문제(선잇기형): pairs는 3~5쌍이 필요해요. (현재 ' + rawPairs.length + '쌍)');
+        const pairs = collectMatchPairs(r);
+        if (pairs.length !== rawPairs.length) throw new Error(n + '번 문제(선잇기형): left 또는 right가 비어 있는 쌍이 있어요. (' + (rawPairs.length - pairs.length) + '쌍 비어 있음)');
+        pairs.forEach(function (p, k) {
+          if (!p.left || !p.right) throw new Error(n + '번 문제(선잇기형): ' + (k + 1) + '번째 쌍의 left/right가 비어 있어요.');
+        });
+      } else if (type === 'short') {
+        const acc = collectAcceptedAnswers(r);
+        if (!acc.length) throw new Error(n + '번 문제(서술형): acceptedAnswers에 정답으로 인정할 답이 1개 이상 필요해요. (예: ["삼일운동", "31운동", "31 운동"])');
+      } else if (type === 'blank') {
+        const acc = collectAcceptedAnswers(r);
+        if (!acc.length) throw new Error(n + '번 문제(빈칸형): acceptedAnswers에 정답으로 인정할 답이 1개 이상 필요해요.');
+        if (!/\*+|[\u3131-\u318E]/.test(promptText)) throw new Error(n + '번 문제(빈칸형): 질문(question)에 빈칸 표시 * 여러 개(예: ****)나 초성(예: ㅅㄱㅅㄱ)이 있어야 해요.');
+      } else if (type === 'present') {
+        // 정답·점수 없는 발표형 — 추가 검사 없음
+      } else if (type === 'order') {
+        const items = collectOrderItems(r);
+        if (items.length < 3 || items.length > 6) throw new Error(n + '번 문제(순서형): items는 3~6개가 필요해요. (현재 ' + items.length + '개)');
+        if (items.some(function (t) { return !t; })) throw new Error(n + '번 문제(순서형): 비어 있는 항목이 있어요. 항목을 모두 채워 주세요.');
+        const aoRaw = r.answerOrder != null ? r.answerOrder : (r.correctOrder != null ? r.correctOrder : r.order);
+        if (!Array.isArray(aoRaw)) throw new Error(n + '번 문제(순서형): answerOrder(정답 순서) 배열이 없어요. 항목 번호를 0부터 정답 순서대로 넣어 주세요.');
+        if (aoRaw.length !== items.length) throw new Error(n + '번 문제(순서형): answerOrder는 items와 같은 ' + items.length + '개여야 해요. (현재 ' + aoRaw.length + '개)');
+        const nums = aoRaw.map(function (v) {
+          if (typeof v === 'number' && Number.isFinite(v)) return Math.floor(v);
+          const s = String(v == null ? '' : v).trim();
+          if (/^\d+$/.test(s)) return Number(s);
+          return items.findIndex(function (it) { return normAnswerText(it) === normAnswerText(s); });
+        });
+        if (nums.some(function (v) { return !Number.isInteger(v) || v < 0 || v >= items.length; })) {
+          throw new Error(n + '번 문제(순서형): answerOrder에는 0~' + (items.length - 1) + ' 범위의 항목 번호가 들어가야 해요.');
+        }
+        const sorted = nums.slice().sort(function (a, b) { return a - b; });
+        if (sorted.some(function (v, k) { return v !== k; })) throw new Error(n + '번 문제(순서형): answerOrder에 같은 항목이 중복됐거나 빠진 항목이 있어요. 모든 항목을 한 번씩 넣어 주세요.');
       }
     });
 
@@ -857,10 +1279,12 @@
 
   function copyAiPrompt() {
     const countSel = $('#ai-count');
-    const levelEl = $('#ai-level');
+    const gradeEl = $('#ai-grade');
+    const diffEl = $('#ai-difficulty');
     const count = countSel ? Number(countSel.value) || 10 : 10;
-    const level = levelEl ? levelEl.value : '';
-    copyText(buildAiPrompt(count, level), '출제 프롬프트를 복사했어요! AI 채팅에 붙여넣고 PDF·자료를 함께 올려 주세요.');
+    const grade = gradeEl ? gradeEl.value : '';
+    const difficulty = diffEl ? diffEl.value : '';
+    copyText(buildAiPrompt(count, grade, difficulty), '출제 프롬프트를 복사했어요! AI 채팅에 붙여넣고 PDF·자료를 함께 올려 주세요.');
   }
 
   async function downloadPromptDoc() {
@@ -928,7 +1352,7 @@
       '<label class="switch"><input type="checkbox" data-toggle="shuffleQuestions" aria-label="문제 순서 섞기"><span class="switch-slider"></span></label>' +
       '</div>' +
       '<div class="setting-row">' +
-      '<div class="setting-text"><b>답안지 섞기</b><span>4지선다 보기의 순서를 무작위로 바꿔요</span></div>' +
+      '<div class="setting-text"><b>답안지 섞기</b><span>선택형(4/5지)·선잇기·순서형 보기의 순서를 무작위로 바꿔요</span></div>' +
       '<label class="switch"><input type="checkbox" data-toggle="shuffleOptions" aria-label="답안지 섞기"><span class="switch-slider"></span></label>' +
       '</div>' +
       '<div class="setting-row">' +
@@ -957,13 +1381,19 @@
       id: String(o.id || ('quiz_' + uid())),
       title: nq.title || '제목 없음',
       description: nq.description || '',
+      grade: nq.grade || '',
+      difficulty: nq.difficulty || '',
       questions: questions,
       createdAt: Number(o.createdAt) || now,
       updatedAt: Number(o.updatedAt) || now,
     };
   }
   function quizFromItem(item) {
-    return { version: 1, title: (item && item.title) || '제목 없음', description: (item && item.description) || '', questions: clone((item && item.questions) || []) };
+    return {
+      version: 1, title: (item && item.title) || '제목 없음', description: (item && item.description) || '',
+      grade: (item && item.grade) || '', difficulty: (item && item.difficulty) || '',
+      questions: clone((item && item.questions) || []),
+    };
   }
 
   // localStorage에 저장된 보관함(또는 백업) 데이터를 안전하게 정리
@@ -979,6 +1409,8 @@
           id: String(item.id || ('quiz_' + uid())),
           title: nq.title || '제목 없음',
           description: nq.description || '',
+          grade: nq.grade || '',
+          difficulty: nq.difficulty || '',
           questions: nq.questions,
           createdAt: Number(item.createdAt) || Date.now(),
           updatedAt: Number(item.updatedAt) || Date.now(),
@@ -1045,6 +1477,8 @@
     if (!item) return;
     item.title = state.quiz.title || '제목 없음';
     item.description = state.quiz.description || '';
+    item.grade = state.quiz.grade || '';
+    item.difficulty = state.quiz.difficulty || '';
     item.questions = clone(state.quiz.questions || []);
     item.updatedAt = Date.now();
     saveLibrary();
@@ -1513,7 +1947,9 @@
     $$('.screen').forEach(function (s) { s.classList.toggle('active', s.id === 'screen-' + name); });
     document.body.dataset.screen = name;
     window.scrollTo(0, 0);
+    if (name !== 'teacher') dismissPresentOverlay();
     syncRoomPinBar();
+    syncPresentHelper();
   }
 
   async function handleGo(target) {
@@ -1625,12 +2061,12 @@
     const locked = !!o.locked; // v1.1: 설명 시간 등에서 잠긴 상태
     const isOx = q.type === 'ox';
     const styles = isOx ? OX_STYLES : CHOICE_STYLES;
-    const n = isOx ? 2 : 4;
+    const n = isOx ? 2 : ((q.options && q.options.length >= 5) ? 5 : 4);
     const tag = interactive ? 'button' : 'div';
     let html = '';
     for (let i = 0; i < n; i++) {
       const st = styles[i];
-      const text = isOx ? (i === 0 ? 'O (맞다)' : 'X (아니다)') : (q.options[i] || '');
+      const text = isOx ? (i === 0 ? 'O (맞다)' : 'X (아니다)') : ((q.options && q.options[i]) || '');
       const cls = ['answer-tile', st.cls];
       if (isOx) cls.push('ox-tile');
       if (selected === i) cls.push('selected');
@@ -1644,29 +2080,214 @@
         '<span class="shape" aria-hidden="true">' + st.shape + '</span>' +
         '<span class="opt-text">' + esc(text) + '</span></' + tag + '>';
     }
-    return '<div class="answers ' + (isOx ? 'ox-grid' : 'choice-grid') + '">' + html + '</div>';
+    return '<div class="answers ' + (isOx ? 'ox-grid' : ('choice-grid' + (n === 5 ? ' five' : ''))) + '">' + html + '</div>';
+  }
+
+  /* ── v1.2: 유형별 답안 영역 ── */
+  function presentBannerHTML(q, opts) {
+    const o = opts || {};
+    const txt = o.mode === 'student'
+      ? '💬 친구들과 이야기를 나눠 보세요!'
+      : (o.mode === 'solo' ? '💬 생각을 정리해 보세요. 정답이나 점수가 없는 문제예요.' : '💬 발표 · 토의 시간 — 정답이나 점수가 없는 문제예요.');
+    return '<div class="present-area"><div class="present-banner">' + txt + '</div></div>';
+  }
+
+  function matchBoardHTML(q, opts) {
+    const o = opts || {};
+    const pairs = q.pairs || [];
+    const n = pairs.length;
+    const rightOrder = deriveShuffledIndices(n, (q.id || 'q') + '|match');
+    const interactive = !!o.interactive;
+    const locked = !!o.locked;
+    const answered = !!o.answered;
+    const disabled = !interactive || locked || answered;
+    const draft = Array.isArray(o.match) ? o.match : [];
+    const active = (o.matchActive == null) ? null : Number(o.matchActive);
+    const tag = (interactive && !locked) ? 'button' : 'div';
+    const attrsBase = tag === 'button' ? ' type="button"' : '';
+    let leftHtml = '', rightHtml = '';
+
+    pairs.forEach(function (p, i) {
+      const assigned = (draft[i] != null) ? Number(draft[i]) : null;
+      const color = MATCH_COLORS[i % MATCH_COLORS.length];
+      const cls = ['match-item', 'left-item'];
+      if (assigned != null) cls.push('connected');
+      if (active === i && assigned == null) cls.push('active');
+      if (disabled) cls.push('locked');
+      leftHtml += '<' + tag + ' class="' + cls.join(' ') + '"' + attrsBase + ' data-left-index="' + i + '"' +
+        (assigned != null ? ' data-connect="' + assigned + '" style="--mc:' + color + '"' : '') +
+        (disabled ? ' disabled' : '') + '>' +
+        '<span class="match-text">' + esc(p.left) + '</span>' +
+        (assigned != null ? '<span class="match-badge" style="background:' + color + '">' + (i + 1) + '</span>' : '') +
+        '</' + tag + '>';
+    });
+
+    rightOrder.forEach(function (j) {
+      const owner = draft.indexOf(j);
+      const color = owner >= 0 ? MATCH_COLORS[owner % MATCH_COLORS.length] : '';
+      const cls = ['match-item', 'right-item'];
+      if (owner >= 0) cls.push('connected');
+      if (disabled) cls.push('locked');
+      rightHtml += '<' + tag + ' class="' + cls.join(' ') + '"' + attrsBase + ' data-right-index="' + j + '"' +
+        (owner >= 0 ? ' data-owner="' + owner + '" style="--mc:' + color + '"' : '') +
+        (disabled ? ' disabled' : '') + '>' +
+        '<span class="match-text">' + esc(pairs[j].right) + '</span>' +
+        (owner >= 0 ? '<span class="match-badge" style="background:' + color + '">' + (owner + 1) + '</span>' : '') +
+        '</' + tag + '>';
+    });
+
+    const allConnected = n > 0 && pairs.every(function (p, i) { return draft[i] != null; });
+    return '<div class="match-area">' +
+      '<div class="match-board" data-match-board>' +
+      '<svg class="match-lines" aria-hidden="true"></svg>' +
+      '<div class="match-col match-col-left"><div class="match-col-title">왼쪽</div>' + leftHtml + '</div>' +
+      '<div class="match-col match-col-right"><div class="match-col-title">오른쪽</div>' + rightHtml + '</div>' +
+      '</div>' +
+      '<p class="answer-hint">왼쪽 → 오른쪽 순서로 눌러 짝을 지어 보세요. 연결된 항목을 누르면 다시 지을 수 있어요.</p>' +
+      ((interactive && !locked && !answered)
+        ? '<button type="button" class="btn primary block answer-submit" id="btn-answer-submit" data-submit-answer' + (allConnected ? '' : ' disabled') + '>제출하기</button>'
+        : '') +
+      '</div>';
+  }
+
+  function orderBoardHTML(q, opts) {
+    const o = opts || {};
+    const items = q.items || [];
+    const n = items.length;
+    const display = deriveShuffledIndices(n, (q.id || 'q') + '|order');
+    const interactive = !!o.interactive;
+    const locked = !!o.locked;
+    const answered = !!o.answered;
+    const disabled = !interactive || locked || answered;
+    const draft = Array.isArray(o.order) ? o.order : [];
+    const tag = (interactive && !locked) ? 'button' : 'div';
+    const attrsBase = tag === 'button' ? ' type="button"' : '';
+    let html = '';
+    display.forEach(function (idx) {
+      const pos = draft.indexOf(idx);
+      const cls = ['order-item'];
+      if (pos >= 0) cls.push('numbered');
+      if (disabled) cls.push('locked');
+      html += '<' + tag + ' class="' + cls.join(' ') + '"' + attrsBase + ' data-item-index="' + idx + '"' + (disabled ? ' disabled' : '') + '>' +
+        '<span class="order-num" aria-hidden="true">' + (pos >= 0 ? (pos + 1) : '') + '</span>' +
+        '<span class="order-text">' + esc(items[idx]) + '</span>' +
+        '</' + tag + '>';
+    });
+    const allPicked = n > 0 && draft.length === n;
+    return '<div class="order-area">' +
+      '<div class="order-board" data-order-board>' + html + '</div>' +
+      '<p class="answer-hint">순서대로 눌러 1, 2, 3… 번호를 붙이고 [제출하기]를 눌러 주세요. 번호가 붙은 항목을 다시 누르면 취소되고 남은 번호가 다시 매겨져요.</p>' +
+      ((interactive && !locked && !answered)
+        ? '<button type="button" class="btn primary block answer-submit" id="btn-answer-submit" data-submit-answer' + (allPicked ? '' : ' disabled') + '>제출하기</button>'
+        : '') +
+      '</div>';
+  }
+
+  function textAnswerHTML(q, opts) {
+    const o = opts || {};
+    const interactive = !!o.interactive;
+    const locked = !!o.locked;
+    const answered = !!o.answered;
+    const disabled = !interactive || locked || answered;
+    const value = (answered && o.answerText != null) ? String(o.answerText) : String(o.text == null ? '' : o.text);
+    const showHint = (o.mode === 'student' || o.mode === 'solo');
+    return '<div class="text-answer-area">' +
+      '<input type="text" id="answer-text-input" class="input answer-text-input" maxlength="80" autocomplete="off" spellcheck="false" placeholder="여기에 답을 입력해요" value="' + esc(value) + '"' + (disabled ? ' disabled' : '') + '>' +
+      ((interactive && !locked && !answered)
+        ? '<button type="button" class="btn primary block answer-submit" id="btn-answer-submit" data-submit-answer' + (value.trim() ? '' : ' disabled') + '>제출하기</button>'
+        : '') +
+      (showHint ? '<p class="answer-hint">' + (q.type === 'blank' ? '□ 안에 들어갈 말을 써 보세요. 정답이 여러 가지면 어느 하나만 써도 맞아요!' : '정답이 여러 가지면 그중 하나만 써도 맞아요!') + '</p>' : '') +
+      '</div>';
+  }
+
+  function answerAreaHTML(q, opts) {
+    if (!q) return '';
+    if (q.type === 'choice' || q.type === 'ox') return choicesHTML(q, opts);
+    if (q.type === 'present') return presentBannerHTML(q, opts);
+    if (q.type === 'match') return matchBoardHTML(q, opts);
+    if (q.type === 'order') return orderBoardHTML(q, opts);
+    if (q.type === 'short' || q.type === 'blank') return textAnswerHTML(q, opts);
+    return '';
+  }
+
+  function drawMatchLines(scope) {
+    $$('.match-board', scope || document).forEach(function (board) {
+      const svg = board.querySelector('.match-lines');
+      if (!svg) return;
+      const br = board.getBoundingClientRect();
+      if (!br.width || !br.height) return;
+      svg.setAttribute('viewBox', '0 0 ' + br.width + ' ' + br.height);
+      let html = '';
+      $$('.match-item.left-item[data-connect]', board).forEach(function (l) {
+        const j = l.dataset.connect;
+        const r = board.querySelector('.match-item.right-item[data-right-index="' + j + '"]');
+        if (!r) return;
+        const lr = l.getBoundingClientRect();
+        const rr = r.getBoundingClientRect();
+        const x1 = lr.right - br.left, y1 = lr.top + lr.height / 2 - br.top;
+        const x2 = rr.left - br.left, y2 = rr.top + rr.height / 2 - br.top;
+        const mx = (x1 + x2) / 2;
+        const color = MATCH_COLORS[(Number(l.dataset.leftIndex) || 0) % MATCH_COLORS.length];
+        html += '<path d="M' + x1.toFixed(1) + ' ' + y1.toFixed(1) + ' C' + mx.toFixed(1) + ' ' + y1.toFixed(1) + ' ' + mx.toFixed(1) + ' ' + y2.toFixed(1) + ' ' + x2.toFixed(1) + ' ' + y2.toFixed(1) + '" fill="none" stroke="' + color + '" stroke-width="4" stroke-linecap="round"/>';
+      });
+      svg.innerHTML = html;
+    });
   }
 
   function questionCardHTML(q, compact) {
     const media = mediaHTML(q.image, q.youtubeUrl, q.youtubeStart, q.youtubeEnd);
-    return '<div class="q-card' + (compact ? ' compact' : '') + '">' +
-      '<h2 class="q-prompt">' + esc(q.prompt) + '</h2>' +
+    return '<div class="q-card' + (compact ? ' compact' : '') + '" data-qtype="' + esc(q.type) + '">' +
+      '<h2 class="q-prompt">' + (q.type === 'blank' ? blankPromptHTML(q) : esc(q.prompt)) + '</h2>' +
       (media ? '<div class="q-media">' + media + '</div>' : '') +
       '</div>';
   }
 
+  function answerStyleFor(q) {
+    if (q.type === 'ox') return OX_STYLES[q.correctIndex] || OX_STYLES[0];
+    if (q.type === 'choice') return CHOICE_STYLES[q.correctIndex] || CHOICE_STYLES[0];
+    return { shape: '✓', cls: 'c-answer' };
+  }
+
   function explanationCardHTML(q) {
-    const styles = q.type === 'ox' ? OX_STYLES : CHOICE_STYLES;
-    const st = styles[q.correctIndex] || styles[0];
     const media = mediaHTML(q.explanationImage, q.explanationYoutubeUrl, q.explanationYoutubeStart, q.explanationYoutubeEnd);
     const text = q.explanation ? esc(q.explanation) : '<span class="muted">해설이 없어요.</span>';
+    let answerLine = '';
+    if (q.type === 'present') {
+      answerLine = '<div class="exp-answer-line"><span class="card-label">발표 · 토의</span>' +
+        '<span class="answer-chip c-answer">💬 정답 없음</span></div>';
+    } else {
+      const st = answerStyleFor(q);
+      answerLine = '<div class="exp-answer-line"><span class="card-label">정답</span>' +
+        '<span class="answer-chip ' + st.cls + '">' + st.shape + ' ' + esc(correctAnswerLabel(q)) + '</span></div>';
+    }
+    const promptBlock = q.type === 'blank'
+      ? '<p style="font-size:15px;font-weight:700;color:var(--ink-2);line-height:1.55;white-space:pre-wrap">' + esc(transformBlankPrompt(q.prompt)) + '</p>' +
+        '<p class="blank-filled">✅ ' + esc(filledBlankText(q)) + '</p>'
+      : '<p style="font-size:15px;font-weight:700;color:var(--ink-2);line-height:1.55;white-space:pre-wrap">' + esc(q.prompt) + '</p>';
     return '<div class="card exp-card">' +
-      '<div class="exp-answer-line"><span class="card-label">정답</span>' +
-      '<span class="answer-chip ' + st.cls + '">' + st.shape + ' ' + esc(choiceLabel(q, q.correctIndex)) + '</span></div>' +
-      '<p style="font-size:15px;font-weight:700;color:var(--ink-2);line-height:1.55;white-space:pre-wrap">' + esc(q.prompt) + '</p>' +
+      answerLine +
+      promptBlock +
       '<h3 class="exp-title">💡 해설</h3>' +
       '<p class="exp-text">' + text + '</p>' +
       (media ? '<div class="exp-media">' + media + '</div>' : '') +
+      '</div>';
+  }
+
+  function expAnswerCardHTML(q, styles) {
+    if (q.type === 'present') {
+      return '<div class="exp-answer-card present-card">' +
+        '<div class="card-label">발표 · 토의</div>' +
+        '<div class="answer-reveal"><span class="shape" aria-hidden="true">💬</span><span class="opt-text">정답이 없는 발표형 문제예요</span></div>' +
+        '<div class="exp-prompt-small"><b>문제</b>' + esc(q.prompt) + '</div></div>';
+    }
+    const st = answerStyleFor(q);
+    return '<div class="exp-answer-card ' + st.cls + '">' +
+      '<div class="card-label">정답</div>' +
+      '<div class="answer-reveal"><span class="shape" aria-hidden="true">' + st.shape + '</span><span class="opt-text">' + esc(correctAnswerLabel(q)) + '</span></div>' +
+      (q.type === 'blank'
+        ? '<div class="exp-prompt-small"><b>문제</b>' + esc(transformBlankPrompt(q.prompt)) + '</div>' +
+          '<div class="blank-filled exp-blank-filled">✅ ' + esc(filledBlankText(q)) + '</div>'
+        : '<div class="exp-prompt-small"><b>문제</b>' + esc(q.prompt) + '</div>') +
       '</div>';
   }
 
@@ -1820,6 +2441,9 @@
     showScreen('teacher');
     audio.setBgmAllowed(true);
     stopTeacherTimer();
+    PH.allowRepeat = true;
+    PH.picked = new Set();
+    PH.drawing = false;
     const root = $('#teacher-root');
     root.innerHTML = '<div class="loading-card">방을 준비하고 있어요…</div>';
 
@@ -1898,6 +2522,9 @@
     sessionStorage.removeItem(TEACHER_SESSION_KEY);
     if (pin) { try { await adapter.deleteRoom(pin); } catch (e) {} }
     audio.setBgmAllowed(true);
+    dismissPresentOverlay();
+    PH.picked = new Set();
+    syncPresentHelper();
     syncRoomPinBar();
   }
 
@@ -1913,7 +2540,7 @@
     const room = T.room;
     if (!room || !room.meta || room.meta.state !== 'question') { stopTeacherTimer(); return; }
     const q = room.quiz && room.quiz.questions && room.quiz.questions[room.meta.qIndex];
-    if (!q) { stopTeacherTimer(); return; }
+    if (!q || q.type === 'present') { stopTeacherTimer(); return; }
     const limitMs = q.timeLimit * 1000;
     const remain = room.meta.questionEndsAt - Date.now();
     updateTimerUI($('#teacher-root'), remain, limitMs);
@@ -1943,6 +2570,7 @@
     if (!root || !room || !room.meta) return;
     const meta = room.meta;
     syncRoomPinBar();
+    syncPresentHelper();
     if (T.rankingOpen) renderRankingModal(room); // 순위 창이 열려 있으면 실시간 갱신
     const key = meta.state + ':' + meta.qIndex;
     if (key === T.viewKey) {
@@ -1959,6 +2587,7 @@
       // v1.1: 문제 공개 · 교사 설명 시간 (타이머 정지, 학생 버튼 잠금)
       root.innerHTML = teacherIntroHTML(room);
       bindBrokenImages(root);
+      drawMatchLines(root);
       const beginBtn = $('#btn-begin-question');
       if (beginBtn) beginBtn.addEventListener('click', beginSolving);
       patchTeacherDynamic(room);
@@ -1966,12 +2595,21 @@
     else if (meta.state === 'question') {
       root.innerHTML = teacherQuestionHTML(room);
       bindBrokenImages(root);
-      const endBtn = $('#btn-end-early');
-      if (endBtn) endBtn.addEventListener('click', revealCurrent);
-      patchTeacherDynamic(room);
+      drawMatchLines(root);
       const q = room.quiz.questions[meta.qIndex];
-      updateTimerUI(root, Math.max(0, meta.questionEndsAt - Date.now()), q.timeLimit * 1000);
-      ensureTeacherTimer();
+      if (q && q.type === 'present') {
+        const expBtn = $('#btn-present-explanation');
+        if (expBtn) expBtn.addEventListener('click', showExplanation);
+        const nextBtn = $('#btn-present-next');
+        if (nextBtn) nextBtn.addEventListener('click', nextFromQuestion);
+        patchTeacherDynamic(room);
+      } else {
+        const endBtn = $('#btn-end-early');
+        if (endBtn) endBtn.addEventListener('click', revealCurrent);
+        patchTeacherDynamic(room);
+        updateTimerUI(root, Math.max(0, meta.questionEndsAt - Date.now()), q.timeLimit * 1000);
+        ensureTeacherTimer();
+      }
     } else if (meta.state === 'distribution') {
       root.innerHTML = teacherDistHTML(room);
       const btn = $('#btn-show-explanation');
@@ -2173,6 +2811,8 @@
   async function revealCurrent() {
     const room = T.room;
     if (!room || !room.meta || room.meta.state !== 'question') return;
+    const q = room.quiz && room.quiz.questions && room.quiz.questions[room.meta.qIndex];
+    if (q && q.type === 'present') return; // 발표형은 정답 공개 없음
     if (T.busy) return;
     T.busy = true;
     try {
@@ -2183,8 +2823,21 @@
 
   async function showExplanation() {
     const room = T.room;
-    if (!room || room.meta.state !== 'distribution') return;
+    if (!room || !room.meta) return;
+    const q = room.quiz && room.quiz.questions && room.quiz.questions[room.meta.qIndex];
+    const fromPresent = room.meta.state === 'question' && q && q.type === 'present';
+    if (room.meta.state !== 'distribution' && !fromPresent) return;
     try { await adapter.update(T.pin, 'meta', { state: 'explanation', updatedAt: Date.now() }); } catch (e) { console.error(e); }
+  }
+
+  async function nextFromQuestion() {
+    const room = T.room;
+    if (!room || !room.meta || room.meta.state !== 'question') return;
+    const idx = room.meta.qIndex;
+    if (idx + 1 < room.meta.total) await goToQuestion(idx + 1);
+    else {
+      try { await adapter.update(T.pin, 'meta', { state: 'podium', updatedAt: Date.now() }); } catch (e) { console.error(e); }
+    }
   }
 
   async function nextFromExplanation() {
@@ -2211,6 +2864,7 @@
       patch['players/' + pid + '/answers'] = null;
     });
     T.viewKey = ''; T.processed = {}; T.inFlight = new Set();
+    PH.picked = new Set();
     try { await adapter.update(T.pin, '', patch); } catch (e) { console.error(e); toast('다시 시작하지 못했어요.'); }
   }
 
@@ -2220,6 +2874,7 @@
     const qIndex = meta.qIndex;
     const q = room.quiz && room.quiz.questions && room.quiz.questions[qIndex];
     if (!q) return;
+    if (q.type === 'present') return; // 발표형은 채점·점수 없음
     if (!T.processed[qIndex]) T.processed[qIndex] = {};
     const processed = T.processed[qIndex];
     const answers = (room.answers && room.answers[qIndex]) || {};
@@ -2234,13 +2889,18 @@
       const flightKey = qIndex + ':' + pid;
       if (T.inFlight.has(flightKey)) return;
 
-      const choice = Number(ans.choice);
-      const correct = choice === q.correctIndex;
+      const correct = gradeAnswer(q, ans);
       const at = Number(ans.at) || Date.now();
       const ms = Math.max(0, Math.min(limitMs, at - (Number(meta.questionStartedAt) || at)));
       const gained = correct ? Math.max(10, Math.round((q.points * (0.5 + 0.5 * (1 - ms / limitMs))) / 10) * 10) : 0;
       const newScore = (Number(player.score) || 0) + gained;
       const newCorrect = (Number(player.correctCount) || 0) + (correct ? 1 : 0);
+
+      const rec = { correct: correct, gained: gained, ms: ms };
+      if (q.type === 'choice' || q.type === 'ox') rec.choice = Number(ans.choice);
+      else if (q.type === 'match') rec.match = ans.match;
+      else if (q.type === 'short' || q.type === 'blank') rec.text = ans.text;
+      else if (q.type === 'order') rec.order = ans.order;
 
       const patch = {};
       patch['answers/' + qIndex + '/' + pid + '/correct'] = correct;
@@ -2248,7 +2908,7 @@
       patch['answers/' + qIndex + '/' + pid + '/ms'] = ms;
       patch['players/' + pid + '/score'] = newScore;
       patch['players/' + pid + '/correctCount'] = newCorrect;
-      patch['players/' + pid + '/answers/' + qIndex] = { choice: choice, correct: correct, gained: gained, ms: ms };
+      patch['players/' + pid + '/answers/' + qIndex] = rec;
 
       T.inFlight.add(flightKey);
       adapter.update(T.pin, '', patch).then(function () {
@@ -2261,22 +2921,29 @@
     });
   }
 
+  function typePillHTML(q, extraClass) {
+    const cls = 'type-pill' + (q.type === 'ox' ? ' ox' : (q.type !== 'choice' ? ' ' + q.type : '')) + (extraClass ? ' ' + extraClass : '');
+    return '<span class="' + cls + '">' + esc(TYPE_LABELS[q.type] || '선택형') + '</span>';
+  }
+
   // v1.1: intro(문제 공개 · 교사 설명 시간) — 타이머 숨김/정지, [계속 → 풀이 시작] 버튼
   function teacherIntroHTML(room) {
     const meta = room.meta;
     const q = room.quiz.questions[meta.qIndex];
-    const typeLabel = q.type === 'ox' ? 'OX 퀴즈' : '4지선다';
+    const isPresent = q.type === 'present';
     return '<div class="stage stage-intro">' +
       '<div class="stage-bar">' +
       '<div class="stage-left"><span class="stage-pill">문제 <b>' + (meta.qIndex + 1) + '</b> / ' + meta.total + '</span>' +
-      '<span class="type-pill' + (q.type === 'ox' ? ' ox' : '') + '">' + typeLabel + '</span>' +
-      '<span class="intro-pill">⏸ 설명 시간</span></div>' +
+      typePillHTML(q) +
+      '<span class="intro-pill">' + (isPresent ? '💬 발표 · 토의 문제' : '⏸ 설명 시간') + '</span></div>' +
       '<span class="answered-pill">🙋 입장한 친구 <b data-total>0</b>명</span>' +
       '</div>' +
       questionCardHTML(q, false) +
-      choicesHTML(q, { interactive: false }) +
-      '<div class="stage-actions center"><button type="button" class="btn primary xl pulse-cta" id="btn-begin-question">계속 → 풀이 시작</button></div>' +
-      '<p class="intro-hint">💡 문제를 설명한 뒤 [계속]을 누르면 카운트다운과 함께 학생 답안이 열려요. (Space / Enter 로도 시작)</p>' +
+      '<div id="answer-area" data-answer-area>' + answerAreaHTML(q, { interactive: false, locked: true, mode: 'teacher' }) + '</div>' +
+      '<div class="stage-actions center"><button type="button" class="btn primary xl pulse-cta" id="btn-begin-question">' + (isPresent ? '계속 → 발표·토의 시작' : '계속 → 풀이 시작') + '</button></div>' +
+      '<p class="intro-hint">' + (isPresent
+        ? '💡 문제를 소개한 뒤 [계속]을 누르면 친구들과 이야기를 나누는 발표·토의 시간이 열려요. (Space / Enter 로도 시작)'
+        : '💡 문제를 설명한 뒤 [계속]을 누르면 카운트다운과 함께 학생 답안이 열려요. (Space / Enter 로도 시작)') + '</p>' +
       top5BarHTML(room) +
       '</div>';
   }
@@ -2284,16 +2951,33 @@
   function teacherQuestionHTML(room) {
     const meta = room.meta;
     const q = room.quiz.questions[meta.qIndex];
-    const typeLabel = q.type === 'ox' ? 'OX 퀴즈' : '4지선다';
+    if (q.type === 'present') {
+      const isLast = meta.qIndex + 1 >= meta.total;
+      return '<div class="stage stage-question stage-present">' +
+        '<div class="stage-bar">' +
+        '<div class="stage-left"><span class="stage-pill">문제 <b>' + (meta.qIndex + 1) + '</b> / ' + meta.total + '</span>' +
+        typePillHTML(q) +
+        '<span class="present-time-pill">💬 발표 · 토의 시간</span></div>' +
+        '<span class="answered-pill">🙋 입장한 친구 <b data-total>0</b>명</span>' +
+        '</div>' +
+        questionCardHTML(q, false) +
+        '<div id="answer-area" data-answer-area>' + answerAreaHTML(q, { interactive: false, mode: 'teacher' }) + '</div>' +
+        '<div class="stage-actions center">' +
+        '<button type="button" class="btn soft" id="btn-present-explanation">해설 보기</button>' +
+        '<button type="button" class="btn primary" id="btn-present-next">' + (isLast ? '최종 결과 보기 →' : '다음 문제 →') + '</button>' +
+        '</div>' +
+        top5BarHTML(room) +
+        '</div>';
+    }
     return '<div class="stage stage-question">' +
       '<div class="stage-bar">' +
       '<div class="stage-left"><span class="stage-pill">문제 <b>' + (meta.qIndex + 1) + '</b> / ' + meta.total + '</span>' +
-      '<span class="type-pill' + (q.type === 'ox' ? ' ox' : '') + '">' + typeLabel + '</span></div>' +
+      typePillHTML(q) + '</div>' +
       '<span class="answered-pill">🙋 답한 친구 <b data-answered>0</b> / <span data-total>0</span>명</span>' +
       '</div>' +
       timerHTML() +
       questionCardHTML(q, false) +
-      choicesHTML(q, { interactive: false }) +
+      '<div id="answer-area" data-answer-area>' + answerAreaHTML(q, { interactive: false, mode: 'teacher' }) + '</div>' +
       '<div class="stage-actions center"><button type="button" class="btn soft" id="btn-end-early">⏭ 바로 결과 보기</button></div>' +
       top5BarHTML(room) +
       '</div>';
@@ -2304,11 +2988,15 @@
     const q = room.quiz.questions[meta.qIndex];
     const answers = (room.answers && room.answers[meta.qIndex]) || {};
     const list = Object.values(answers);
-    const n = q.type === 'ox' ? 2 : 4;
-    const counts = new Array(n).fill(0);
-    list.forEach(function (a) { const c = Number(a.choice); if (c >= 0 && c < n) counts[c]++; });
     const answeredCount = list.length;
-    const correctCount = list.filter(function (a) { return Number(a.choice) === q.correctIndex; }).length;
+    const isChoice = q.type === 'choice' || q.type === 'ox';
+    const isCorrectAns = function (a) {
+      if (a.correct === true) return true;
+      if (a.correct === false) return false;
+      if (isChoice) return Number(a.choice) === q.correctIndex;
+      return false;
+    };
+    const correctCount = list.filter(isCorrectAns).length;
     const rate = answeredCount ? Math.round(correctCount / answeredCount * 100) : 0;
     let msSum = 0, msCnt = 0;
     list.forEach(function (a) {
@@ -2316,39 +3004,53 @@
       else if (typeof a.at === 'number') { msSum += Math.max(0, Math.min(q.timeLimit * 1000, a.at - meta.questionStartedAt)); msCnt++; }
     });
     const avgSec = msCnt ? (msSum / msCnt / 1000).toFixed(1) : '-';
-    const maxCount = Math.max(1, Math.max.apply(null, counts));
-    const styles = q.type === 'ox' ? OX_STYLES : CHOICE_STYLES;
+    const statsHtml = '<div class="dist-stats">' +
+      '<div class="stat"><span>정답률</span><b>' + rate + '%</b></div>' +
+      '<div class="stat"><span>정답</span><b>' + correctCount + '명</b></div>' +
+      '<div class="stat"><span>평균 응답</span><b>' + avgSec + '초</b></div>' +
+      '</div>';
 
-    const rows = [];
-    for (let i = 0; i < n; i++) {
-      const st = styles[i];
-      const label = q.type === 'ox' ? (i === 0 ? 'O (맞다)' : 'X (아니다)') : (q.options[i] || '');
-      const pct = answeredCount ? Math.round(counts[i] / answeredCount * 100) : 0;
-      const width = counts[i] > 0 ? Math.max(5, Math.round(counts[i] / maxCount * 100)) : 0;
-      rows.push(
-        '<div class="dist-row' + (i === q.correctIndex ? ' correct' : '') + '">' +
-        '<div class="dist-label"><span class="opt-badge ' + st.cls + '">' + st.shape + '</span>' +
-        '<span class="dist-opt">' + esc(label) + '</span>' +
-        (i === q.correctIndex ? '<span class="ok-badge">✓ 정답</span>' : '') + '</div>' +
-        '<div class="dist-bar-wrap"><div class="dist-bar ' + st.cls + '" style="--w:' + width + '%"></div></div>' +
-        '<div class="dist-count"><b>' + counts[i] + '</b>명 <small>' + pct + '%</small></div>' +
-        '</div>'
-      );
+    let chartHtml = '';
+    if (isChoice) {
+      const n = q.type === 'ox' ? 2 : ((q.options && q.options.length >= 5) ? 5 : 4);
+      const counts = new Array(n).fill(0);
+      list.forEach(function (a) { const c = Number(a.choice); if (c >= 0 && c < n) counts[c]++; });
+      const maxCount = Math.max(1, Math.max.apply(null, counts));
+      const styles = q.type === 'ox' ? OX_STYLES : CHOICE_STYLES;
+      const rows = [];
+      for (let i = 0; i < n; i++) {
+        const st = styles[i];
+        const label = q.type === 'ox' ? (i === 0 ? 'O (맞다)' : 'X (아니다)') : (q.options[i] || '');
+        const pct = answeredCount ? Math.round(counts[i] / answeredCount * 100) : 0;
+        const width = counts[i] > 0 ? Math.max(5, Math.round(counts[i] / maxCount * 100)) : 0;
+        rows.push(
+          '<div class="dist-row' + (i === q.correctIndex ? ' correct' : '') + '">' +
+          '<div class="dist-label"><span class="opt-badge ' + st.cls + '">' + st.shape + '</span>' +
+          '<span class="dist-opt">' + esc(label) + '</span>' +
+          (i === q.correctIndex ? '<span class="ok-badge">✓ 정답</span>' : '') + '</div>' +
+          '<div class="dist-bar-wrap"><div class="dist-bar ' + st.cls + '" style="--w:' + width + '%"></div></div>' +
+          '<div class="dist-count"><b>' + counts[i] + '</b>명 <small>' + pct + '%</small></div>' +
+          '</div>'
+        );
+      }
+      chartHtml = '<div class="dist-chart">' + rows.join('') + '</div>';
+    } else {
+      chartHtml = '<div class="dist-summary card">' +
+        '<div class="card-label">정답</div>' +
+        '<div class="dist-correct-text">' + esc(correctAnswerLabel(q)) + '</div>' +
+        (q.type === 'blank' ? '<p class="blank-filled">✅ ' + esc(filledBlankText(q)) + '</p>' : '') +
+        '</div>';
     }
 
     return '<div class="stage stage-dist">' +
       '<div class="stage-bar">' +
       '<div class="stage-left"><span class="stage-pill">문제 <b>' + (meta.qIndex + 1) + '</b> / ' + meta.total + '</span>' +
-      '<span class="type-pill">정답 분포</span></div>' +
+      '<span class="type-pill">' + (isChoice ? '정답 분포' : '정답 결과') + '</span></div>' +
       '<span class="answered-pill">🙋 응답 <b>' + answeredCount + '</b> / ' + Object.keys(room.players || {}).length + '명</span>' +
       '</div>' +
-      '<h2 class="stage-title">📊 정답 분포</h2>' +
-      '<div class="dist-stats">' +
-      '<div class="stat"><span>정답률</span><b>' + rate + '%</b></div>' +
-      '<div class="stat"><span>정답</span><b>' + correctCount + '명</b></div>' +
-      '<div class="stat"><span>평균 응답</span><b>' + avgSec + '초</b></div>' +
-      '</div>' +
-      '<div class="dist-chart">' + rows.join('') + '</div>' +
+      '<h2 class="stage-title">' + (isChoice ? '📊 정답 분포' : '📊 정답 결과') + '</h2>' +
+      statsHtml +
+      chartHtml +
       '<div class="stage-actions center"><button type="button" class="btn primary xl" id="btn-show-explanation">해설 보기 →</button></div>' +
       top5BarHTML(room) +
       '</div>';
@@ -2357,21 +3059,16 @@
   function teacherExpHTML(room) {
     const meta = room.meta;
     const q = room.quiz.questions[meta.qIndex];
-    const styles = q.type === 'ox' ? OX_STYLES : CHOICE_STYLES;
-    const st = styles[q.correctIndex] || styles[0];
     const media = mediaHTML(q.explanationImage, q.explanationYoutubeUrl, q.explanationYoutubeStart, q.explanationYoutubeEnd);
     const text = q.explanation ? esc(q.explanation) : '<span class="muted">해설이 없어요.</span>';
     const isLast = meta.qIndex + 1 >= meta.total;
     return '<div class="stage stage-exp">' +
       '<div class="stage-bar"><div class="stage-left">' +
       '<span class="stage-pill">문제 <b>' + (meta.qIndex + 1) + '</b> / ' + meta.total + '</span>' +
-      '<span class="type-pill">해설</span></div></div>' +
+      typePillHTML(q, 'sm') +
+      '<span class="type-pill">' + (q.type === 'present' ? '발표 · 토의' : '해설') + '</span></div></div>' +
       '<div class="exp-grid">' +
-      '<div class="exp-answer-card ' + st.cls + '">' +
-      '<div class="card-label">정답</div>' +
-      '<div class="answer-reveal"><span class="shape" aria-hidden="true">' + st.shape + '</span><span class="opt-text">' + esc(choiceLabel(q, q.correctIndex)) + '</span></div>' +
-      '<div class="exp-prompt-small"><b>문제</b>' + esc(q.prompt) + '</div>' +
-      '</div>' +
+      expAnswerCardHTML(q) +
       '<div class="exp-body card">' +
       '<h2 class="exp-title">💡 해설</h2>' +
       '<p class="exp-text">' + text + '</p>' +
@@ -2387,6 +3084,7 @@
     const ranking = computeRanking(room.players);
     const qs = room.quiz.questions || [];
     const total = qs.length || room.meta.total;
+    const scorableTotal = qs.filter(isScorable).length;
 
     function slot(idx, rank, medal) {
       const p = ranking[idx];
@@ -2395,7 +3093,7 @@
         '<span class="podium-medal" aria-hidden="true">' + medal + '</span>' +
         '<div class="podium-name">' + (p ? esc(p.name) : '—') + '</div>' +
         '<div class="podium-score">' + (p ? fmtNum(p.score) + '점' : '참가자 없음') + '</div>' +
-        '<div class="podium-sub">' + (p ? p.correctCount + '/' + total + ' 정답' : '') + '</div>' +
+        '<div class="podium-sub">' + (p ? p.correctCount + '/' + scorableTotal + ' 정답' : '') + '</div>' +
         '</div>' +
         '<div class="podium-block"><span class="podium-place">' + rank + '</span></div>' +
         '</div>';
@@ -2408,17 +3106,18 @@
         ranking.map(function (r, i) {
           const pl = (room.players && room.players[r.id]) || {};
           const marks = qs.map(function (q, qi) {
+            if (q.type === 'present') return '<span class="mark talk" title="' + (qi + 1) + '번 문제 (발표형)">💬</span>';
             const a = pl.answers && pl.answers[qi];
             const cls = a ? (a.correct ? 'ok' : 'bad') : 'none';
             const txt = a ? (a.correct ? 'O' : 'X') : '–';
             return '<span class="mark ' + cls + '" title="' + (qi + 1) + '번 문제">' + txt + '</span>';
           }).join('');
-          const rate = total ? Math.round(r.correctCount / total * 100) : 0;
+          const rate = scorableTotal ? Math.round(r.correctCount / scorableTotal * 100) : 0;
           return '<tr>' +
             '<td><span class="rank-num rank-' + (i + 1) + '">' + (i + 1) + '</span></td>' +
             '<td class="td-name"><i class="avatar sm" style="background:' + avatarColor(r.name) + '" aria-hidden="true">' + esc(initialOf(r.name)) + '</i>' + esc(r.name) + '</td>' +
             '<td><b>' + fmtNum(r.score) + '</b>점</td>' +
-            '<td>' + r.correctCount + ' / ' + total + '</td>' +
+            '<td>' + r.correctCount + ' / ' + scorableTotal + '</td>' +
             '<td>' + rate + '%</td>' +
             '<td class="td-marks">' + marks + '</td>' +
             '</tr>';
@@ -2429,7 +3128,7 @@
     return '<div class="stage stage-podium">' +
       '<div class="podium-head"><span class="stage-pill">🏆 최종 결과</span>' +
       '<h2>시상식!</h2>' +
-      '<p class="muted">' + esc(room.quiz.title || room.meta.quizTitle || '퀴즈') + ' · ' + total + '문제</p></div>' +
+      '<p class="muted">' + esc(room.quiz.title || room.meta.quizTitle || '퀴즈') + ' · ' + total + '문제' + (scorableTotal !== total ? ' (점수 문항 ' + scorableTotal + '개)' : '') + '</p></div>' +
       '<div class="podium">' + slot(1, 2, '🥈') + slot(0, 1, '🥇') + slot(2, 3, '🥉') + '</div>' +
       '<div class="results-card">' +
       '<div class="card-head-row"><h3>📋 전체 순위</h3><span class="pill-soft">' + ranking.length + '명</span></div>' +
@@ -2470,15 +3169,20 @@
   function buildResultsCSV(room) {
     const ranking = computeRanking(room.players);
     const qs = (room.quiz && room.quiz.questions) || [];
+    const scorable = qs.filter(isScorable).length;
     const header = ['순위', '닉네임', '총점', '정답 수', '정답률(%)'].concat(qs.map(function (q, i) { return (i + 1) + '번 문제'; }));
     const rows = ranking.map(function (r, idx) {
       const p = (room.players && room.players[r.id]) || {};
-      const row = [idx + 1, r.name, r.score, r.correctCount, qs.length ? Math.round(r.correctCount / qs.length * 100) : 0];
+      const row = [idx + 1, r.name, r.score, r.correctCount, scorable ? Math.round(r.correctCount / scorable * 100) : 0];
       qs.forEach(function (q, i) {
+        if (q.type === 'present') { row.push('발표(점수 없음)'); return; }
         const a = p.answers && p.answers[i];
         if (!a) row.push('미응답');
         else if (a.correct) row.push('O (정답)');
-        else row.push('X (선택: ' + choiceLabel(q, Number(a.choice)) + ')');
+        else {
+          const isChoice = q.type === 'choice' || q.type === 'ox';
+          row.push((isChoice ? 'X (선택: ' : 'X (답: ') + formatAnswerText(q, a) + ')');
+        }
       });
       return row;
     });
@@ -2592,6 +3296,7 @@
     S.room = room; S.viewKey = ''; S.phase = 'in';
     S.answering = false; S.timeUpShown = false; S.lastSfxKey = null;
     S.podiumFxDone = false; S.roomClosedShown = false; S.sawPodium = false;
+    S.draft = null; S.draftKey = '';
     sessionStorage.setItem(STUDENT_SESSION_KEY, JSON.stringify({ pin: pin, playerId: pid, name: S.name }));
     audio.setBgmAllowed(false);
     syncRoomPinBar();
@@ -2609,6 +3314,7 @@
     S.phase = 'join';
     S.pin = null; S.playerId = null; S.room = null; S.viewKey = '';
     S.answering = false; S.timeUpShown = false; S.lastSfxKey = null; S.podiumFxDone = false;
+    S.draft = null; S.draftKey = '';
     syncRoomPinBar();
   }
 
@@ -2736,8 +3442,17 @@
     if (st === 'question') {
       const answers = (room.answers && room.answers[qIndex]) || {};
       const mine = answers[S.playerId] || null;
-      root.innerHTML = studentQuestionHTML(room, q, qIndex, mine);
+      if (q.type === 'present') {
+        root.innerHTML = studentPresentHTML(room, q, qIndex);
+        bindBrokenImages(root);
+        S.timeUpShown = false;
+        audio.sfx('pop');
+        return;
+      }
+      const draft = getStudentDraft(qIndex, q);
+      root.innerHTML = studentQuestionHTML(room, q, qIndex, mine, draft);
       bindBrokenImages(root);
+      drawMatchLines(root);
       S.timeUpShown = false;
       S.lastTickSec = null;
       const remain = meta.questionEndsAt - Date.now();
@@ -2785,7 +3500,7 @@
     if (S.lastSfxKey === qIndex) return;
     const answers = (room.answers && room.answers[qIndex]) || {};
     const mine = answers[S.playerId];
-    if (!mine || mine.correct === undefined || mine.correct === null) return; // 채점 전
+    if (!mine || mine.correct === undefined || mine.correct === null) return; // 채점 전 (또는 발표형)
     S.lastSfxKey = qIndex;
     audio.sfx(mine.correct ? 'correct' : 'wrong');
   }
@@ -2808,42 +3523,82 @@
   // v1.1: 학생 화면의 설명 시간(intro) — 문제/이미지는 보이지만 답안 버튼은 잠김
   function studentIntroHTML(room, q, qIndex) {
     const me = (room.players && room.players[S.playerId]) || {};
-    const typeLabel = q.type === 'ox' ? 'OX 퀴즈' : '4지선다';
+    const isPresent = q.type === 'present';
     const chip = settings.liveTop5 ? studentRankChipHTML(room, true) : '';
     return '<div class="student-stage">' +
       '<div class="stu-top">' +
       '<span class="stage-pill">문제 <b>' + (qIndex + 1) + '</b> / ' + room.meta.total + '</span>' +
-      '<span class="type-pill' + (q.type === 'ox' ? ' ox' : '') + '">' + typeLabel + '</span>' +
+      typePillHTML(q) +
       chip +
       '<span class="score-pill">⭐ <b data-my-score>' + fmtNum(me.score || 0) + '</b>점</span>' +
       '</div>' +
-      '<div class="intro-banner">⏸ 설명 시간 · 👀 선생님 설명을 들어 보세요!</div>' +
+      '<div class="intro-banner">' + (isPresent ? '💬 발표 · 토의 문제 · 👀 선생님 설명을 들어 보세요!' : '⏸ 설명 시간 · 👀 선생님 설명을 들어 보세요!') + '</div>' +
       questionCardHTML(q, true) +
-      choicesHTML(q, { interactive: true, disabled: true, locked: true }) +
-      '<div id="stu-status"><div class="wait-banner locked">🔒 선생님이 [계속 → 풀이 시작]을 누르면 답을 고를 수 있어요!</div></div>' +
+      '<div id="answer-area" data-answer-area>' + answerAreaHTML(q, { interactive: true, disabled: true, locked: true, mode: 'student' }) + '</div>' +
+      '<div id="stu-status"><div class="wait-banner locked">' + (isPresent
+        ? '🔒 선생님이 [계속 → 발표·토의 시작]을 누르면 친구들과 이야기를 나눌 수 있어요!'
+        : '🔒 선생님이 [계속 → 풀이 시작]을 누르면 답할 수 있어요!') + '</div></div>' +
       '</div>';
   }
 
-  function studentQuestionHTML(room, q, qIndex, mine) {
+  function studentAnswerHint(q) {
+    if (q.type === 'match') return '👆 왼쪽 → 오른쪽 순서로 눌러 짝을 지어 주세요!';
+    if (q.type === 'order') return '👆 순서대로 눌러 1, 2, 3… 번호를 붙여 주세요!';
+    if (q.type === 'short') return '👆 정답을 입력하고 [제출하기]를 눌러 주세요!';
+    if (q.type === 'blank') return '👆 □ 안에 들어갈 말을 입력하고 [제출하기]를 눌러 주세요!';
+    return '👆 정답이라고 생각하는 보기를 눌러 주세요!';
+  }
+
+  function studentAnswerOpts(q, mine, draft) {
+    if (mine) {
+      return {
+        interactive: true, answered: true, mode: 'student',
+        selected: mine.choice != null ? Number(mine.choice) : null,
+        match: mine.match, order: mine.order, text: mine.text, answerText: mine.text,
+      };
+    }
+    return {
+      interactive: true, mode: 'student', selected: null,
+      match: draft ? draft.match : null, matchActive: draft ? draft.matchActive : null,
+      order: draft ? draft.order : [], text: draft ? draft.text : '',
+    };
+  }
+
+  function studentPresentHTML(room, q, qIndex) {
+    const me = (room.players && room.players[S.playerId]) || {};
+    const chip = settings.liveTop5 ? studentRankChipHTML(room, true) : '';
+    return '<div class="student-stage">' +
+      '<div class="stu-top">' +
+      '<span class="stage-pill">문제 <b>' + (qIndex + 1) + '</b> / ' + room.meta.total + '</span>' +
+      typePillHTML(q) +
+      chip +
+      '<span class="score-pill">⭐ <b data-my-score>' + fmtNum(me.score || 0) + '</b>점</span>' +
+      '</div>' +
+      questionCardHTML(q, true) +
+      '<div id="answer-area" data-answer-area>' + presentBannerHTML(q, { mode: 'student' }) + '</div>' +
+      '<div id="stu-status"><div class="wait-banner talk">💬 정답이나 점수가 없는 문제예요. 선생님이 다음으로 넘기면 이어져요.</div></div>' +
+      '</div>';
+  }
+
+  function studentQuestionHTML(room, q, qIndex, mine, draft) {
     const answered = !!mine;
     const me = (room.players && room.players[S.playerId]) || {};
     const total = Object.keys(room.players || {}).length;
     const answeredCount = Object.keys((room.answers && room.answers[qIndex]) || {}).length;
-    const typeLabel = q.type === 'ox' ? 'OX 퀴즈' : '4지선다';
     const chip = settings.liveTop5 ? studentRankChipHTML(room, true) : '';
     const status = answered
       ? '<div class="wait-banner ok">✅ 제출 완료! 친구들을 기다리는 중… <b data-answered-count>' + answeredCount + '</b> / <span data-player-count>' + total + '</span>명</div>'
-      : '<div class="wait-banner">👆 정답이라고 생각하는 보기를 눌러 주세요! <small>(답한 친구 <b data-answered-count>' + answeredCount + '</b>명)</small></div>';
+      : '<div class="wait-banner">' + studentAnswerHint(q) + ' <small>(답한 친구 <b data-answered-count>' + answeredCount + '</b>명)</small></div>';
     return '<div class="student-stage">' +
       '<div class="stu-top">' +
       '<span class="stage-pill">문제 <b>' + (qIndex + 1) + '</b> / ' + room.meta.total + '</span>' +
-      '<span class="type-pill' + (q.type === 'ox' ? ' ox' : '') + '">' + typeLabel + '</span>' +
+      typePillHTML(q) +
       chip +
       '<span class="score-pill">⭐ <b data-my-score>' + fmtNum(me.score || 0) + '</b>점</span>' +
       '</div>' +
       timerHTML() +
       questionCardHTML(q, true) +
-      choicesHTML(q, { interactive: true, answered: answered, selected: answered ? Number(mine.choice) : null }) +
+      '<div id="answer-area" data-answer-area>' + answerAreaHTML(q, studentAnswerOpts(q, mine, draft)) + '</div>' +
       '<div id="stu-status">' + status + '</div>' +
       '</div>';
   }
@@ -2852,20 +3607,38 @@
     const answers = (room.answers && room.answers[qIndex]) || {};
     const mine = answers[S.playerId] || null;
     const me = (room.players && room.players[S.playerId]) || {};
-    const total = room.meta.total || 0;
+    const qs = (room.quiz && room.quiz.questions) || [];
+    const scorable = qs.filter(isScorable).length || room.meta.total || 0;
+
+    const chip = studentRankChipHTML(room, false);
+    const topRow = chip ? '<div class="stu-top">' + chip + '</div>' : '';
+
+    if (q.type === 'present') {
+      const hero = '<div class="feedback-hero talk">' +
+        '<div class="fb-emoji" aria-hidden="true">💬</div>' +
+        '<div class="fb-title">발표 · 토의 시간</div>' +
+        '<div class="fb-sub">정답이나 점수가 없는 문제예요</div>' +
+        '</div>';
+      if (!withExplanation) {
+        return '<div class="student-stage">' + topRow + hero + '<div class="wait-banner">선생님이 해설을 보여 줄 준비를 하고 있어요…</div></div>';
+      }
+      return '<div class="student-stage">' + topRow + hero + explanationCardHTML(q) +
+        '<div class="wait-banner">다음 화면은 선생님이 넘겨 주면 바뀌어요.</div></div>';
+    }
 
     let cls = 'none', emoji = '🤔', title = '답하지 않았어요', sub = '';
     if (mine && mine.correct === true) {
       cls = 'correct'; emoji = '🎉'; title = '정답이에요!';
-      sub = '+' + fmtNum(mine.gained || 0) + '점 · 총점 ' + fmtNum(me.score || 0) + '점 (' + (me.correctCount || 0) + '/' + total + ' 정답)';
+      sub = '+' + fmtNum(mine.gained || 0) + '점 · 총점 ' + fmtNum(me.score || 0) + '점 (' + (me.correctCount || 0) + '/' + scorable + ' 정답)';
     } else if (mine && mine.correct === false) {
       cls = 'wrong'; emoji = '😅'; title = '아쉬워요!';
-      sub = '정답은 "' + choiceLabel(q, q.correctIndex) + '" · 총점 ' + fmtNum(me.score || 0) + '점';
+      const isChoiceType = q.type === 'choice' || q.type === 'ox';
+      sub = (isChoiceType ? '' : '내 답: "' + formatAnswerText(q, mine) + '" · ') + '정답은 "' + correctAnswerLabel(q) + '" · 총점 ' + fmtNum(me.score || 0) + '점';
     } else if (mine) {
       cls = 'wait'; emoji = '⏳'; title = '채점 중…'; sub = '잠깐만 기다려 주세요';
     } else {
       cls = 'timeout'; emoji = '⏰'; title = '답하지 않았어요';
-      sub = '정답은 "' + choiceLabel(q, q.correctIndex) + '"';
+      sub = '정답은 "' + correctAnswerLabel(q) + '"';
     }
 
     const hero = '<div class="feedback-hero ' + cls + '">' +
@@ -2873,10 +3646,6 @@
       '<div class="fb-title">' + esc(title) + '</div>' +
       '<div class="fb-sub">' + esc(sub) + '</div>' +
       '</div>';
-
-    // v1.1: 정답 공개(reveal) 화면에서 내 현재 순위 칩 표시
-    const chip = studentRankChipHTML(room, false);
-    const topRow = chip ? '<div class="stu-top">' + chip + '</div>' : '';
 
     if (!withExplanation) {
       return '<div class="student-stage">' + topRow + hero + '<div class="wait-banner">선생님이 해설을 보여 줄 준비를 하고 있어요…</div></div>';
@@ -2889,7 +3658,9 @@
     const ranking = computeRanking(room.players);
     const myIdx = ranking.findIndex(function (r) { return r.id === S.playerId; });
     const me = (room.players && room.players[S.playerId]) || {};
-    const total = (room.quiz && room.quiz.questions && room.quiz.questions.length) || room.meta.total || 0;
+    const qs = (room.quiz && room.quiz.questions) || [];
+    const total = qs.length || room.meta.total || 0;
+    const scorable = qs.filter(isScorable).length || total;
     const medals = ['🥇', '🥈', '🥉'];
     const emoji = myIdx === 0 ? '🥇' : myIdx === 1 ? '🥈' : myIdx === 2 ? '🥉' : '🏅';
     const top3 = ranking.slice(0, 3).map(function (r, i) {
@@ -2901,7 +3672,7 @@
       '<div class="final-emoji" aria-hidden="true">' + emoji + '</div>' +
       '<div class="final-title">수고했어요, ' + esc(S.name) + '님!</div>' +
       '<div class="final-rank">' + (myIdx >= 0 ? (myIdx + 1) + '위' : '순위 없음') + ' <span>/ ' + ranking.length + '명</span></div>' +
-      '<div class="final-score">' + fmtNum(me.score || 0) + '점 · ' + (me.correctCount || 0) + '/' + total + ' 정답</div>' +
+      '<div class="final-score">' + fmtNum(me.score || 0) + '점 · ' + (me.correctCount || 0) + '/' + scorable + ' 정답</div>' +
       '</div>' +
       '<div class="card top3-card"><h3>🏆 오늘의 1·2·3등</h3><ol class="top3-list">' + (top3 || '<li>참가자가 없어요</li>') + '</ol></div>' +
       '<div class="stage-actions center"><button type="button" class="btn primary" id="stu-done">확인! 홈으로</button></div>' +
@@ -2931,7 +3702,179 @@
     }
   }
 
-  async function submitStudentAnswer(choice) {
+  /* ── v1.2: 유형별 답안 초안(draft) · 상호작용 ── */
+  function freshDraft() { return { match: null, matchActive: null, order: [], text: '' }; }
+
+  function getStudentDraft(qIndex, q) {
+    if (!S.draft || S.draftKey !== String(qIndex)) {
+      S.draft = freshDraft();
+      S.draftKey = String(qIndex);
+    }
+    if (q && q.type === 'match') {
+      const n = (q.pairs || []).length;
+      if (!Array.isArray(S.draft.match) || S.draft.match.length !== n) {
+        const arr = new Array(n).fill(null);
+        S.draft.match = arr;
+        S.draft.matchActive = null;
+      }
+    }
+    return S.draft;
+  }
+
+  function refreshStudentAnswerArea() {
+    const root = $('#student-root');
+    if (!root) return;
+    const room = S.room;
+    if (!room || !room.meta || room.meta.state !== 'question') return;
+    const qIndex = room.meta.qIndex;
+    const q = room.quiz && room.quiz.questions && room.quiz.questions[qIndex];
+    if (!q || q.type === 'present' || q.type === 'choice' || q.type === 'ox') return;
+    const area = root.querySelector('#answer-area');
+    if (!area) return;
+    const answers = (room.answers && room.answers[qIndex]) || {};
+    const mine = answers[S.playerId] || null;
+    const draft = getStudentDraft(qIndex, q);
+    area.innerHTML = answerAreaHTML(q, studentAnswerOpts(q, mine, draft));
+    drawMatchLines(root);
+  }
+
+  function applyMatchPick(d, q, leftIdx, rightIdx) {
+    const n = (q.pairs || []).length;
+    if (!Array.isArray(d.match) || d.match.length !== n) d.match = new Array(n).fill(null);
+    if (leftIdx != null) {
+      if (d.match[leftIdx] != null) { d.match[leftIdx] = null; d.matchActive = null; }
+      else d.matchActive = (d.matchActive === leftIdx) ? null : leftIdx;
+      return;
+    }
+    if (rightIdx != null) {
+      const owner = d.match.indexOf(rightIdx);
+      if (owner >= 0) { d.match[owner] = null; d.matchActive = null; return; }
+      if (d.matchActive == null) { toast('먼저 왼쪽 항목을 눌러 주세요.'); return; }
+      d.match[d.matchActive] = rightIdx;
+      d.matchActive = null;
+    }
+  }
+
+  function buildAnswerPayload(q, d, root) {
+    if (q.type === 'match') {
+      if (!Array.isArray(d.match) || !d.match.length || d.match.some(function (v) { return v == null; })) return null;
+      return { match: d.match.slice() };
+    }
+    if (q.type === 'order') {
+      if (!Array.isArray(d.order) || !q.items || !q.items.length || d.order.length !== q.items.length) return null;
+      return { order: d.order.slice() };
+    }
+    if (q.type === 'short' || q.type === 'blank') {
+      const inp = root ? root.querySelector('#answer-text-input') : null;
+      const text = String(inp ? inp.value : (d.text || '')).trim();
+      if (!text) { toast('답을 입력해 주세요.'); return null; }
+      d.text = text;
+      return { text: text };
+    }
+    return null;
+  }
+
+  function handleAnswerSubmit(scope) {
+    if (scope === 'student') {
+      const room = S.room;
+      if (!room || !room.meta || room.meta.state !== 'question') return;
+      const qIndex = room.meta.qIndex;
+      const q = room.quiz && room.quiz.questions && room.quiz.questions[qIndex];
+      if (!q) return;
+      const answers = (room.answers && room.answers[qIndex]) || {};
+      if (answers[S.playerId]) return;
+      if (room.meta.questionEndsAt - Date.now() <= 0) { toast('시간이 다 됐어요!'); return; }
+      if (S.answering) return;
+      const d = getStudentDraft(qIndex, q);
+      const payload = buildAnswerPayload(q, d, $('#student-root'));
+      if (!payload) return;
+      submitStudentAnswer(payload);
+      return;
+    }
+    if (scope === 'solo') {
+      if (SO.phase !== 'question') return;
+      const q = SO.questions[SO.idx];
+      if (!q) return;
+      if (SO.questionEndsAt - Date.now() <= 0) { toast('시간이 다 됐어요!'); return; }
+      const d = soloDraftFor(q);
+      const payload = buildAnswerPayload(q, d, $('#solo-root'));
+      if (!payload) return;
+      submitSoloPayload(payload);
+    }
+  }
+
+  function handleAnswerAreaClick(e) {
+    const studentRoot = e.target.closest('#student-root');
+    const soloRoot = e.target.closest('#solo-root');
+    if (!studentRoot && !soloRoot) return false;
+    const leftEl = e.target.closest('.match-item.left-item');
+    const rightEl = e.target.closest('.match-item.right-item');
+    const orderEl = e.target.closest('.order-item');
+    const submitEl = e.target.closest('[data-submit-answer]');
+
+    if (leftEl || rightEl) {
+      const item = leftEl || rightEl;
+      if (item.disabled || item.getAttribute('disabled') !== null) return true;
+      if (studentRoot) {
+        const room = S.room;
+        if (!room || !room.meta || room.meta.state !== 'question') return true;
+        const qIndex = room.meta.qIndex;
+        const q = room.quiz.questions[qIndex];
+        if (!q || q.type !== 'match') return true;
+        const answers = (room.answers && room.answers[qIndex]) || {};
+        if (answers[S.playerId]) return true;
+        if (room.meta.questionEndsAt - Date.now() <= 0) { toast('시간이 다 됐어요!'); return true; }
+        const d = getStudentDraft(qIndex, q);
+        applyMatchPick(d, q, leftEl ? Number(leftEl.dataset.leftIndex) : null, rightEl ? Number(rightEl.dataset.rightIndex) : null);
+        refreshStudentAnswerArea();
+      } else {
+        if (SO.phase !== 'question') return true;
+        const q = SO.questions[SO.idx];
+        if (!q || q.type !== 'match') return true;
+        if (SO.questionEndsAt - Date.now() <= 0) { toast('시간이 다 됐어요!'); return true; }
+        const d = soloDraftFor(q);
+        applyMatchPick(d, q, leftEl ? Number(leftEl.dataset.leftIndex) : null, rightEl ? Number(rightEl.dataset.rightIndex) : null);
+        refreshSoloAnswerArea();
+      }
+      return true;
+    }
+
+    if (orderEl) {
+      if (orderEl.disabled || orderEl.getAttribute('disabled') !== null) return true;
+      const idx = Number(orderEl.dataset.itemIndex);
+      if (studentRoot) {
+        const room = S.room;
+        if (!room || !room.meta || room.meta.state !== 'question') return true;
+        const qIndex = room.meta.qIndex;
+        const q = room.quiz.questions[qIndex];
+        if (!q || q.type !== 'order') return true;
+        const answers = (room.answers && room.answers[qIndex]) || {};
+        if (answers[S.playerId]) return true;
+        if (room.meta.questionEndsAt - Date.now() <= 0) { toast('시간이 다 됐어요!'); return true; }
+        const d = getStudentDraft(qIndex, q);
+        d.order = toggleSequence(d.order, idx);
+        refreshStudentAnswerArea();
+      } else {
+        if (SO.phase !== 'question') return true;
+        const q = SO.questions[SO.idx];
+        if (!q || q.type !== 'order') return true;
+        if (SO.questionEndsAt - Date.now() <= 0) { toast('시간이 다 됐어요!'); return true; }
+        const d = soloDraftFor(q);
+        d.order = toggleSequence(d.order, idx);
+        refreshSoloAnswerArea();
+      }
+      return true;
+    }
+
+    if (submitEl) {
+      if (submitEl.disabled) return true;
+      handleAnswerSubmit(studentRoot ? 'student' : 'solo');
+      return true;
+    }
+    return false;
+  }
+
+  async function submitStudentAnswer(payload) {
     const room = S.room;
     if (!room || !room.meta || room.meta.state !== 'question') return;
     const qIndex = room.meta.qIndex;
@@ -2943,15 +3886,20 @@
 
     const root = $('#student-root');
     if (root) {
-      $$('.answer-tile[data-choice]', root).forEach(function (b) {
-        b.disabled = true;
-        b.classList.toggle('selected', Number(b.dataset.choice) === choice);
-      });
+      if (payload && payload.choice != null) {
+        $$('.answer-tile[data-choice]', root).forEach(function (b) {
+          b.disabled = true;
+          b.classList.toggle('selected', Number(b.dataset.choice) === Number(payload.choice));
+        });
+      } else {
+        $$('#answer-area button, #answer-area input', root).forEach(function (el) { el.disabled = true; });
+      }
       const st = $('#stu-status');
       if (st) st.innerHTML = '<div class="wait-banner ok">✅ 제출 완료! 친구들을 기다리는 중…</div>';
     }
     try {
-      await adapter.set(S.pin, 'answers/' + qIndex + '/' + S.playerId, { choice: choice, at: Date.now(), name: S.name });
+      const data = Object.assign({}, payload, { at: Date.now(), name: S.name });
+      await adapter.set(S.pin, 'answers/' + qIndex + '/' + S.playerId, data);
       audio.sfx('pop');
     } catch (e) {
       console.error(e);
@@ -3009,16 +3957,20 @@
     if (!SO.questions.length) { toast('문제가 없어요.'); return; }
     SO.idx = 0; SO.score = 0; SO.combo = 0; SO.maxCombo = 0; SO.correctCount = 0;
     SO.answers = []; SO.prevBest = getBest(); SO.newBest = false; SO.lastAnswered = null;
+    SO.draft = null;
     beginSoloQuestion();
   }
 
   function beginSoloQuestion() {
     SO.phase = 'question';
+    SO.draft = null;
     SO.questionStartedAt = Date.now();
-    SO.questionEndsAt = SO.questionStartedAt + SO.questions[SO.idx].timeLimit * 1000;
+    const q = SO.questions[SO.idx];
+    SO.questionEndsAt = SO.questionStartedAt + (q.type === 'present' ? 0 : q.timeLimit * 1000);
     SO.lastTickSec = null;
     renderSolo();
-    updateTimerUI($('#solo-root'), SO.questionEndsAt - Date.now(), SO.questions[SO.idx].timeLimit * 1000);
+    if (q.type === 'present') { stopSoloTimer(); return; }
+    updateTimerUI($('#solo-root'), SO.questionEndsAt - Date.now(), q.timeLimit * 1000);
     stopSoloTimer();
     SO.timerId = setInterval(soloTick, 100);
   }
@@ -3026,7 +3978,7 @@
   function soloTick() {
     if (SO.phase !== 'question') { stopSoloTimer(); return; }
     const q = SO.questions[SO.idx];
-    if (!q) { stopSoloTimer(); return; }
+    if (!q || q.type === 'present') { stopSoloTimer(); return; }
     const remain = SO.questionEndsAt - Date.now();
     updateTimerUI($('#solo-root'), remain, q.timeLimit * 1000);
     const sec = Math.ceil(Math.max(0, remain) / 1000);
@@ -3042,12 +3994,39 @@
     return { base: base, bonus: bonus, total: base + bonus };
   }
 
-  function answerSolo(choice) {
+  function soloDraftFor(q) {
+    if (!SO.draft || SO.draft.idx !== SO.idx) {
+      SO.draft = { idx: SO.idx, match: null, matchActive: null, order: [], text: '' };
+    }
+    if (q && q.type === 'match') {
+      const n = (q.pairs || []).length;
+      if (!Array.isArray(SO.draft.match) || SO.draft.match.length !== n) {
+        SO.draft.match = new Array(n).fill(null);
+        SO.draft.matchActive = null;
+      }
+    }
+    return SO.draft;
+  }
+
+  function refreshSoloAnswerArea() {
+    const root = $('#solo-root');
+    if (!root || SO.phase !== 'question') return;
+    const q = SO.questions[SO.idx];
+    if (!q || q.type === 'present' || q.type === 'choice' || q.type === 'ox') return;
+    const area = root.querySelector('#answer-area');
+    if (!area) return;
+    const d = soloDraftFor(q);
+    area.innerHTML = answerAreaHTML(q, { interactive: true, mode: 'solo', match: d.match, matchActive: d.matchActive, order: d.order, text: d.text });
+    drawMatchLines(root);
+  }
+
+  function submitSoloPayload(payload) {
     if (SO.phase !== 'question') return;
     const q = SO.questions[SO.idx];
+    if (!q || q.type === 'present' || !payload) return;
     const now = Date.now();
     const ms = Math.max(0, Math.min(q.timeLimit * 1000, now - SO.questionStartedAt));
-    const correct = choice !== null && choice === q.correctIndex;
+    const correct = gradeAnswer(q, payload);
     let gained = { base: 0, bonus: 0, total: 0 };
     if (correct) {
       SO.combo += 1;
@@ -3058,11 +4037,44 @@
     } else {
       SO.combo = 0;
     }
-    SO.answers.push({ choice: choice, correct: correct, ms: ms, base: gained.base, bonus: gained.bonus, total: gained.total });
-    SO.lastAnswered = { choice: choice, correct: correct, ms: ms, base: gained.base, bonus: gained.bonus, total: gained.total, timeout: choice === null };
+    const rec = Object.assign({}, payload, { correct: correct, ms: ms, base: gained.base, bonus: gained.bonus, total: gained.total });
+    SO.answers.push(rec);
+    SO.lastAnswered = Object.assign({}, rec, { timeout: false });
     SO.phase = 'feedback';
     stopSoloTimer();
-    audio.sfx(correct ? 'correct' : (choice === null ? 'timeup' : 'wrong'));
+    audio.sfx(correct ? 'correct' : 'wrong');
+    renderSolo();
+  }
+
+  function answerSolo(choice) {
+    if (SO.phase !== 'question') return;
+    const q = SO.questions[SO.idx];
+    if (!q || q.type === 'present') return;
+    if (choice === null) {
+      const ms = Math.max(0, Math.min(q.timeLimit * 1000, Date.now() - SO.questionStartedAt));
+      SO.combo = 0;
+      const rec = { choice: null, correct: false, ms: ms, base: 0, bonus: 0, total: 0 };
+      SO.answers.push(rec);
+      SO.lastAnswered = Object.assign({}, rec, { timeout: true });
+      SO.phase = 'feedback';
+      stopSoloTimer();
+      audio.sfx('timeup');
+      renderSolo();
+      return;
+    }
+    submitSoloPayload({ choice: choice });
+  }
+
+  function soloRevealPresent() {
+    if (SO.phase !== 'question') return;
+    const q = SO.questions[SO.idx];
+    if (!q || q.type !== 'present') return;
+    const rec = { present: true, correct: null, timeout: false, base: 0, bonus: 0, total: 0, ms: 0 };
+    SO.answers.push(rec);
+    SO.lastAnswered = rec;
+    SO.phase = 'feedback';
+    stopSoloTimer();
+    audio.sfx('pop');
     renderSolo();
   }
 
@@ -3078,11 +4090,12 @@
     stopSoloTimer();
     SO.phase = 'result';
     const prevScore = (SO.prevBest && SO.prevBest.score) || 0;
+    const scorable = SO.questions.filter(isScorable).length;
     if (SO.score > prevScore) {
       SO.newBest = true;
       saveBest({
         score: SO.score,
-        accuracy: Math.round(SO.correctCount / SO.questions.length * 100),
+        accuracy: scorable ? Math.round(SO.correctCount / scorable * 100) : 0,
         maxCombo: SO.maxCombo,
         at: Date.now(),
       });
@@ -3102,61 +4115,94 @@
 
   function renderSoloQuestion(root) {
     const q = SO.questions[SO.idx];
-    const typeLabel = q.type === 'ox' ? 'OX 퀴즈' : '4지선다';
-    root.innerHTML =
-      '<div class="stage stage-solo">' +
+    const isPresent = q.type === 'present';
+    const topBarBar =
       '<div class="stage-bar">' +
       '<div class="stage-left"><span class="stage-pill">문제 <b>' + (SO.idx + 1) + '</b> / ' + SO.questions.length + '</span>' +
-      '<span class="type-pill' + (q.type === 'ox' ? ' ox' : '') + '">' + typeLabel + '</span></div>' +
+      typePillHTML(q) + '</div>' +
       '<div class="stage-left">' +
       (SO.combo >= 2 ? '<span class="combo-pill active">🔥 ' + SO.combo + '연속</span>' : '') +
       '<span class="score-pill">⭐ <b>' + fmtNum(SO.score) + '</b>점</span>' +
-      '</div></div>' +
+      '</div></div>';
+
+    if (isPresent) {
+      root.innerHTML =
+        '<div class="stage stage-solo stage-solo-present">' +
+        topBarBar +
+        questionCardHTML(q, false) +
+        '<div id="answer-area" data-answer-area>' + presentBannerHTML(q, { mode: 'solo' }) + '</div>' +
+        '<div class="stage-actions center">' +
+        '<button type="button" class="btn ghost sm" data-go="home">그만 풀기</button>' +
+        '<button type="button" class="btn primary xl" id="btn-solo-reveal">정답/해설 보기</button>' +
+        '</div>' +
+        '</div>';
+      bindBrokenImages(root);
+      return;
+    }
+
+    const d = soloDraftFor(q);
+    root.innerHTML =
+      '<div class="stage stage-solo">' +
+      topBarBar +
       timerHTML() +
       questionCardHTML(q, false) +
-      choicesHTML(q, { interactive: true }) +
+      '<div id="answer-area" data-answer-area>' + answerAreaHTML(q, { interactive: true, mode: 'solo', match: d.match, matchActive: d.matchActive, order: d.order, text: d.text }) + '</div>' +
       '<div class="stage-actions center"><button type="button" class="btn ghost sm" data-go="home">그만 풀기</button></div>' +
       '</div>';
     bindBrokenImages(root);
+    drawMatchLines(root);
   }
 
   function renderSoloFeedback(root) {
     const q = SO.questions[SO.idx];
     const fb = SO.lastAnswered || { correct: false, timeout: true, total: 0, base: 0, bonus: 0 };
-    const styles = q.type === 'ox' ? OX_STYLES : CHOICE_STYLES;
-    const st = styles[q.correctIndex] || styles[0];
-    const media = mediaHTML(q.explanationImage, q.explanationYoutubeUrl, q.explanationYoutubeStart, q.explanationYoutubeEnd);
-    const text = q.explanation ? esc(q.explanation) : '<span class="muted">해설이 없어요.</span>';
     const isLast = SO.idx + 1 >= SO.questions.length;
+    const bar =
+      '<div class="stage-bar">' +
+      '<div class="stage-left"><span class="stage-pill">문제 <b>' + (SO.idx + 1) + '</b> / ' + SO.questions.length + '</span>' +
+      typePillHTML(q) + '</div>' +
+      '<span class="score-pill">⭐ <b>' + fmtNum(SO.score) + '</b>점</span>' +
+      '</div>';
 
-    let cls = 'wrong', emoji = '😅', title = '아쉬워요!', sub = '정답은 "' + choiceLabel(q, q.correctIndex) + '"';
+    if (q.type === 'present') {
+      root.innerHTML =
+        '<div class="stage stage-solo-feedback">' +
+        bar +
+        '<div class="feedback-hero talk">' +
+        '<div class="fb-emoji" aria-hidden="true">💬</div>' +
+        '<div class="fb-title">발표 · 토의</div>' +
+        '<div class="fb-sub">정답이나 점수가 없는 문제예요</div>' +
+        '</div>' +
+        explanationCardHTML(q) +
+        '<div class="stage-actions center"><button type="button" class="btn primary xl" id="btn-solo-next">' + (isLast ? '결과 보기 🏁' : '다음 문제 →') + '</button></div>' +
+        '</div>';
+      bindBrokenImages(root);
+      const nb = $('#btn-solo-next');
+      if (nb) nb.addEventListener('click', soloNext);
+      return;
+    }
+
+    let cls = 'wrong', emoji = '😅', title = '아쉬워요!', sub = '정답은 "' + correctAnswerLabel(q) + '"';
     if (fb.correct) {
       cls = 'correct'; emoji = '🎉'; title = '정답! +' + fmtNum(fb.total) + '점';
       sub = '기본 ' + fmtNum(fb.base) + '점' + (fb.bonus ? ' + 🔥 콤보 ' + fmtNum(fb.bonus) + '점' : '') + ' · 총점 ' + fmtNum(SO.score) + '점';
     } else if (fb.timeout) {
       cls = 'timeout'; emoji = '⏰'; title = '시간 초과!';
+      sub = '정답은 "' + correctAnswerLabel(q) + '"';
+    } else {
+      const isChoiceType = q.type === 'choice' || q.type === 'ox';
+      sub = (isChoiceType ? '정답은 "' : '내 답: "' + formatAnswerText(q, fb) + '" · 정답은 "') + correctAnswerLabel(q) + '"';
     }
 
     root.innerHTML =
       '<div class="stage stage-solo-feedback">' +
-      '<div class="stage-bar">' +
-      '<div class="stage-left"><span class="stage-pill">문제 <b>' + (SO.idx + 1) + '</b> / ' + SO.questions.length + '</span>' +
-      '<span class="type-pill' + (q.type === 'ox' ? ' ox' : '') + '">' + (q.type === 'ox' ? 'OX 퀴즈' : '4지선다') + '</span></div>' +
-      '<span class="score-pill">⭐ <b>' + fmtNum(SO.score) + '</b>점</span>' +
-      '</div>' +
+      bar +
       '<div class="feedback-hero ' + cls + '">' +
       '<div class="fb-emoji" aria-hidden="true">' + emoji + '</div>' +
       '<div class="fb-title">' + esc(title) + '</div>' +
       (fb.correct ? '<div class="fb-points">' + esc(sub) + '</div>' : '<div class="fb-sub">' + esc(sub) + '</div>') +
       '</div>' +
-      '<div class="card exp-card">' +
-      '<div class="exp-answer-line"><span class="card-label">정답</span>' +
-      '<span class="answer-chip ' + st.cls + '">' + st.shape + ' ' + esc(choiceLabel(q, q.correctIndex)) + '</span></div>' +
-      '<p style="font-size:15px;font-weight:700;color:var(--ink-2);line-height:1.55;white-space:pre-wrap">' + esc(q.prompt) + '</p>' +
-      '<h3 class="exp-title">💡 해설</h3>' +
-      '<p class="exp-text">' + text + '</p>' +
-      (media ? '<div class="exp-media">' + media + '</div>' : '') +
-      '</div>' +
+      explanationCardHTML(q) +
       '<div class="stage-actions center"><button type="button" class="btn primary xl" id="btn-solo-next">' + (isLast ? '결과 보기 🏁' : '다음 문제 →') + '</button></div>' +
       '</div>';
 
@@ -3167,20 +4213,24 @@
 
   function renderSoloResult(root) {
     const total = SO.questions.length;
-    const accuracy = total ? Math.round(SO.correctCount / total * 100) : 0;
+    const scorable = SO.questions.filter(isScorable).length;
+    const accuracy = scorable ? Math.round(SO.correctCount / scorable * 100) : 0;
     const prevScore = (SO.prevBest && SO.prevBest.score) || 0;
     const items = SO.questions.map(function (q, i) {
       const a = SO.answers[i];
-      let cls = 'none', mark = '–', pts = '0점';
-      if (a) {
+      let cls = 'none', mark = '–', pts = '0점', ansText = '답하지 않음';
+      if (q.type === 'present') {
+        cls = 'talk'; mark = '💬'; pts = '—';
+        ansText = '발표 · 토의 (점수 없음)';
+      } else if (a) {
         if (a.correct) { cls = 'ok'; mark = 'O'; pts = '+' + fmtNum(a.total) + '점'; }
         else { cls = 'bad'; mark = 'X'; pts = '0점'; }
+        ansText = a.timeout ? '시간 초과' : '내 답: ' + formatAnswerText(q, a);
       }
-      const ansText = !a ? '답하지 않음' : (a.timeout ? '시간 초과' : '내 선택: ' + choiceLabel(q, Number(a.choice)));
       return '<div class="review-item ' + cls + '">' +
         '<span class="rv-mark" aria-hidden="true">' + mark + '</span>' +
-        '<span class="rv-body"><span class="rv-q">' + (i + 1) + '. ' + esc(q.prompt) + '</span>' +
-        '<span class="rv-a">' + esc(ansText) + ' · 정답: ' + esc(choiceLabel(q, q.correctIndex)) + '</span></span>' +
+        '<span class="rv-body"><span class="rv-q">' + (i + 1) + '. ' + esc(q.type === 'blank' ? transformBlankPrompt(q.prompt) : q.prompt) + '</span>' +
+        '<span class="rv-a">' + esc(ansText) + (q.type === 'present' ? '' : ' · 정답: ' + esc(correctAnswerLabel(q))) + '</span></span>' +
         '<span class="rv-pts">' + pts + '</span>' +
         '</div>';
     }).join('');
@@ -3192,7 +4242,7 @@
       '<div class="final-title">한 판 완료!</div>' +
       '<div class="final-score-big">' + fmtNum(SO.score) + '점</div>' +
       (SO.newBest ? '<div class="new-best">🎉 신기록! ' + (prevScore > 0 ? '(이전 ' + fmtNum(prevScore) + '점)' : '첫 기록이에요') + '</div>' : '<div class="result-stats">최고 점수 ' + fmtNum(prevScore) + '점 · 다시 도전해 봐요!</div>') +
-      '<div class="result-stats">정답 ' + SO.correctCount + '/' + total + ' · 정답률 ' + accuracy + '% · 최고 콤보 ' + SO.maxCombo + '연속</div>' +
+      '<div class="result-stats">정답 ' + SO.correctCount + '/' + scorable + ' · 정답률 ' + accuracy + '% · 최고 콤보 ' + SO.maxCombo + '연속</div>' +
       '</div>' +
       '<div class="review-list">' + items + '</div>' +
       '<div class="stage-actions center">' +
@@ -3248,6 +4298,10 @@
     const t = $('#editor-quiz-title'), d = $('#editor-quiz-desc');
     if (t) t.value = state.quiz.title || '';
     if (d) d.value = state.quiz.description || '';
+    const gSel = $('#editor-quiz-grade');
+    if (gSel) gSel.value = GRADES.indexOf(state.quiz.grade || '') >= 0 ? state.quiz.grade : '';
+    const dSel = $('#editor-quiz-difficulty');
+    if (dSel) dSel.value = DIFFICULTIES.indexOf(state.quiz.difficulty || '') >= 0 ? state.quiz.difficulty : '';
     renderEditorSwitcher();
     renderEditorList();
     renderEditorForm();
@@ -3272,7 +4326,7 @@
       return '<button type="button" class="editor-item' + (active ? ' active' : '') + '" data-eid="' + esc(q.id) + '">' +
         '<span class="item-num">' + (i + 1) + '</span>' +
         '<span class="item-main">' +
-        '<span class="item-top"><span class="type-pill sm' + (q.type === 'ox' ? ' ox' : '') + '">' + (q.type === 'ox' ? 'OX' : '4지선다') + '</span>' + badges.join('') + '</span>' +
+        '<span class="item-top"><span class="type-pill sm' + (q.type === 'ox' ? ' ox' : (q.type !== 'choice' ? ' ' + q.type : '')) + '">' + esc(TYPE_SHORT[q.type] || '선택형') + '</span>' + badges.join('') + '</span>' +
         '<span class="item-label">' + esc(q.prompt || '(질문을 입력해 주세요)') + '</span>' +
         '</span>' +
         '</button>';
@@ -3305,6 +4359,32 @@
     return parseYoutube(s) ? 'ok' : 'bad';
   }
 
+  function acceptedChipsHTML(list) {
+    const arr = list || [];
+    if (!arr.length) return '<span class="muted">아직 정답이 없어요</span>';
+    return arr.map(function (a) { return '<span class="accepted-chip" data-accepted="' + esc(a) + '">' + esc(a) + '</span>'; }).join('');
+  }
+  function parseAcceptedInput(v) {
+    const out = [];
+    const seen = {};
+    String(v || '').split(/[\n,，]+/).forEach(function (x) {
+      const s = x.trim();
+      if (!s) return;
+      const k = normAnswerText(s);
+      if (seen[k]) return;
+      seen[k] = 1;
+      out.push(s);
+    });
+    return out;
+  }
+
+  function editorTypeSwitchHTML(q) {
+    return '<div class="type-switch" role="group" aria-label="문제 유형">' +
+      TYPE_ORDER.map(function (t) {
+        return '<button type="button" data-set-type="' + t + '" class="' + (q.type === t ? 'active' : '') + '">' + esc(TYPE_SHORT[t]) + '</button>';
+      }).join('') + '</div>';
+  }
+
   function renderEditorForm() {
     const form = $('#editor-form');
     if (!form) return;
@@ -3317,10 +4397,11 @@
     const ytCls = ytStatusClass(q.youtubeUrl);
     const eYtCls = ytStatusClass(q.explanationYoutubeUrl);
 
+    const optCount = (q.options && q.options.length === 5) ? 5 : 4;
     const choiceBlock =
-      '<div class="field"><span>보기 4개 <small>· 정답 왼쪽의 [정답] 동그라미를 눌러 주세요</small></span>' +
+      '<div class="field"><span>보기 ' + optCount + '개 <small>· 정답 왼쪽의 [정답] 동그라미를 눌러 주세요</small></span>' +
       '<div class="opt-edit-grid">' +
-      [0, 1, 2, 3].map(function (i) {
+      [0, 1, 2, 3, 4].slice(0, optCount).map(function (i) {
         const st = CHOICE_STYLES[i];
         return '<div class="opt-edit ' + st.cls + (q.correctIndex === i ? ' is-correct' : '') + '">' +
           '<span class="opt-symbol" aria-hidden="true">' + st.shape + '</span>' +
@@ -3328,7 +4409,10 @@
           '<label class="correct-pick" title="정답으로 지정"><input type="radio" name="ed-correct" data-correct-index="' + i + '"' + (q.correctIndex === i ? ' checked' : '') + '><span>정답</span></label>' +
           '</div>';
       }).join('') +
-      '</div></div>';
+      '</div>' +
+      '<label class="five-toggle"><input type="checkbox" id="ed-five-toggle"' + (optCount === 5 ? ' checked' : '') + '>' +
+      '<span>5지(선택)</span><small>5번째 보기(★ 보라색)를 추가해요</small></label>' +
+      '</div>';
 
     const oxBlock =
       '<div class="field"><span>정답</span>' +
@@ -3337,20 +4421,90 @@
       '<button type="button" class="ox-btn x' + (!q.answer ? ' active' : '') + '" data-ox-answer="false"><span>X</span>아니다</button>' +
       '</div></div>';
 
-    form.innerHTML =
-      '<div class="form-card">' +
-      '<div class="form-head"><span class="form-num">문제 ' + (idx + 1) + '</span>' +
-      '<div class="type-switch" role="group" aria-label="문제 유형">' +
-      '<button type="button" data-set-type="choice" class="' + (q.type === 'choice' ? 'active' : '') + '">4지선다</button>' +
-      '<button type="button" data-set-type="ox" class="' + (q.type === 'ox' ? 'active' : '') + '">OX</button>' +
-      '</div></div>' +
-      '<label class="field"><span>질문</span>' +
-      '<textarea id="ed-prompt" class="input textarea" rows="3" maxlength="300" placeholder="학생들에게 보여 줄 질문을 적어 주세요">' + esc(q.prompt) + '</textarea></label>' +
-      (q.type === 'choice' ? choiceBlock : oxBlock) +
+    let matchBlock = '';
+    if (q.type === 'match') {
+      const pairs = (Array.isArray(q.pairs) && q.pairs.length) ? q.pairs : [{ left: '', right: '' }, { left: '', right: '' }, { left: '', right: '' }];
+      matchBlock =
+        '<div class="field"><span>짝지을 항목 (3~5쌍) <small>· 왼쪽과 오른쪽을 짝지어 주세요</small></span>' +
+        '<div class="count-pick">' + [3, 4, 5].map(function (k) {
+          return '<button type="button" class="count-btn' + (pairs.length === k ? ' active' : '') + '" data-match-count="' + k + '">' + k + '개</button>';
+        }).join('') + '</div>' +
+        '<div class="match-edit-grid">' + pairs.map(function (p, i) {
+          return '<div class="match-edit-row">' +
+            '<span class="opt-symbol c-blue">' + (i + 1) + '</span>' +
+            '<input class="input" data-match-left="' + i + '" type="text" maxlength="60" placeholder="왼쪽 ' + (i + 1) + '" value="' + esc(p.left || '') + '">' +
+            '<span class="pair-tilde" aria-hidden="true">↔</span>' +
+            '<input class="input" data-match-right="' + i + '" type="text" maxlength="60" placeholder="오른쪽 ' + (i + 1) + '" value="' + esc(p.right || '') + '">' +
+            '</div>';
+        }).join('') + '</div>' +
+        '<p class="helper">학생 화면에서는 오른쪽 항목이 섞여서 나와요. 보내진 선을 모두 바르게 이으면 정답!</p>' +
+        '</div>';
+    }
+
+    let acceptedBlock = '';
+    if (q.type === 'short' || q.type === 'blank') {
+      acceptedBlock =
+        '<div class="field"><span>정답으로 인정할 답 <small>· 쉼표(,)나 줄바꿈으로 여러 개 입력</small></span>' +
+        '<textarea id="ed-accepted" class="input textarea accepted-input" rows="3" spellcheck="false" placeholder="예: 삼일운동, 31운동, 31 운동">' + esc((q.acceptedAnswers || []).join(', ')) + '</textarea>' +
+        '<div class="accepted-chips" id="ed-accepted-chips">' + acceptedChipsHTML(q.acceptedAnswers) + '</div>' +
+        '<p class="helper">여러 정답 입력 가능 (예: 삼일운동, 31운동, 31 운동) — 앞뒤·중간 공백과 영어 대소문자는 자동으로 무시해요.</p>' +
+        '</div>';
+    }
+
+    const blankPreview = q.type === 'blank'
+      ? '<div class="blank-preview-box"><span class="card-label">학생 화면에 보이는 문제</span>' +
+        '<div id="ed-blank-preview" class="blank-preview">' + esc(transformBlankPrompt(q.prompt)) + '</div>' +
+        '<p class="helper">질문에 <b>*</b>를 쓰면 같은 수의 <b>□</b> 빈칸으로 바뀌어요. (예: **** → □□□□) 초성(ㅅㄱㅅㄱ)은 그대로 보여요.</p></div>'
+      : '';
+
+    let orderBlock = '';
+    if (q.type === 'order') {
+      const items = (Array.isArray(q.items) && q.items.length) ? q.items : ['', '', ''];
+      const ao = Array.isArray(q.answerOrder) ? q.answerOrder : [];
+      orderBlock =
+        '<div class="field"><span>순서대로 나열할 항목 (3~6개) <small>· 오른쪽 체크 버튼을 정답 순서대로 눌러 1, 2, 3… 번호를 붙여 주세요</small></span>' +
+        '<div class="count-pick">' + [3, 4, 5, 6].map(function (k) {
+          return '<button type="button" class="count-btn' + (items.length === k ? ' active' : '') + '" data-order-count="' + k + '">' + k + '개</button>';
+        }).join('') +
+        '<button type="button" class="btn ghost sm order-reset" data-ed-action="order-reset">순서 초기화</button></div>' +
+        '<div class="order-edit-grid">' + items.map(function (it, i) {
+          const pos = ao.indexOf(i);
+          return '<div class="order-edit-row' + (pos >= 0 ? ' numbered' : '') + '">' +
+            '<input class="input" data-order-input="' + i + '" type="text" maxlength="60" placeholder="항목 ' + (i + 1) + '" value="' + esc(it || '') + '">' +
+            '<button type="button" class="order-check' + (pos >= 0 ? ' numbered' : '') + '" data-order-check="' + i + '" aria-label="' + (i + 1) + '번 항목을 정답 순서에 넣기">' + (pos >= 0 ? String(pos + 1) : '✓') + '</button>' +
+            '</div>';
+        }).join('') + '</div>' +
+        '<p class="helper">체크 버튼을 누른 순서대로 1, 2, 3… 번호가 붙어요. 번호가 붙은 버튼을 다시 누르면 취소되고 남은 번호가 자동으로 다시 매겨져요. (정답 순서 ' + ao.length + '/' + items.length + '개 지정됨)</p>' +
+        '</div>';
+    }
+
+    const presentBlock = q.type === 'present'
+      ? '<div class="present-editor-note"><b>💬 발표형 문제</b><p>정답·점수·정오답 집계가 없는 문제예요. 수업 시간에는 친구들과 이야기를 나누고, 선생님이 [해설 보기] / [다음 문제]로 진행해요. 점수와 정답률에서 제외돼요.</p></div>'
+      : '';
+
+    let answerEditor = choiceBlock;
+    if (q.type === 'ox') answerEditor = oxBlock;
+    else if (q.type === 'match') answerEditor = matchBlock;
+    else if (q.type === 'short' || q.type === 'blank') answerEditor = acceptedBlock;
+    else if (q.type === 'order') answerEditor = orderBlock;
+    else if (q.type === 'present') answerEditor = presentBlock;
+
+    const timePointsRow = q.type === 'present' ? '' :
       '<div class="form-row two">' +
       '<label class="field"><span>제한 시간 (초)</span><input id="ed-time" class="input" type="number" min="5" max="120" step="1" value="' + q.timeLimit + '"></label>' +
       '<label class="field"><span>배점 (점)</span><input id="ed-points" class="input" type="number" min="100" max="10000" step="100" value="' + q.points + '"></label>' +
+      '</div>';
+
+    form.innerHTML =
+      '<div class="form-card">' +
+      '<div class="form-head"><span class="form-num">문제 ' + (idx + 1) + '</span>' +
+      editorTypeSwitchHTML(q) +
       '</div>' +
+      '<label class="field"><span>질문</span>' +
+      '<textarea id="ed-prompt" class="input textarea" rows="3" maxlength="300" placeholder="학생들에게 보여 줄 질문을 적어 주세요">' + esc(q.prompt) + '</textarea></label>' +
+      blankPreview +
+      answerEditor +
+      timePointsRow +
       '</div>' +
 
       '<div class="form-card">' +
@@ -3414,9 +4568,42 @@
     const el = e.target;
     if (!el) return;
 
-    if (el.id === 'ed-prompt') { q.prompt = el.value; updateEditorActiveLabel(); scheduleSaveQuiz(); return; }
+    if (el.id === 'ed-prompt') {
+      q.prompt = el.value;
+      if (q.type === 'blank') {
+        const pv = $('#ed-blank-preview');
+        if (pv) pv.textContent = transformBlankPrompt(q.prompt);
+      }
+      updateEditorActiveLabel();
+      scheduleSaveQuiz();
+      return;
+    }
     if (el.dataset && el.dataset.optIndex !== undefined) {
       q.options[Number(el.dataset.optIndex)] = el.value; scheduleSaveQuiz(); return;
+    }
+    if (el.dataset && el.dataset.matchLeft !== undefined) {
+      const i = Number(el.dataset.matchLeft);
+      if (!Array.isArray(q.pairs)) q.pairs = [];
+      if (!q.pairs[i]) q.pairs[i] = { left: '', right: '' };
+      q.pairs[i].left = el.value; scheduleSaveQuiz(); return;
+    }
+    if (el.dataset && el.dataset.matchRight !== undefined) {
+      const i = Number(el.dataset.matchRight);
+      if (!Array.isArray(q.pairs)) q.pairs = [];
+      if (!q.pairs[i]) q.pairs[i] = { left: '', right: '' };
+      q.pairs[i].right = el.value; scheduleSaveQuiz(); return;
+    }
+    if (el.dataset && el.dataset.orderInput !== undefined) {
+      const i = Number(el.dataset.orderInput);
+      if (!Array.isArray(q.items)) q.items = [];
+      q.items[i] = el.value; scheduleSaveQuiz(); return;
+    }
+    if (el.id === 'ed-accepted') {
+      q.acceptedAnswers = parseAcceptedInput(el.value);
+      const chips = $('#ed-accepted-chips');
+      if (chips) chips.innerHTML = acceptedChipsHTML(q.acceptedAnswers);
+      scheduleSaveQuiz();
+      return;
     }
     if (el.id === 'ed-time') { q.timeLimit = clamp(Math.round(Number(el.value) || 20), 5, 120); scheduleSaveQuiz(); return; }
     if (el.id === 'ed-points') { q.points = clamp(Math.round(Number(el.value) || 1000), 100, 10000); scheduleSaveQuiz(); return; }
@@ -3468,6 +4655,23 @@
       scheduleSaveQuiz();
       return;
     }
+    if (el.id === 'ed-five-toggle') {
+      if (el.checked) {
+        if (!Array.isArray(q.options)) q.options = ['', '', '', ''];
+        while (q.options.length < 4) q.options.push('');
+        if (q.options.length < 5) q.options.push('');
+        else q.options = q.options.slice(0, 5);
+      } else {
+        if (!Array.isArray(q.options)) q.options = ['', '', '', ''];
+        q.options = q.options.slice(0, 4);
+        while (q.options.length < 4) q.options.push('');
+        if (q.correctIndex === 4) q.correctIndex = 0;
+      }
+      scheduleSaveQuiz();
+      renderEditorForm();
+      renderEditorList();
+      return;
+    }
     // 숫자 입력은 포커스를 벗어날 때 보기 좋게 정리
     if (el.id === 'ed-time') { el.value = String(q.timeLimit); return; }
     if (el.id === 'ed-points') { el.value = String(q.points); return; }
@@ -3486,15 +4690,69 @@
     if (el.dataset.setType) {
       const type = el.dataset.setType;
       if (q.type === type) return;
+      const oldType = q.type;
       q.type = type;
       if (type === 'choice') {
-        if (!Array.isArray(q.options) || q.options.length !== 4) {
+        if (!Array.isArray(q.options) || q.options.length < 4) {
           const old = Array.isArray(q.options) ? q.options : [];
           q.options = [old[0] || '', old[1] || '', old[2] || '', old[3] || ''];
         }
+        if (q.correctIndex >= q.options.length) q.correctIndex = 0;
+      } else if (type === 'ox') {
+        q.options = ['O', 'X'];
+        q.correctIndex = q.answer ? 0 : 1;
+      } else if (type === 'match') {
+        if (!Array.isArray(q.pairs) || !q.pairs.length) {
+          const seed = (Array.isArray(q.options) ? q.options : []).filter(function (s) { return String(s || '').trim(); });
+          const pairs = [];
+          for (let i = 0; i < 3; i++) pairs.push({ left: seed[i] || '', right: '' });
+          q.pairs = pairs;
+        }
+      } else if (type === 'short' || type === 'blank') {
+        if (!Array.isArray(q.acceptedAnswers)) q.acceptedAnswers = [];
+      } else if (type === 'order') {
+        if (!Array.isArray(q.items) || q.items.length < 3) {
+          const seed = (Array.isArray(q.options) ? q.options : []).filter(function (s) { return String(s || '').trim(); });
+          q.items = [seed[0] || '', seed[1] || '', seed[2] || ''];
+        }
+        if (!Array.isArray(q.answerOrder)) q.answerOrder = [];
+        q.answerOrder = q.answerOrder.filter(function (i) { return Number.isInteger(i) && i >= 0 && i < q.items.length; });
+      } else if (type === 'present') {
+        q.points = 0;
       }
+      if (oldType === 'present' && type !== 'present' && !q.points) q.points = 1000;
+      if (oldType === 'present' && type !== 'present' && q.timeLimit < 5) q.timeLimit = 20;
       scheduleSaveQuiz();
       renderEditorList();
+      renderEditorForm();
+      return;
+    }
+    if (el.dataset.matchCount) {
+      const k = clamp(Number(el.dataset.matchCount) || 3, 3, 5);
+      if (!Array.isArray(q.pairs)) q.pairs = [];
+      const pairs = [];
+      for (let i = 0; i < k; i++) pairs.push(q.pairs[i] ? { left: q.pairs[i].left || '', right: q.pairs[i].right || '' } : { left: '', right: '' });
+      q.pairs = pairs;
+      scheduleSaveQuiz();
+      renderEditorForm();
+      return;
+    }
+    if (el.dataset.orderCount) {
+      const k = clamp(Number(el.dataset.orderCount) || 3, 3, 6);
+      if (!Array.isArray(q.items)) q.items = [];
+      const items = [];
+      for (let i = 0; i < k; i++) items.push(q.items[i] != null ? q.items[i] : '');
+      q.items = items;
+      q.answerOrder = (Array.isArray(q.answerOrder) ? q.answerOrder : []).filter(function (i) { return i < k; });
+      scheduleSaveQuiz();
+      renderEditorForm();
+      return;
+    }
+    if (el.dataset.orderCheck !== undefined) {
+      const i = Number(el.dataset.orderCheck);
+      if (!Array.isArray(q.answerOrder)) q.answerOrder = [];
+      q.answerOrder = toggleSequence(q.answerOrder, i);
+      scheduleSaveQuiz();
       renderEditorForm();
       return;
     }
@@ -3506,6 +4764,12 @@
     }
     const action = el.dataset.edAction;
     if (!action) return;
+    if (action === 'order-reset') {
+      q.answerOrder = [];
+      scheduleSaveQuiz();
+      renderEditorForm();
+      return;
+    }
     const idx = selectedIndex();
     const qs = state.quiz.questions;
 
@@ -3539,15 +4803,20 @@
   }
 
   function addQuestion(type) {
+    const t = TYPE_ORDER.indexOf(type) >= 0 ? type : 'choice';
     const q = normalizeQuestion({
-      type: type,
+      type: t,
       prompt: '',
-      options: type === 'ox' ? ['O', 'X'] : ['', '', '', ''],
+      options: t === 'ox' ? ['O', 'X'] : ['', '', '', ''],
       correctIndex: 0,
       answer: true,
-      timeLimit: type === 'ox' ? 10 : 20,
-      points: 1000,
+      timeLimit: t === 'ox' ? 10 : 20,
+      points: t === 'present' ? 0 : 1000,
     }, state.quiz.questions.length);
+    if (t === 'match' && (!q.pairs || !q.pairs.length)) q.pairs = [{ left: '', right: '' }, { left: '', right: '' }, { left: '', right: '' }];
+    if (t === 'order') { q.items = ['', '', '']; q.answerOrder = []; }
+    if (t === 'short' || t === 'blank') q.acceptedAnswers = [];
+    if (t === 'present') { q.points = 0; q.timeLimit = 20; }
     q.id = 'q_' + uid();
     state.quiz.questions.push(q);
     E.selectedId = q.id;
@@ -3578,31 +4847,37 @@
   // 어느 AI·도구와도 주고받기 쉬워요. (가져오기는 두 표기 모두 자동 인식)
   function toUniversalQuiz(quiz) {
     const q = normalizeQuiz(quiz);
-    return {
+    const out = {
       title: q.title,
       description: q.description,
-      questions: q.questions.map(function (x) {
-        const isOx = x.type === 'ox';
-        const item = {
-          type: isOx ? 'ox' : 'mc',
-          question: x.prompt,
-          options: isOx ? ['O', 'X'] : x.options,
-          answerIndex: isOx ? (x.answer ? 0 : 1) : x.correctIndex,
-          timeLimit: x.timeLimit,
-          points: x.points,
-          imageUrl: x.image,
-          youtubeUrl: x.youtubeUrl,
-          youtubeStart: x.youtubeStart,
-          explanation: x.explanation,
-          explanationImageUrl: x.explanationImage,
-          explanationYoutubeUrl: x.explanationYoutubeUrl,
-          explanationYoutubeStart: x.explanationYoutubeStart,
-        };
-        if (x.youtubeEnd > 0) item.youtubeEnd = x.youtubeEnd;
-        if (x.explanationYoutubeEnd > 0) item.explanationYoutubeEnd = x.explanationYoutubeEnd;
-        return item;
-      }),
     };
+    if (q.grade) out.grade = q.grade;
+    if (q.difficulty) out.difficulty = q.difficulty;
+    out.questions = q.questions.map(function (x) {
+      const item = {
+        type: x.type === 'choice' ? 'mc' : x.type,
+        question: x.prompt,
+        timeLimit: x.timeLimit,
+        points: x.points,
+        imageUrl: x.image,
+        youtubeUrl: x.youtubeUrl,
+        youtubeStart: x.youtubeStart,
+        explanation: x.explanation,
+        explanationImageUrl: x.explanationImage,
+        explanationYoutubeUrl: x.explanationYoutubeUrl,
+        explanationYoutubeStart: x.explanationYoutubeStart,
+      };
+      if (x.type === 'choice') { item.options = x.options; item.answerIndex = x.correctIndex; }
+      else if (x.type === 'ox') { item.options = ['O', 'X']; item.answerIndex = x.answer ? 0 : 1; }
+      else if (x.type === 'match') { item.pairs = (x.pairs || []).map(function (p) { return { left: p.left, right: p.right }; }); }
+      else if (x.type === 'short' || x.type === 'blank') { item.acceptedAnswers = x.acceptedAnswers || []; }
+      else if (x.type === 'order') { item.items = x.items || []; item.answerOrder = x.answerOrder || []; }
+      // present: 정답 없음
+      if (x.youtubeEnd > 0) item.youtubeEnd = x.youtubeEnd;
+      if (x.explanationYoutubeEnd > 0) item.explanationYoutubeEnd = x.explanationYoutubeEnd;
+      return item;
+    });
+    return out;
   }
 
   function exportQuizJSON() {
@@ -3642,6 +4917,152 @@
   }
 
   /* ───────────────────────── 전역 이벤트 ───────────────────────── */
+  /* ───────────────────────── v1.2: 발표 도우미 (플로팅 버튼 · 캡슐 추첨) ───────────────────────── */
+  function ensurePresentHelper() {
+    if ($('#present-helper')) return;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.id = 'present-helper';
+    btn.className = 'present-helper';
+    btn.hidden = true;
+    btn.setAttribute('aria-label', '발표 도우미 — 짧게 누르면 발표자를 뽑고, 길게 누르면 중복 허용을 바꿔요');
+    btn.innerHTML = '<span class="ph-ico" aria-hidden="true">🎤</span><span class="ph-line ph-line1">발표</span><span class="ph-line ph-line2">중복○</span>';
+    document.body.appendChild(btn);
+
+    const clearPress = function () { clearTimeout(PH.pressTimer); PH.pressTimer = null; };
+    btn.addEventListener('pointerdown', function (e) {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      e.preventDefault();
+      PH.longFired = false;
+      clearPress();
+      PH.pressTimer = setTimeout(function () {
+        PH.longFired = true;
+        toggleAllowRepeat();
+      }, 600);
+    });
+    btn.addEventListener('pointerup', function (e) {
+      e.preventDefault();
+      clearPress();
+      if (PH.longFired) { PH.longFired = false; return; }
+      openPresentDraw();
+    });
+    btn.addEventListener('pointercancel', function () { clearPress(); PH.longFired = false; });
+    btn.addEventListener('pointerleave', function () { clearPress(); PH.longFired = false; });
+    btn.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    btn.addEventListener('keydown', function (e) {
+      if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); openPresentDraw(); }
+    });
+    updatePresentHelperUI();
+  }
+
+  function updatePresentHelperUI() {
+    const btn = $('#present-helper');
+    if (!btn) return;
+    btn.dataset.allowRepeat = PH.allowRepeat ? 'true' : 'false';
+    btn.classList.toggle('no-repeat', !PH.allowRepeat);
+    const l2 = btn.querySelector('.ph-line2');
+    if (l2) l2.textContent = PH.allowRepeat ? '중복○' : '중복×';
+    btn.setAttribute('aria-pressed', PH.allowRepeat ? 'false' : 'true');
+    btn.setAttribute('aria-label', PH.allowRepeat
+      ? '발표 도우미: 중복 허용 중 — 짧게 누르면 발표자 추첨, 길게 누르면 중복 없음으로 바꿔요'
+      : '발표 도우미: 중복 없음 — 짧게 누르면 발표자 추첨, 길게 누르면 중복 허용으로 바꿔요');
+  }
+
+  function syncPresentHelper() {
+    const btn = $('#present-helper');
+    if (!btn) return;
+    const show = currentScreen === 'teacher' && !!T.pin && !!T.room;
+    btn.hidden = !show;
+    btn.classList.toggle('visible', show);
+    updatePresentHelperUI();
+  }
+
+  function toggleAllowRepeat() {
+    PH.allowRepeat = !PH.allowRepeat;
+    if (PH.allowRepeat) PH.picked = new Set();
+    updatePresentHelperUI();
+    audio.sfx('pop');
+    toast(PH.allowRepeat ? '발표 도우미: 중복 허용 (같은 친구가 다시 뽑힐 수 있어요)' : '발표 도우미: 중복 없음 (한 번 발표한 친구는 다시 안 나와요)');
+  }
+
+  function presentOverlayHTML(winner) {
+    const caps = ['#ef4444', '#3b82f6', '#f59e0b', '#22c55e', '#a855f7', '#ec4899', '#14b8a6', '#f97316'];
+    let capSpans = '';
+    caps.forEach(function (c, i) {
+      capSpans += '<span class="cm-cap" style="--cap:' + c + ';--i:' + i + '"></span>';
+    });
+    return '<div class="po-dim" aria-hidden="true"></div>' +
+      '<div class="po-stage">' +
+      '<div class="capsule-machine" aria-hidden="true">' +
+      '<div class="cm-sign">🎤 발표자 추첨</div>' +
+      '<div class="cm-dome">' + capSpans + '</div>' +
+      '<div class="cm-body"><div class="cm-knob"></div><div class="cm-chute"></div></div>' +
+      '<div class="cm-base"></div>' +
+      '<div class="capsule-wrap"><span class="cap-half left"></span><span class="cap-half right"></span><span class="cap-star">⭐</span></div>' +
+      '</div>' +
+      '<div class="present-spotlight">' +
+      '<div class="spot-label">🎤 발표자</div>' +
+      '<div class="spot-name">' + esc(winner.name) + '</div>' +
+      '<div class="spot-hint">화면을 누르면 닫혀요</div>' +
+      '</div>' +
+      '<div class="po-skip">화면을 누르면 건너뛰어요</div>' +
+      '</div>';
+  }
+
+  function showPresentOverlay(winner) {
+    dismissPresentOverlay();
+    PH.winner = winner;
+    const ov = document.createElement('div');
+    ov.className = 'present-overlay';
+    ov.id = 'present-overlay';
+    ov.dataset.phase = 'rolling';
+    ov.setAttribute('role', 'dialog');
+    ov.setAttribute('aria-modal', 'true');
+    ov.setAttribute('aria-label', '발표자 추첨');
+    ov.innerHTML = presentOverlayHTML(winner);
+    ov.addEventListener('click', function () { dismissPresentOverlay(); });
+    document.body.appendChild(ov);
+    PH.drawing = true;
+    audio.sfx('drawRoll');
+    clearTimeout(PH.revealTimer);
+    PH.revealTimer = setTimeout(function () {
+      const o = $('#present-overlay');
+      if (!o || o.dataset.phase !== 'rolling') return;
+      o.dataset.phase = 'reveal';
+      audio.sfx('chime');
+    }, 2400);
+  }
+
+  function dismissPresentOverlay() {
+    clearTimeout(PH.revealTimer);
+    PH.revealTimer = null;
+    const ov = $('#present-overlay');
+    if (ov) ov.remove();
+    PH.drawing = false;
+  }
+
+  function openPresentDraw() {
+    if (PH.drawing) return;
+    const room = T.room;
+    if (currentScreen !== 'teacher' || !room || !room.meta) return;
+    const players = Object.values(room.players || {});
+    if (!players.length) { toast('아직 입장한 학생이 없어요!'); return; }
+    let pool = players;
+    if (!PH.allowRepeat) {
+      const remaining = players.filter(function (p) { return !PH.picked.has(p.id); });
+      if (!remaining.length) {
+        PH.picked = new Set();
+        pool = players;
+        toast('모두 발표했어요! 추첨함을 다시 채웠습니다.');
+      } else {
+        pool = remaining;
+      }
+    }
+    const winner = pool[Math.floor(Math.random() * pool.length)];
+    if (!PH.allowRepeat) PH.picked.add(winner.id);
+    showPresentOverlay(winner);
+  }
+
   function bindGlobalEvents() {
     // 첫 터치에서 오디오 잠금 해제
     document.addEventListener('pointerdown', function () { audio.unlock(); }, { passive: true });
@@ -3649,6 +5070,14 @@
 
     // v1.1: 순위 모달 닫기(Esc) · 설명 시간 [계속] 단축키(Space / Enter)
     document.addEventListener('keydown', function (e) {
+      // v1.2: 발표자 추첨 오버레이가 떠 있으면 Esc / Space / Enter 로 바로 닫기
+      if (PH.drawing && $('#present-overlay')) {
+        if (e.key === 'Escape' || e.key === ' ' || e.code === 'Space' || e.key === 'Enter') {
+          e.preventDefault();
+          dismissPresentOverlay();
+        }
+        return;
+      }
       if (e.key === 'Escape' && T.rankingOpen) { closeRankingModal(); return; }
       if (currentScreen !== 'teacher' || !T.room || !T.room.meta || T.room.meta.state !== 'intro') return;
       if (T.rankingOpen) return;
@@ -3678,6 +5107,10 @@
       const goBtn = e.target.closest('[data-go]');
       if (goBtn) { handleGo(goBtn.dataset.go); return; }
 
+      if (e.target.closest('#btn-solo-reveal')) { soloRevealPresent(); return; }
+
+      if (e.target.closest('#present-helper')) return; // 짧게/길게 누르기는 포인터 이벤트로 처리
+
       const volBtn = e.target.closest('[data-bgm-level]');
       if (volBtn) { audio.unlock(); setSetting('bgmLevel', Number(volBtn.dataset.bgmLevel)); return; }
 
@@ -3697,8 +5130,41 @@
       if (tile && !tile.disabled) {
         const choice = Number(tile.dataset.choice);
         if (tile.closest('#solo-root')) { answerSolo(choice); return; }
-        if (tile.closest('#student-root')) { submitStudentAnswer(choice); return; }
+        if (tile.closest('#student-root')) { submitStudentAnswer({ choice: choice }); return; }
       }
+
+      // v1.2: 선잇기 · 순서형 · 주관식 제출
+      if (handleAnswerAreaClick(e)) return;
+    });
+
+    // v1.2: 주관식 입력 → 제출 버튼 활성화 + Enter 제출
+    document.addEventListener('input', function (e) {
+      const t = e.target;
+      if (!t || t.id !== 'answer-text-input') return;
+      const stuRoot = t.closest('#student-root');
+      const soloRoot = t.closest('#solo-root');
+      const root = stuRoot || soloRoot;
+      if (!root) return;
+      const q = stuRoot
+        ? (S.room && S.room.meta && S.room.quiz ? S.room.quiz.questions[S.room.meta.qIndex] : null)
+        : SO.questions[SO.idx];
+      if (q && (q.type === 'short' || q.type === 'blank')) {
+        if (soloRoot) { const d = soloDraftFor(q); d.text = t.value; }
+        else { const d = getStudentDraft(S.room.meta.qIndex, q); d.text = t.value; }
+      }
+      const btn = root.querySelector('#btn-answer-submit');
+      if (btn) btn.disabled = !t.value.trim();
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter') return;
+      const t = e.target;
+      if (!t || t.id !== 'answer-text-input') return;
+      const stuRoot = t.closest('#student-root');
+      const soloRoot = t.closest('#solo-root');
+      if (!stuRoot && !soloRoot) return;
+      e.preventDefault();
+      const btn = (stuRoot || soloRoot).querySelector('#btn-answer-submit');
+      if (btn && !btn.disabled) handleAnswerSubmit(soloRoot ? 'solo' : 'student');
     });
 
     document.addEventListener('change', function (e) {
@@ -3715,6 +5181,10 @@
     if (quizTitle) quizTitle.addEventListener('input', function () { state.quiz.title = quizTitle.value; scheduleSaveQuiz(); });
     const quizDesc = $('#editor-quiz-desc');
     if (quizDesc) quizDesc.addEventListener('input', function () { state.quiz.description = quizDesc.value; scheduleSaveQuiz(); });
+    const gradeSel = $('#editor-quiz-grade');
+    if (gradeSel) gradeSel.addEventListener('change', function () { state.quiz.grade = gradeSel.value; scheduleSaveQuiz(); });
+    const diffSel = $('#editor-quiz-difficulty');
+    if (diffSel) diffSel.addEventListener('change', function () { state.quiz.difficulty = diffSel.value; scheduleSaveQuiz(); });
     const importEl = $('#editor-import');
     if (importEl) importEl.addEventListener('change', handleImportFile);
     const exportBtn = $('#editor-export');
@@ -3781,9 +5251,11 @@
   async function boot() {
     settings = loadSettings();
     audio.setLevel(settings.bgmLevel);
+    ensurePresentHelper();
     bindGlobalEvents();
     renderVolumeControls();
     syncSettingsUI();
+    window.addEventListener('resize', function () { drawMatchLines(); });
 
     adapterReady = initAdapter();
     await adapterReady;
@@ -3812,6 +5284,20 @@
     parseLibraryBackup: parseLibraryBackup,
     buildLibraryFromRaw: buildLibraryFromRaw,
     makeQuizItem: makeQuizItem,
+    // v1.2
+    GRADES: GRADES,
+    DIFFICULTIES: DIFFICULTIES,
+    TYPE_LABELS: TYPE_LABELS,
+    detectQuestionType: detectQuestionType,
+    transformBlankPrompt: transformBlankPrompt,
+    filledBlankText: filledBlankText,
+    normAnswerText: normAnswerText,
+    answerTextMatches: answerTextMatches,
+    gradeAnswer: gradeAnswer,
+    correctAnswerLabel: correctAnswerLabel,
+    formatAnswerText: formatAnswerText,
+    isScorable: isScorable,
+    toggleSequence: toggleSequence,
     version: APP_VERSION,
   };
 

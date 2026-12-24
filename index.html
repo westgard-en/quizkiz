@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#4f46e5">
-  <meta name="quizkiz-version" content="1.1.0">
+  <meta name="quizkiz-version" content="1.2.0">
   <title>Quizkiz</title>
-  <meta name="description" content="Quizkiz(퀴즈키즈) — 교실에서 바로 쓰는 실시간 퀴즈 플랫폼. 문제와 해설에 이미지·유튜브를 넣고, 4지선다·OX 퀴즈를 반 친구들과 함께 풀어요.">
+  <meta name="description" content="Quizkiz(퀴즈키즈) — 교실에서 바로 쓰는 실시간 퀴즈 플랫폼. 선택형(4/5지)·OX·선잇기·서술형·빈칸형·발표형·순서형 문제와 해설에 이미지·유튜브를 넣고, 반 친구들과 함께 풀어요.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8E%AF%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
 </head>
-<body data-screen="home" data-app-version="1.1.0">
+<body data-screen="home" data-app-version="1.2.0">
 
   <!-- 장식용 배경 도형 -->
   <div class="bg-deco" aria-hidden="true">
@@ -136,8 +136,30 @@
                     <option value="15">15문제</option>
                   </select>
                 </label>
-                <label class="field field-inline grow"><span>학년 · 난이도</span>
-                  <input id="ai-level" class="input" type="text" maxlength="40" placeholder="예: 초등 4학년 · 보통">
+                <label class="field field-inline"><span>학년</span>
+                  <select id="ai-grade" class="input">
+                    <option value="초1">초1</option>
+                    <option value="초2">초2</option>
+                    <option value="초3">초3</option>
+                    <option value="초4" selected>초4</option>
+                    <option value="초5">초5</option>
+                    <option value="초6">초6</option>
+                    <option value="중1">중1</option>
+                    <option value="중2">중2</option>
+                    <option value="중3">중3</option>
+                    <option value="고1">고1</option>
+                    <option value="고2">고2</option>
+                    <option value="고3">고3</option>
+                  </select>
+                </label>
+                <label class="field field-inline"><span>난이도</span>
+                  <select id="ai-difficulty" class="input">
+                    <option value="기초">기초</option>
+                    <option value="기본">기본</option>
+                    <option value="보통" selected>보통</option>
+                    <option value="응용">응용</option>
+                    <option value="심화">심화</option>
+                  </select>
                 </label>
               </div>
               <button type="button" class="btn primary block" id="btn-copy-ai-prompt">📋 어느 AI나 OK — 출제 프롬프트 복사</button>
@@ -178,6 +200,33 @@
             <span>설명 <small>(선택)</small></span>
             <input id="editor-quiz-desc" class="input" type="text" maxlength="120" placeholder="퀴즈에 대한 짧은 소개">
           </label>
+          <label class="field">
+            <span>대상 학년 <small>(초1~고3)</small></span>
+            <select id="editor-quiz-grade" class="input">
+              <option value="초1">초1</option>
+              <option value="초2">초2</option>
+              <option value="초3">초3</option>
+              <option value="초4">초4</option>
+              <option value="초5">초5</option>
+              <option value="초6">초6</option>
+              <option value="중1">중1</option>
+              <option value="중2">중2</option>
+              <option value="중3">중3</option>
+              <option value="고1">고1</option>
+              <option value="고2">고2</option>
+              <option value="고3">고3</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>난이도 <small>(5단계)</small></span>
+            <select id="editor-quiz-difficulty" class="input">
+              <option value="기초">기초</option>
+              <option value="기본">기본</option>
+              <option value="보통">보통</option>
+              <option value="응용">응용</option>
+              <option value="심화">심화</option>
+            </select>
+          </label>
         </div>
         <div class="editor-tools">
           <label class="editor-switch-wrap"><span>📚 보관함</span>
@@ -201,8 +250,13 @@
           </div>
           <div id="editor-list" class="editor-list"></div>
           <div class="editor-add" id="editor-add">
-            <button type="button" class="btn soft" data-add-question="choice">＋ 4지선다 추가</button>
-            <button type="button" class="btn soft" data-add-question="ox">＋ OX 추가</button>
+            <button type="button" class="btn soft" data-add-question="choice">＋ 선택형</button>
+            <button type="button" class="btn soft" data-add-question="ox">＋ OX</button>
+            <button type="button" class="btn soft" data-add-question="match">＋ 선잇기</button>
+            <button type="button" class="btn soft" data-add-question="short">＋ 서술형</button>
+            <button type="button" class="btn soft" data-add-question="blank">＋ 빈칸형</button>
+            <button type="button" class="btn soft" data-add-question="present">＋ 발표형</button>
+            <button type="button" class="btn soft" data-add-question="order">＋ 순서형</button>
           </div>
         </aside>
         <div id="editor-form" class="editor-form"></div>
