@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════════════════════════
-   Quizkiz (퀴즈키즈) · app.js  (Version 1.4)
+   Quizkiz (퀴즈키즈) · app.js  (Version 1.5)
    ───────────────────────────────────────────────────────────────────
    · 홈 / 수업용(교사 진행) / 학생 참가 / 반복 모드 / 문제 편집기
    · v1.1: 2단계 문제 흐름(intro 설명 시간 → question 풀이), 상단 PIN 바,
@@ -11,6 +11,9 @@
    · v1.4: 빈칸형 * 개수 = 정답 글자 수(□□풍속), 선잇기형 부분 점수(맞은 쌍 비율),
      표준 YouTube 임베드(www.youtube.com/embed) + 직접 보기 링크,
      이미지 오류 처리 개선(빈 주소·지연 로드 오탐 방지), 혼자 반복에서 발표형 제외
+   · v1.5: 보관함·저장소 퀴즈 정리 UX(학년·과목 칩, 검색·정렬, ★즐겨찾기, 아카이브),
+     게임 모드 2종(🏴‍☠️ 스피드 레이스 · ⚡ 팀 파워업, 학생 답안당 1 write),
+     게임 모드에서도 발표형(present) 자동 제외
    · 실시간 동기화: Firebase Realtime Database(설정 시) 또는
      로컬 데모 모드(BroadcastChannel + localStorage)
    · Web Audio 5단계 배경음악 + 효과음, CSV(UTF-8 BOM), 포디움·컨페티
@@ -19,9 +22,11 @@
   'use strict';
 
   /* ───────────────────────── 상수 & 유틸 ───────────────────────── */
-  const APP_VERSION = '1.4.0'; // Quizkiz v1.4
+  const APP_VERSION = '1.5.0'; // Quizkiz v1.5
   const QUIZ_KEY = 'quizkiz.quiz.v1';
   const LIBRARY_KEY = 'quizkiz.library.v1';
+  const LIBRARY_FAV_KEY = 'quizkiz.library.favorites.v1'; // v1.5: ★ 즐겨찾기 (퀴즈 ID 목록)
+  const LIBRARY_ARCH_KEY = 'quizkiz.library.archived.v1'; // v1.5: 🗂 아카이브(숨김) 퀴즈 ID 목록
   const SETTINGS_KEY = 'quizkiz.settings.v1';
   const BEST_KEY = 'quizkiz.best.v1';
   const TEACHER_SESSION_KEY = 'quizkiz.teacher.v1';
@@ -49,6 +54,27 @@
   // v1.2: 학년(초1~고3) · 난이도 5단계
   const GRADES = ['초1', '초2', '초3', '초4', '초5', '초6', '중1', '중2', '중3', '고1', '고2', '고3'];
   const DIFFICULTIES = ['기초', '기본', '보통', '응용', '심화'];
+
+  // v1.5: 보관함 과목 자동 분류 (subject 필드 또는 제목·설명 키워드)
+  const SUBJECT_ORDER = ['사회', '과학', '국어', '수학', '영어', '기타'];
+  const SUBJECT_KEYWORDS = ['사회', '과학', '국어', '수학', '영어'];
+
+  // v1.5: 게임 모드 (교사 시작 화면에서 선택 · Firebase Spark 안전: 학생 답안당 1 write)
+  const TEACHER_MODES = ['class', 'race', 'team'];
+  const RACE_FINISH = 100; // 보물섬 도착 지점 (%) · 트랙은 0~100%
+  const RACE_BOOSTER_TILES = [30, 60]; // 부스터 타일 위치 (%)
+  const RACE_MAX_MOVE = 25; // 한 문제 최대 이동 (%)
+  const RACE_MIN_MOVE = 5; // 정답 시 최소 이동 (%)
+  const RACE_AUTOBOOST_EVERY = 3; // 매 3문제마다 뒤처진 친구에게 자동 부스터
+  // 팀 파워업: 2~4팀 · 연속 2문제 → 2배 점수, 연속 3문제 → 방어막 · 3문제마다 역전 부스트
+  const TEAM_DEFS = [
+    { id: 'red', name: '빨강팀', color: '#e5484d', shape: '●', num: 1, cls: 'team-red' },
+    { id: 'blue', name: '파랑팀', color: '#2f6fed', shape: '▲', num: 2, cls: 'team-blue' },
+    { id: 'green', name: '초록팀', color: '#1f9d55', shape: '■', num: 3, cls: 'team-green' },
+    { id: 'yellow', name: '노랑팀', color: '#d99a00', shape: '★', num: 4, cls: 'team-yellow' },
+  ];
+  const TEAM_CATCHUP_EVERY = 3; // 매 3문제 체크포인트
+  const TEAM_CATCHUP_RATIO = 0.8; // 꼴찌 팀 점수가 1위 팀의 80% 미만이면 역전 부스트(2×)
 
   const TYPE_LABELS = {
     choice: '선택형', ox: 'OX 퀴즈', match: '선잇기형', short: '서술형',
@@ -599,6 +625,10 @@
   const library = { activeId: null, quizzes: [] };
   let repoQuizzes = [];
   let pinBarSig = '';
+  // v1.5: 보관함 정리 UX 상태 (필터·검색·정렬은 현재 화면에서만, 즐겨찾기·아카이브는 localStorage에 저장)
+  const libUI = { grade: '전체', subject: '전체', query: '', sort: 'recent', showArchived: false };
+  const libFavSet = new Set();
+  const libArchSet = new Set();
 
   /* ───────────────────────── 토스트 · 모달 · 파일 ───────────────────────── */
   function toast(msg, ms) {
@@ -951,6 +981,7 @@
       description: String(src.description || '').trim(),
       grade: normalizeMetaValue(src.grade != null ? src.grade : src.gradeLevel, GRADES),
       difficulty: normalizeMetaValue(src.difficulty != null ? src.difficulty : src.level, DIFFICULTIES),
+      subject: String(src.subject != null ? src.subject : (src.subjectName || '')).trim(),
       questions: questions,
     };
   }
@@ -1536,6 +1567,7 @@
       description: nq.description || '',
       grade: nq.grade || '',
       difficulty: nq.difficulty || '',
+      subject: nq.subject || '',
       questions: questions,
       createdAt: Number(o.createdAt) || now,
       updatedAt: Number(o.updatedAt) || now,
@@ -1545,6 +1577,7 @@
     return {
       version: 1, title: (item && item.title) || '제목 없음', description: (item && item.description) || '',
       grade: (item && item.grade) || '', difficulty: (item && item.difficulty) || '',
+      subject: (item && item.subject) || '',
       questions: clone((item && item.questions) || []),
     };
   }
@@ -1564,6 +1597,7 @@
           description: nq.description || '',
           grade: nq.grade || '',
           difficulty: nq.difficulty || '',
+          subject: nq.subject || '',
           questions: nq.questions,
           createdAt: Number(item.createdAt) || Date.now(),
           updatedAt: Number(item.updatedAt) || Date.now(),
@@ -1612,6 +1646,235 @@
     return (sameYear ? '' : d.getFullYear() + '. ') + (d.getMonth() + 1) + '월 ' + d.getDate() + '일 ' + hm;
   }
 
+  /* ───────────────────────── v1.5: 보관함 · 저장소 퀴즈 정리 UX ───────────────────────── */
+  // 제목/파일명에서 쪽수 범위를 읽어요. 예: "(140~143쪽)" → {start:140,end:143}, "social-5-2-p140-143.json" → 140~143
+  function parsePageRange(title, file) {
+    const t = String(title || '');
+    const f = String(file || '');
+    let m = t.match(/(\d+)\s*[~～\-–—]\s*(\d+)\s*쪽/);
+    if (m) { const a = Number(m[1]), b = Number(m[2]); return { start: Math.min(a, b), end: Math.max(a, b) }; }
+    m = t.match(/(\d+)\s*쪽/);
+    if (m) { const a = Number(m[1]); return { start: a, end: a }; }
+    m = f.match(/(?:^|[^a-z0-9])p(\d+)(?:\s*[-~]\s*(\d+))?/i);
+    if (m) { const a = Number(m[1]), b = m[2] ? Number(m[2]) : a; return { start: Math.min(a, b), end: Math.max(a, b) }; }
+    return null;
+  }
+  // 학년: grade 필드 우선, 없으면 제목에서 "초3" 같은 표기를 찾아요
+  function detectGrade(item) {
+    if (!item) return '';
+    const g = normalizeMetaValue(item.grade, GRADES);
+    if (g) return g;
+    const m = String(item.title || '').match(/(초|중|고)\s*(?:등)?\s*(?:학[교년])?\s*([1-6])/);
+    if (m && GRADES.indexOf(m[1] + m[2]) >= 0) return m[1] + m[2];
+    return '';
+  }
+  // 과목: subject 필드 우선, 없으면 제목·설명 키워드로 자동 분류 (없으면 기타)
+  function detectSubject(item) {
+    if (!item) return '기타';
+    const raw = String(item.subject || (item.quiz && item.quiz.subject) || '').trim();
+    if (raw) {
+      for (let i = 0; i < SUBJECT_KEYWORDS.length; i++) { if (raw.indexOf(SUBJECT_KEYWORDS[i]) >= 0) return SUBJECT_KEYWORDS[i]; }
+      return raw.slice(0, 12);
+    }
+    const hay = String(item.title || '') + ' ' + String(item.description || '');
+    for (let i = 0; i < SUBJECT_KEYWORDS.length; i++) { if (hay.indexOf(SUBJECT_KEYWORDS[i]) >= 0) return SUBJECT_KEYWORDS[i]; }
+    return '기타';
+  }
+  function quizEntrySearchText(e) {
+    let pages = '';
+    if (e && e.pageStart != null) {
+      const end = (e.pageEnd != null) ? e.pageEnd : e.pageStart;
+      const cap = Math.min(end, e.pageStart + 60);
+      for (let p = e.pageStart; p <= cap; p++) pages += ' ' + p;
+      if (end > cap) pages += ' ' + end;
+    }
+    return [e && e.title, e && e.description, e && e.grade, e && e.subject, e && e.file, pages]
+      .filter(Boolean).join(' ').toLowerCase();
+  }
+  // 로드된 퀴즈(보관함 + 저장소)에서 자동으로 뽑은 필터 칩 목록
+  function libraryFilterOptions(entries) {
+    const grades = [], subjects = [];
+    (entries || []).forEach(function (e) {
+      if (e.grade && grades.indexOf(e.grade) < 0) grades.push(e.grade);
+      if (e.subject && subjects.indexOf(e.subject) < 0) subjects.push(e.subject);
+    });
+    grades.sort(function (a, b) {
+      const ia = GRADES.indexOf(a), ib = GRADES.indexOf(b);
+      return ((ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib)) || a.localeCompare(b, 'ko');
+    });
+    subjects.sort(function (a, b) {
+      const ia = SUBJECT_ORDER.indexOf(a), ib = SUBJECT_ORDER.indexOf(b);
+      return ((ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib)) || a.localeCompare(b, 'ko');
+    });
+    return { grades: grades, subjects: subjects };
+  }
+  // v1.5: 필터 + 검색 + 정렬 + 즐겨찾기 상단 고정 + 아카이브 분리 (순수 함수)
+  function filterQuizEntries(entries, ui) {
+    const u = ui || {};
+    const grade = u.grade || '전체';
+    const subject = u.subject || '전체';
+    const showArchived = !!u.showArchived;
+    const tokens = String(u.query || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const list = (entries || []).filter(function (e) {
+      if (!e) return false;
+      if (!!e.archived !== showArchived) return false;
+      if (grade !== '전체' && e.grade !== grade) return false;
+      if (subject !== '전체' && e.subject !== subject) return false;
+      if (tokens.length) {
+        const hay = quizEntrySearchText(e);
+        for (let i = 0; i < tokens.length; i++) { if (hay.indexOf(tokens[i]) < 0) return false; }
+      }
+      return true;
+    });
+    const sort = u.sort || 'recent';
+    list.sort(function (a, b) {
+      const favDiff = (b.favorite ? 1 : 0) - (a.favorite ? 1 : 0);
+      if (favDiff) return favDiff; // ★ 즐겨찾기는 항상 맨 위
+      if (sort === 'pages') {
+        const ap = (a.pageStart == null) ? Infinity : a.pageStart;
+        const bp = (b.pageStart == null) ? Infinity : b.pageStart;
+        if (ap !== bp) return ap - bp;
+        return String(a.title || '').localeCompare(String(b.title || ''), 'ko');
+      }
+      if (sort === 'name') return String(a.title || '').localeCompare(String(b.title || ''), 'ko');
+      // 기본: 최신순 (보관함 updatedAt desc, 그 다음 저장소 순서)
+      const au = Number(a.updatedAt) || 0, bu = Number(b.updatedAt) || 0;
+      if (bu !== au) return bu - au;
+      const ao = (a.kind === 'lib') ? 0 : (1 + (a.order != null ? a.order : 0));
+      const bo = (b.kind === 'lib') ? 0 : (1 + (b.order != null ? b.order : 0));
+      if (ao !== bo) return ao - bo;
+      return String(a.title || '').localeCompare(String(b.title || ''), 'ko');
+    });
+    return list;
+  }
+  function readIdSet(key) {
+    const raw = readJson(localStorage.getItem(key));
+    return new Set(Array.isArray(raw) ? raw.map(String) : []);
+  }
+  function writeIdSet(key, set) {
+    try { localStorage.setItem(key, JSON.stringify(Array.from(set))); } catch (e) {}
+  }
+  function loadLibraryUIState() {
+    libFavSet.clear(); libArchSet.clear();
+    readIdSet(LIBRARY_FAV_KEY).forEach(function (id) { libFavSet.add(id); });
+    readIdSet(LIBRARY_ARCH_KEY).forEach(function (id) { libArchSet.add(id); });
+  }
+  function isFavoriteId(id) { return libFavSet.has(String(id)); }
+  function isArchivedId(id) { return libArchSet.has(String(id)); }
+  function toggleFavoriteId(id) {
+    const k = String(id);
+    const next = !libFavSet.has(k);
+    if (next) libFavSet.add(k); else libFavSet.delete(k);
+    writeIdSet(LIBRARY_FAV_KEY, libFavSet);
+    return next;
+  }
+  function toggleArchiveId(id) {
+    const k = String(id);
+    const next = !libArchSet.has(k);
+    if (next) libArchSet.add(k); else libArchSet.delete(k);
+    writeIdSet(LIBRARY_ARCH_KEY, libArchSet);
+    return next;
+  }
+  function removeLibraryIdMarks(id) {
+    const k = String(id);
+    if (libFavSet.delete(k)) writeIdSet(LIBRARY_FAV_KEY, libFavSet);
+    if (libArchSet.delete(k)) writeIdSet(LIBRARY_ARCH_KEY, libArchSet);
+  }
+  // 보관함 퀴즈 → 정리용 항목
+  function quizEntryFromLibraryItem(item) {
+    const range = parsePageRange(item.title, item.file);
+    return {
+      kind: 'lib', ref: item.id, favId: String(item.id), file: item.file || '',
+      title: item.title || '제목 없음', description: item.description || '',
+      grade: detectGrade(item), subject: detectSubject(item),
+      pageStart: range ? range.start : null, pageEnd: range ? range.end : null,
+      updatedAt: Number(item.updatedAt) || 0,
+      questions: (item.questions || []).length,
+      favorite: libFavSet.has(String(item.id)), archived: libArchSet.has(String(item.id)),
+    };
+  }
+  // 저장소 퀴즈 → 정리용 항목 (즐겨찾기·아카이브 ID는 파일명 기반으로 안정적으로)
+  function quizEntryFromRepoItem(r, idx) {
+    const quiz = (r && r.quiz) || {};
+    const favId = 'repo:' + (r.file || r.key);
+    const title = r.title || quiz.title || '제목 없음';
+    const desc = r.description || quiz.description || '';
+    const range = parsePageRange(title, r.file);
+    return {
+      kind: 'repo', ref: r.key, favId: favId, file: r.file || '',
+      title: title, description: desc,
+      grade: detectGrade({ grade: quiz.grade, title: title }),
+      subject: detectSubject({ subject: quiz.subject, title: title, description: desc }),
+      pageStart: range ? range.start : null, pageEnd: range ? range.end : null,
+      updatedAt: Number(quiz.updatedAt) || Number(r.updatedAt) || 0,
+      order: idx,
+      questions: (r.questions != null) ? r.questions : ((quiz.questions || []).length),
+      favorite: libFavSet.has(favId), archived: libArchSet.has(favId),
+    };
+  }
+  function buildLibraryEntries() {
+    const out = [];
+    library.quizzes.forEach(function (item) { out.push(quizEntryFromLibraryItem(item)); });
+    repoQuizzes.forEach(function (r, i) { out.push(quizEntryFromRepoItem(r, i)); });
+    return out;
+  }
+  function libChipButtonHTML(attr, value, current) {
+    const active = value === current;
+    return '<button type="button" class="lib-chip' + (active ? ' active' : '') + '" ' + attr + '="' + esc(value) + '" aria-pressed="' + (active ? 'true' : 'false') + '">' + esc(value) + '</button>';
+  }
+  function libCardHTML(item, entry) {
+    if (!item || !entry) return '';
+    const active = item.id === library.activeId;
+    const id = esc(item.id);
+    const pageTxt = (entry.pageStart != null)
+      ? ((entry.pageEnd != null && entry.pageEnd !== entry.pageStart) ? (entry.pageStart + '~' + entry.pageEnd) : String(entry.pageStart)) + '쪽'
+      : '';
+    return '<div class="lib-item' + (active ? ' active' : '') + (entry.favorite ? ' fav' : '') + '" data-lib-id="' + id + '" data-lib-active="' + (active ? '1' : '0') + '">' +
+      '<div class="lib-title-row">' +
+      '<button type="button" class="lib-fav-btn' + (entry.favorite ? ' on' : '') + '" data-lib-action="fav" data-lib-id="' + id + '" aria-pressed="' + (entry.favorite ? 'true' : 'false') + '" aria-label="' + esc(item.title || '제목 없음') + ' 즐겨찾기 ' + (entry.favorite ? '해제' : '추가') + '" title="' + (entry.favorite ? '즐겨찾기 해제' : '즐겨찾기') + '">' + (entry.favorite ? '★' : '☆') + '</button>' +
+      '<span class="lib-title">' + esc(item.title || '제목 없음') + '</span>' +
+      (active ? '<span class="lib-active-badge">사용 중 ✓</span>' : '') +
+      '</div>' +
+      '<div class="lib-meta">' +
+      (entry.grade ? '<span class="lib-tag grade">' + esc(entry.grade) + '</span>' : '') +
+      (entry.subject ? '<span class="lib-tag subj">' + esc(entry.subject) + '</span>' : '') +
+      (pageTxt ? '<span class="lib-tag pages">' + esc(pageTxt) + '</span>' : '') +
+      '<span>' + (item.questions || []).length + '문제 · ' + esc(fmtUpdated(item.updatedAt)) + ' 수정</span>' +
+      '</div>' +
+      (item.description ? '<div class="lib-desc">' + esc(item.description) + '</div>' : '') +
+      '<div class="lib-actions">' +
+      '<button type="button" class="btn primary sm" data-lib-action="class" data-lib-id="' + id + '">🏫 이 퀴즈로 수업</button>' +
+      '<button type="button" class="btn soft sm" data-lib-action="solo" data-lib-id="' + id + '">🔁 혼자 반복</button>' +
+      '<button type="button" class="btn ghost sm" data-lib-action="edit" data-lib-id="' + id + '">✏️ 편집</button>' +
+      '<button type="button" class="btn ghost sm" data-lib-action="dup" data-lib-id="' + id + '">⧉ 복제</button>' +
+      '<button type="button" class="btn ghost sm" data-lib-action="archive" data-lib-id="' + id + '">' + (entry.archived ? '↩ 아카이브에서 꺼내기' : '🗂 아카이브(숨김)') + '</button>' +
+      '<button type="button" class="btn danger-soft sm" data-lib-action="del" data-lib-id="' + id + '">🗑 삭제</button>' +
+      '</div>' +
+      '</div>';
+  }
+  function repoItemHTML(r, entry) {
+    if (!r || !entry) return '';
+    const key = esc(r.key);
+    const pageTxt = (entry.pageStart != null)
+      ? ((entry.pageEnd != null && entry.pageEnd !== entry.pageStart) ? (entry.pageStart + '~' + entry.pageEnd) : String(entry.pageStart)) + '쪽'
+      : '';
+    return '<div class="repo-item' + (entry.favorite ? ' fav' : '') + '" data-repo-key="' + key + '" data-repo-file="' + esc(r.file || '') + '">' +
+      '<div class="repo-main">' +
+      '<button type="button" class="lib-fav-btn' + (entry.favorite ? ' on' : '') + '" data-repo-action="fav" data-repo-key="' + key + '" aria-pressed="' + (entry.favorite ? 'true' : 'false') + '" aria-label="' + esc(r.title) + ' 즐겨찾기 ' + (entry.favorite ? '해제' : '추가') + '" title="' + (entry.favorite ? '즐겨찾기 해제' : '즐겨찾기') + '">' + (entry.favorite ? '★' : '☆') + '</button>' +
+      '<div class="repo-body"><b>' + esc(r.title) + '</b>' +
+      '<span class="lib-meta">' +
+      (entry.grade ? '<span class="lib-tag grade">' + esc(entry.grade) + '</span>' : '') +
+      (entry.subject ? '<span class="lib-tag subj">' + esc(entry.subject) + '</span>' : '') +
+      (pageTxt ? '<span class="lib-tag pages">' + esc(pageTxt) + '</span>' : '') +
+      '<span>' + r.questions + '문제 · <code>' + esc(r.file) + '</code></span></span></div>' +
+      '</div>' +
+      '<div class="repo-actions">' +
+      '<button type="button" class="btn ghost sm" data-repo-action="archive" data-repo-key="' + key + '">' + (entry.archived ? '↩ 꺼내기' : '🗂 숨기기') + '</button>' +
+      '<button type="button" class="btn soft sm" data-repo-action="import" data-repo-key="' + key + '">📥 보관함에 저장</button>' +
+      '</div>' +
+      '</div>';
+  }
+
   function loadLibrary() {
     const raw = readJson(localStorage.getItem(LIBRARY_KEY));
     return buildLibraryFromRaw(raw);
@@ -1632,6 +1895,7 @@
     item.description = state.quiz.description || '';
     item.grade = state.quiz.grade || '';
     item.difficulty = state.quiz.difficulty || '';
+    item.subject = state.quiz.subject || '';
     item.questions = clone(state.quiz.questions || []);
     item.updatedAt = Date.now();
     saveLibrary();
@@ -1717,6 +1981,7 @@
     });
     if (!ok) return;
     library.quizzes = library.quizzes.filter(function (q) { return q.id !== id; });
+    removeLibraryIdMarks(id); // v1.5: 즐겨찾기·아카이브 표시도 함께 정리
     if (library.activeId === id) {
       if (library.quizzes.length) {
         library.activeId = library.quizzes[0].id;
@@ -1740,7 +2005,7 @@
   function importRepoQuiz(key) {
     const r = repoQuizzes.find(function (x) { return x.key === key; });
     if (!r) return;
-    const item = makeQuizItem({ title: r.title || r.quiz.title, description: r.description || r.quiz.description, grade: r.quiz.grade || '', difficulty: r.quiz.difficulty || '', questions: clone(r.quiz.questions) });
+    const item = makeQuizItem({ title: r.title || r.quiz.title, description: r.description || r.quiz.description, grade: r.quiz.grade || '', difficulty: r.quiz.difficulty || '', subject: r.quiz.subject || '', questions: clone(r.quiz.questions) });
     item.questions.forEach(function (q) { q.id = 'q_' + uid(); });
     library.quizzes.push(item);
     saveLibrary();
@@ -1822,41 +2087,77 @@
     }
   }
 
+  function libFilteredView() {
+    const entries = buildLibraryEntries();
+    const libEntries = filterQuizEntries(entries.filter(function (e) { return e.kind === 'lib'; }), libUI);
+    const repoEntries = filterQuizEntries(entries.filter(function (e) { return e.kind === 'repo'; }), libUI);
+    return { entries: entries, libEntries: libEntries, repoEntries: repoEntries };
+  }
+
+  function libEmptyMessageHTML() {
+    if (libUI.showArchived) return '아카이브에 숨긴 퀴즈가 없어요. 퀴즈 카드의 [🗂 아카이브(숨김)] 버튼으로 보관할 수 있어요.';
+    const filtering = libUI.grade !== '전체' || libUI.subject !== '전체' || String(libUI.query || '').trim();
+    if (filtering) return '조건에 맞는 퀴즈가 없어요. 검색어나 필터를 바꿔 보세요.';
+    return '아직 저장된 퀴즈가 없어요. [+ 새 퀴즈 만들기]로 시작해 보세요.';
+  }
+
+  // 필터·검색·정렬 결과만 다시 그려요 (검색창 포커스 유지)
+  function updateLibraryResults() {
+    const root = $('#home-library');
+    if (!root) return;
+    const view = libFilteredView();
+    const listEl = $('#library-list', root);
+    if (listEl) {
+      if (view.libEntries.length) {
+        listEl.innerHTML = view.libEntries.map(function (e) {
+          const item = library.quizzes.find(function (q) { return q.id === e.ref; });
+          return libCardHTML(item, e);
+        }).join('');
+      } else {
+        listEl.innerHTML = '<div class="empty-state">' + esc(libEmptyMessageHTML()) + '</div>';
+      }
+    }
+    const repoWrap = $('#repo-wrap', root);
+    if (repoWrap) {
+      if (!repoQuizzes.length) {
+        repoWrap.innerHTML = '';
+      } else {
+        repoWrap.innerHTML = '<div class="repo-section" id="repo-library"><div class="repo-head"><h4>📦 저장소 퀴즈</h4>' +
+          '<span class="hint">quizzes/index.json 에 등록된 퀴즈예요 (읽기 전용 · 불러오면 내 보관함에 저장)</span></div>' +
+          (view.repoEntries.length
+            ? '<div class="repo-list">' + view.repoEntries.map(function (e) {
+                const r = repoQuizzes.find(function (x) { return x.key === e.ref; });
+                return repoItemHTML(r, e);
+              }).join('') + '</div>'
+            : '<div class="empty-state">조건에 맞는 저장소 퀴즈가 없어요.</div>') +
+          '</div>';
+      }
+    }
+    const hint = $('#lib-result-hint', root);
+    if (hint) hint.textContent = '표시 ' + (view.libEntries.length + view.repoEntries.length) + '개';
+    const arcTab = $('#lib-archive-toggle', root);
+    if (arcTab) {
+      const archivedCount = view.entries.filter(function (e) { return e.archived; }).length;
+      arcTab.textContent = '🗂 아카이브 보기 (' + archivedCount + ')';
+    }
+  }
+
   function renderLibraryPanel() {
     const root = $('#home-library');
     if (!root) return;
-    const quizzes = library.quizzes;
-    const cards = quizzes.map(function (item) {
-      const active = item.id === library.activeId;
-      const id = esc(item.id);
-      return '<div class="lib-item' + (active ? ' active' : '') + '" data-lib-id="' + id + '" data-lib-active="' + (active ? '1' : '0') + '">' +
-        '<div class="lib-title-row"><span class="lib-title">' + esc(item.title || '제목 없음') + '</span>' +
-        (active ? '<span class="lib-active-badge">사용 중 ✓</span>' : '') + '</div>' +
-        '<div class="lib-meta">' + (item.questions || []).length + '문제 · ' + esc(fmtUpdated(item.updatedAt)) + ' 수정</div>' +
-        (item.description ? '<div class="lib-desc">' + esc(item.description) + '</div>' : '') +
-        '<div class="lib-actions">' +
-        '<button type="button" class="btn primary sm" data-lib-action="class" data-lib-id="' + id + '">🏫 이 퀴즈로 수업</button>' +
-        '<button type="button" class="btn soft sm" data-lib-action="solo" data-lib-id="' + id + '">🔁 혼자 반복</button>' +
-        '<button type="button" class="btn ghost sm" data-lib-action="edit" data-lib-id="' + id + '">✏️ 편집</button>' +
-        '<button type="button" class="btn ghost sm" data-lib-action="dup" data-lib-id="' + id + '">⧉ 복제</button>' +
-        '<button type="button" class="btn danger-soft sm" data-lib-action="del" data-lib-id="' + id + '">🗑 삭제</button>' +
-        '</div>' +
-        '</div>';
-    }).join('');
-    let repoHtml = '';
-    if (repoQuizzes.length) {
-      repoHtml = '<div class="repo-section" id="repo-library"><div class="repo-head"><h4>📦 저장소 퀴즈</h4>' +
-        '<span class="hint">quizzes/index.json 에 등록된 퀴즈예요 (읽기 전용 · 불러오면 내 보관함에 저장)</span></div>' +
-        '<div class="repo-list">' + repoQuizzes.map(function (r) {
-          return '<div class="repo-item">' +
-            '<div class="repo-body"><b>' + esc(r.title) + '</b><span class="lib-meta">' + r.questions + '문제 · <code>' + esc(r.file) + '</code></span></div>' +
-            '<button type="button" class="btn soft sm" data-repo-action="import" data-repo-key="' + esc(r.key) + '">📥 보관함에 저장</button>' +
-            '</div>';
-        }).join('') + '</div></div>';
-    }
+    const entries = buildLibraryEntries();
+    const opts = libraryFilterOptions(entries);
+    if (libUI.grade !== '전체' && opts.grades.indexOf(libUI.grade) < 0) libUI.grade = '전체';
+    if (libUI.subject !== '전체' && opts.subjects.indexOf(libUI.subject) < 0) libUI.subject = '전체';
+    const archivedCount = entries.filter(function (e) { return e.archived; }).length;
+
+    const activeEl = document.activeElement;
+    const wasSearch = !!(activeEl && activeEl.id === 'lib-search');
+    const caret = (wasSearch && typeof activeEl.selectionStart === 'number') ? activeEl.selectionStart : null;
+
     root.innerHTML =
       '<div class="lib-head">' +
-      '<div class="card-head-row"><h3>📚 내 퀴즈 보관함 <span class="pill-soft" id="library-count">' + quizzes.length + '개</span></h3>' +
+      '<div class="card-head-row"><h3>📚 내 퀴즈 보관함 <span class="pill-soft" id="library-count">' + library.quizzes.length + '개</span></h3>' +
       '<div class="lib-tools">' +
       '<button type="button" class="btn primary sm" id="btn-lib-new">＋ 새 퀴즈 만들기</button>' +
       '<button type="button" class="btn ghost sm" id="btn-lib-backup">📤 전체 백업</button>' +
@@ -1864,27 +2165,82 @@
       '</div></div>' +
       '<p class="hint">여러 퀴즈를 저장해 두고 골라서 수업 · 복습 · 편집할 수 있어요. (이 브라우저에 자동 저장)</p>' +
       '</div>' +
-      '<div class="library-list" id="library-list">' + (cards || '<div class="empty-state">아직 저장된 퀴즈가 없어요. [+ 새 퀴즈 만들기]로 시작해 보세요.</div>') + '</div>' +
-      repoHtml;
+      '<div class="lib-filters" id="lib-filters">' +
+      '<div class="lib-chip-row" role="group" aria-label="학년 필터"><span class="lib-chip-label">학년</span>' +
+      libChipButtonHTML('data-lib-grade', '전체', libUI.grade) +
+      opts.grades.map(function (g) { return libChipButtonHTML('data-lib-grade', g, libUI.grade); }).join('') +
+      '</div>' +
+      '<div class="lib-chip-row" role="group" aria-label="과목 필터"><span class="lib-chip-label">과목</span>' +
+      libChipButtonHTML('data-lib-subject', '전체', libUI.subject) +
+      opts.subjects.map(function (s) { return libChipButtonHTML('data-lib-subject', s, libUI.subject); }).join('') +
+      '</div>' +
+      '<div class="lib-search-row">' +
+      '<input type="search" id="lib-search" class="input lib-search" placeholder="🔍 제목·쪽수·키워드 검색 (예: 140, 풍습, 광복)" aria-label="퀴즈 검색" autocomplete="off" value="' + esc(libUI.query) + '">' +
+      '<select id="lib-sort" class="input lib-sort" aria-label="정렬">' +
+      '<option value="recent"' + (libUI.sort === 'recent' ? ' selected' : '') + '>최신순</option>' +
+      '<option value="pages"' + (libUI.sort === 'pages' ? ' selected' : '') + '>쪽수순</option>' +
+      '<option value="name"' + (libUI.sort === 'name' ? ' selected' : '') + '>이름순</option>' +
+      '</select>' +
+      '</div>' +
+      '<div class="lib-view-row">' +
+      '<button type="button" class="lib-view-tab' + (!libUI.showArchived ? ' active' : '') + '" data-lib-view="all" aria-pressed="' + (!libUI.showArchived ? 'true' : 'false') + '">📚 전체 보기</button>' +
+      '<button type="button" class="lib-view-tab' + (libUI.showArchived ? ' active' : '') + '" id="lib-archive-toggle" data-lib-view="archive" aria-pressed="' + (libUI.showArchived ? 'true' : 'false') + '">🗂 아카이브 보기 (' + archivedCount + ')</button>' +
+      '<span class="lib-result-hint" id="lib-result-hint" aria-live="polite"></span>' +
+      '</div>' +
+      '</div>' +
+      '<div class="library-list" id="library-list"></div>' +
+      '<div id="repo-wrap"></div>';
 
-    const newBtn = $('#btn-lib-new', root);
-    if (newBtn) newBtn.addEventListener('click', function () { createNewQuiz(true); });
-    const backupBtn = $('#btn-lib-backup', root);
-    if (backupBtn) backupBtn.addEventListener('click', backupLibrary);
-    const restoreInput = $('#lib-restore-input', root);
-    if (restoreInput) restoreInput.addEventListener('change', async function (e) {
-      const f = e.target.files && e.target.files[0];
-      if (!f) return;
-      try { const text = await f.text(); await restoreLibraryFromText(text); }
-      catch (err) { toast('파일을 읽지 못했어요.'); }
-      e.target.value = '';
-    });
-    $$('[data-lib-action]', root).forEach(function (btn) {
-      btn.addEventListener('click', async function () {
-        const id = btn.dataset.libId;
-        const action = btn.dataset.libAction;
+    // 이벤트는 root에 한 번만 달아요 (다시 그릴 때마다 onclick/oninput/onchange를 바꿔 끼워요)
+    root.onclick = function (e) {
+      const viewBtn = e.target.closest('[data-lib-view]');
+      if (viewBtn) { libUI.showArchived = viewBtn.dataset.libView === 'archive'; renderLibraryPanel(); return; }
+      const gradeBtn = e.target.closest('[data-lib-grade]');
+      if (gradeBtn) { libUI.grade = gradeBtn.dataset.libGrade; renderLibraryPanel(); return; }
+      const subjBtn = e.target.closest('[data-lib-subject]');
+      if (subjBtn) { libUI.subject = subjBtn.dataset.libSubject; renderLibraryPanel(); return; }
+      if (e.target.closest('#btn-lib-new')) { createNewQuiz(true); return; }
+      if (e.target.closest('#btn-lib-backup')) { backupLibrary(); return; }
+      const repoBtn = e.target.closest('[data-repo-action]');
+      if (repoBtn) {
+        const key = repoBtn.dataset.repoKey;
+        const action = repoBtn.dataset.repoAction;
+        const r = repoQuizzes.find(function (x) { return x.key === key; });
+        if (!r) return;
+        const favId = 'repo:' + r.file;
+        if (action === 'import') { importRepoQuiz(key); return; }
+        if (action === 'fav') {
+          const on = toggleFavoriteId(favId);
+          toast(on ? '★ 즐겨찾기에 추가했어요 — 맨 위에 고정돼요.' : '즐겨찾기에서 뺐어요.');
+          updateLibraryResults();
+          return;
+        }
+        if (action === 'archive') {
+          const on = toggleArchiveId(favId);
+          toast(on ? '🗂 아카이브로 숨겼어요. [아카이브 보기]에서 언제든 꺼낼 수 있어요.' : '↩ 아카이브에서 꺼냈어요.');
+          updateLibraryResults();
+          return;
+        }
+        return;
+      }
+      const libBtn = e.target.closest('[data-lib-action]');
+      if (libBtn) {
+        const id = libBtn.dataset.libId;
+        const action = libBtn.dataset.libAction;
         if (action === 'dup') { duplicateLibraryQuiz(id); return; }
-        if (action === 'del') { await deleteLibraryQuiz(id); return; }
+        if (action === 'del') { deleteLibraryQuiz(id); return; }
+        if (action === 'fav') {
+          const on = toggleFavoriteId(id);
+          toast(on ? '★ 즐겨찾기에 추가했어요 — 맨 위에 고정돼요.' : '즐겨찾기에서 뺐어요.');
+          updateLibraryResults();
+          return;
+        }
+        if (action === 'archive') {
+          const on = toggleArchiveId(id);
+          toast(on ? '🗂 아카이브로 숨겼어요. [아카이브 보기]에서 언제든 꺼낼 수 있어요.' : '↩ 아카이브에서 꺼냈어요.');
+          updateLibraryResults();
+          return;
+        }
         if (action === 'class') {
           if (!switchActiveQuiz(id)) return;
           renderLibraryPanel(); renderHomeQuizInfo(); handleGo('teacher'); return;
@@ -1897,11 +2253,38 @@
           if (!switchActiveQuiz(id)) return;
           renderLibraryPanel(); renderHomeQuizInfo(); handleGo('editor'); return;
         }
-      });
-    });
-    $$('[data-repo-action="import"]', root).forEach(function (btn) {
-      btn.addEventListener('click', function () { importRepoQuiz(btn.dataset.repoKey); });
-    });
+      }
+    };
+    root.oninput = function (e) {
+      if (e.target && e.target.id === 'lib-search') {
+        libUI.query = e.target.value || '';
+        updateLibraryResults();
+      }
+    };
+    root.onchange = async function (e) {
+      if (e.target && e.target.id === 'lib-sort') {
+        libUI.sort = e.target.value || 'recent';
+        updateLibraryResults();
+        return;
+      }
+      if (e.target && e.target.id === 'lib-restore-input') {
+        const f = e.target.files && e.target.files[0];
+        if (!f) return;
+        try { const text = await f.text(); await restoreLibraryFromText(text); }
+        catch (err) { toast('파일을 읽지 못했어요.'); }
+        e.target.value = '';
+      }
+    };
+
+    updateLibraryResults();
+
+    if (wasSearch) {
+      const inp = $('#lib-search', root);
+      if (inp) {
+        inp.focus();
+        try { inp.setSelectionRange(caret, caret); } catch (e) {}
+      }
+    }
   }
 
   function renderEditorSwitcher() {
@@ -2524,6 +2907,391 @@
     return arr;
   }
 
+  /* ═════════════════════════ v1.5: 게임 모드 공통 도우미 ═════════════════════════ */
+  // 교사 시작 화면 모드: 'class'(수업용 · 기본) | 'race'(스피드 레이스) | 'team'(팀 파워업)
+  function normalizeTeacherMode(mode) {
+    return (mode === 'race' || mode === 'team') ? mode : 'class';
+  }
+  function teacherModeLabel(mode) {
+    const m = normalizeTeacherMode(mode);
+    if (m === 'race') return '스피드 레이스';
+    if (m === 'team') return '팀 파워업';
+    return '수업용';
+  }
+  // v1.5: 게임 모드에서도 발표형(present)은 자동 제외 — 혼자 반복(buildSoloQuestions)과 같은 필터를 재사용해요.
+  function buildGameQuestions(questions, opts) {
+    return buildSoloQuestions(questions, opts);
+  }
+  function buildModeQuestions(questions, mode, opts) {
+    if (normalizeTeacherMode(mode) === 'class') return buildActiveQuestions(questions, opts || {});
+    return buildGameQuestions(questions, opts || {});
+  }
+  // 퀴즈의 발표형 개수와 실제 진행 문항 수 (대기실 안내 배지용)
+  function quizModeInfo(questions, mode) {
+    const list = Array.isArray(questions) ? questions : [];
+    const total = list.length;
+    const presentCount = list.filter(function (q) { return q && q.type === 'present'; }).length;
+    const m = normalizeTeacherMode(mode);
+    const actual = (m === 'class') ? total : (total - presentCount);
+    return { mode: m, total: total, presentCount: presentCount, actual: actual, excluded: (m === 'class') ? 0 : presentCount };
+  }
+
+  /* ── ① 스피드 레이스 (보물섬 테마) ── */
+  // 이동 칸 = 시간 가중 점수 비율(0~1) × 25% (최소 5%) → 선잇기 부분 점수(match)도 비례해서 이동!
+  function raceBaseMove(gained, points) {
+    const p = Number(points) || 0;
+    const g = Number(gained) || 0;
+    if (p <= 0 || g <= 0) return 0;
+    const ratio = clamp(g / p, 0, 1);
+    return Math.max(RACE_MIN_MOVE, Math.round(ratio * RACE_MAX_MOVE));
+  }
+  // 이번 이동이 부스터 타일(30%·60%)을 밟거나 지나가면 그 타일 위치를 돌려줘요
+  function raceBoosterTileHit(prevPos, endPos, tiles) {
+    const list = tiles || RACE_BOOSTER_TILES;
+    for (let i = 0; i < list.length; i++) {
+      if (prevPos < list[i] && endPos >= list[i]) return list[i];
+    }
+    return null;
+  }
+  // 한 문제의 레이스 이동 계산 (순수 함수)
+  // opts: { prevPos, gained, points, autoBoost, tiles }
+  function computeRaceMove(opts) {
+    const o = opts || {};
+    const prevPos = clamp(Number(o.prevPos) || 0, 0, RACE_FINISH);
+    const base = raceBaseMove(o.gained, o.points);
+    const tile = (base > 0) ? raceBoosterTileHit(prevPos, prevPos + base, o.tiles || RACE_BOOSTER_TILES) : null;
+    const auto = !!o.autoBoost && base > 0;
+    let mult = 1, boost = '';
+    if (tile !== null) { mult = 2; boost = 'tile'; }
+    if (auto) { mult = 2; boost = (tile !== null) ? 'both' : 'auto'; } // 부스터는 겹쳐도 최대 2배
+    const move = (base > 0) ? base * mult : 0;
+    const pos = Math.min(RACE_FINISH, prevPos + move);
+    return { prevPos: prevPos, base: base, move: pos - prevPos, pos: pos, boost: boost, tile: tile, auto: auto, finished: pos >= RACE_FINISH };
+  }
+  // beforeQ 문제 이전까지의 이동 위치 (기록 rec.pos 기준)
+  function racePositionsBefore(room, beforeQ) {
+    const out = {};
+    const players = (room && room.players) || {};
+    Object.keys(players).forEach(function (pid) {
+      let pos = 0;
+      const answers = (players[pid] && players[pid].answers) || {};
+      Object.keys(answers).forEach(function (qi) {
+        if (Number(qi) >= beforeQ) return;
+        const rec = answers[qi];
+        if (rec && typeof rec.pos === 'number' && rec.pos > pos) pos = rec.pos;
+      });
+      out[pid] = Math.min(RACE_FINISH, pos);
+    });
+    return out;
+  }
+  // 역전 장치: 매 3문제(4번째·7번째…) 시작 때 뒤처진 절반에게 자동 부스터(다음 정답 2배 이동)
+  function raceAutoBoostSet(room, qIndex) {
+    const set = {};
+    const q = Number(qIndex) || 0;
+    if (q <= 0 || q % RACE_AUTOBOOST_EVERY !== 0) return set;
+    const positions = racePositionsBefore(room, q);
+    const ids = Object.keys(positions);
+    if (ids.length < 2) return set;
+    const bottomCount = Math.floor(ids.length / 2);
+    if (bottomCount < 1) return set;
+    const sorted = ids.slice().sort(function (a, b) {
+      return (positions[a] - positions[b]) || String(a).localeCompare(String(b));
+    });
+    sorted.slice(0, bottomCount).forEach(function (pid) { set[pid] = true; });
+    return set;
+  }
+  // 방 전체의 레이스 현황 (트랙 · 시상식용)
+  function computeRaceState(room) {
+    const players = (room && room.players) || {};
+    const meta = (room && room.meta) || {};
+    const curQ = Number(meta.qIndex) || 0;
+    const live = (meta.state === 'question' || meta.state === 'intro');
+    const autoSet = live ? raceAutoBoostSet(room, curQ) : {};
+    const list = Object.keys(players).map(function (pid) {
+      const p = players[pid] || {};
+      const answers = p.answers || {};
+      let pos = 0, finishQ = null, finishMs = 0, tilesHit = 0, autoUsed = 0;
+      Object.keys(answers).forEach(function (qi) {
+        const rec = answers[qi];
+        if (!rec) return;
+        const n = Number(qi);
+        if (typeof rec.pos === 'number') {
+          if (rec.pos > pos) pos = rec.pos;
+          if (rec.pos >= RACE_FINISH && finishQ === null) { finishQ = n; finishMs = Number(rec.ms) || 0; }
+        }
+        if (rec.boost === 'tile' || rec.boost === 'both') tilesHit++;
+        if (rec.boost === 'auto' || rec.boost === 'both') autoUsed++;
+      });
+      pos = Math.min(RACE_FINISH, pos);
+      return {
+        id: pid, name: p.name || '친구', pos: pos, finished: pos >= RACE_FINISH,
+        finishQ: finishQ, finishMs: finishMs, autoBoost: !!autoSet[pid],
+        tilesHit: tilesHit, autoUsed: autoUsed, score: Number(p.score) || 0,
+      };
+    });
+    const ranking = list.slice().sort(function (a, b) {
+      if (a.finished !== b.finished) return a.finished ? -1 : 1;
+      if (a.finished && b.finished) {
+        return ((a.finishQ || 0) - (b.finishQ || 0)) || ((a.finishMs || 0) - (b.finishMs || 0)) || a.name.localeCompare(b.name, 'ko');
+      }
+      return (b.pos - a.pos) || (b.score - a.score) || a.name.localeCompare(b.name, 'ko');
+    });
+    const winners = ranking.filter(function (r) { return r.finished; });
+    return { players: list, ranking: ranking, winner: winners.length ? winners[0] : null, finishedCount: winners.length, autoSet: autoSet };
+  }
+  function raceTrackInnerHTML(room) {
+    const rs = computeRaceState(room);
+    const rows = rs.ranking;
+    const winner = rs.winner;
+    const head = '<div class="race-head">' +
+      '<span class="race-title">🏴‍☠️ 스피드 레이스 · 보물섬</span>' +
+      '<span class="race-legend"><span class="race-legend-tile">⚡</span> 부스터 타일 30%·60% → 2배 이동</span>' +
+      (winner
+        ? '<span class="race-winner-banner" id="race-winner">🏆 ' + esc(winner.name) + ' 첫 도착!</span>'
+        : '<span class="race-hint-line">정답 → 앞으로! 부분 점수는 비례 이동</span>') +
+      '</div>';
+    const lanes = rows.map(function (r, i) {
+      const pos = clamp(r.pos, 0, RACE_FINISH);
+      const color = avatarColor(r.name);
+      return '<div class="race-lane" data-race-pid="' + esc(r.id) + '" data-race-pos="' + pos + '" data-race-rank="' + (i + 1) + '">' +
+        '<div class="race-lane-head">' +
+        '<span class="race-rank">' + (i + 1) + '</span>' +
+        '<i class="avatar sm" style="background:' + color + '" aria-hidden="true">' + esc(initialOf(r.name)) + '</i>' +
+        '<span class="race-name">' + esc(r.name) + '</span>' +
+        (r.autoBoost ? '<span class="race-badge auto">🚀 자동 부스터</span>' : '') +
+        (r.finished ? '<span class="race-badge finish">🏁 도착</span>' : '') +
+        (r.tilesHit ? '<span class="race-badge tile" title="부스터 타일 ' + r.tilesHit + '번">⚡' + r.tilesHit + '</span>' : '') +
+        '<span class="race-pct">' + pos + '%</span>' +
+        '</div>' +
+        '<div class="race-lane-track">' +
+        '<div class="race-lane-fill" style="width:' + pos + '%"></div>' +
+        '<span class="race-tile" style="left:30%" title="부스터 타일 30%">⚡</span>' +
+        '<span class="race-tile" style="left:60%" title="부스터 타일 60%">⚡</span>' +
+        '<span class="race-flag" aria-hidden="true">🏴‍☠️</span>' +
+        '<span class="race-runner" style="left:calc((100% - 30px) * ' + (pos / 100).toFixed(3) + '); background:' + color + '">' + esc(initialOf(r.name)) + '</span>' +
+        '</div>' +
+        '</div>';
+    }).join('');
+    return head + '<div class="race-lanes">' + lanes + '</div>';
+  }
+  function raceTrackHTML(room) {
+    if (!Object.keys((room && room.players) || {}).length) return '';
+    return '<div class="race-track" id="race-track" role="status" aria-label="보물섬 스피드 레이스 트랙">' + raceTrackInnerHTML(room) + '</div>';
+  }
+
+  /* ── ② 팀 파워업 모드 ── */
+  function teamCountFor(n) {
+    const count = Number(n) || 0;
+    if (count <= 6) return 2;
+    if (count <= 12) return 3;
+    return 4;
+  }
+  function teamDefsForCount(count) {
+    const n = clamp(Math.round(Number(count) || 2), 2, TEAM_DEFS.length);
+    return TEAM_DEFS.slice(0, n);
+  }
+  function sortedPlayersList(playersObj) {
+    return Object.values(playersObj || {}).filter(Boolean).sort(function (a, b) {
+      return ((Number(a.joinedAt) || 0) - (Number(b.joinedAt) || 0)) || String(a.id || '').localeCompare(String(b.id || ''));
+    });
+  }
+  // 학생들을 2~4팀으로 균형 있게 자동 배정 (뱀 돌기 · seed로 다시 섞기)
+  function computeTeamAssignment(playersObj, seed) {
+    const players = sortedPlayersList(playersObj);
+    const count = teamCountFor(players.length);
+    const defs = teamDefsForCount(count);
+    const ids = players.map(function (p) { return p.id; });
+    const rnd = mulberry32(hashStr('quizkiz-teams|' + (Number(seed) || 0)));
+    const order = ids.slice();
+    for (let i = order.length - 1; i > 0; i--) {
+      const j = Math.floor(rnd() * (i + 1));
+      const t = order[i]; order[i] = order[j]; order[j] = t;
+    }
+    const playerTeam = {};
+    order.forEach(function (pid, i) {
+      const round = Math.floor(i / count);
+      const pos = i % count;
+      const idx = (round % 2 === 0) ? pos : (count - 1 - pos);
+      playerTeam[pid] = defs[idx].id;
+    });
+    const teams = defs.map(function (d) {
+      const memberIds = ids.filter(function (pid) { return playerTeam[pid] === d.id; });
+      return {
+        id: d.id, name: d.name, color: d.color, shape: d.shape, num: d.num, cls: d.cls,
+        memberIds: memberIds, members: players.filter(function (p) { return playerTeam[p.id] === d.id; }),
+        score: 0, streak: 0, double: false, shield: false, catchup: false, history: [], lastQ: null,
+      };
+    });
+    return { teamCount: count, playerTeam: playerTeam, teams: teams, playerCount: players.length };
+  }
+  // 팀 배정을 키 순서와 무관하게 비교하기 위한 서명
+  function teamMapSignature(map) {
+    const m = map || {};
+    return Object.keys(m).sort().map(function (pid) { return pid + '=' + m[pid]; }).join('|');
+  }
+  // 팀 다시 섞기: 지금 배정과 다른 seed를 찾아요
+  function nextTeamSeed(playersObj, seed) {
+    const cur = Number(seed) || 0;
+    const curSig = teamMapSignature(computeTeamAssignment(playersObj, cur).playerTeam);
+    for (let s = cur + 1; s <= cur + 40; s++) {
+      if (teamMapSignature(computeTeamAssignment(playersObj, s).playerTeam) !== curSig) return s;
+    }
+    return cur + 1;
+  }
+  // 팀 점수·연속·파워업·역전 부스트를 학생 답안 기록만으로 계산 (추가 write 없음)
+  function computeTeamState(room) {
+    const players = (room && room.players) || {};
+    const meta = (room && room.meta) || {};
+    const assignment = computeTeamAssignment(players, meta.teamSeed);
+    const teams = assignment.teams.map(function (t) {
+      return {
+        id: t.id, name: t.name, color: t.color, shape: t.shape, num: t.num, cls: t.cls,
+        memberIds: t.memberIds, members: t.members,
+        score: 0, streak: 0, double: false, shield: false, catchup: false,
+        history: [], lastQ: null,
+      };
+    });
+    const byId = {};
+    teams.forEach(function (t) { byId[t.id] = t; });
+    if (!teams.length) {
+      return { teams: [], ranking: [], mvp: null, assignment: assignment, teamCount: assignment.teamCount };
+    }
+    // 채점 기록(rec)이 있는 가장 큰 문제 번호
+    let maxQ = -1;
+    Object.keys(players).forEach(function (pid) {
+      const ans = (players[pid] && players[pid].answers) || {};
+      Object.keys(ans).forEach(function (qi) { const n = Number(qi); if (n > maxQ && ans[qi]) maxQ = n; });
+    });
+    for (let q = 0; q <= maxQ; q++) {
+      const rawByTeam = {};
+      teams.forEach(function (t) { rawByTeam[t.id] = 0; });
+      Object.keys(players).forEach(function (pid) {
+        const tid = assignment.playerTeam[pid];
+        if (!tid) return;
+        const rec = players[pid] && players[pid].answers && players[pid].answers[q];
+        if (!rec) return;
+        rawByTeam[tid] += Math.max(0, Number(rec.gained) || 0);
+      });
+      teams.forEach(function (t) {
+        const raw = rawByTeam[t.id] || 0;
+        const usedDouble = t.double, usedCatchup = t.catchup;
+        const mult = (usedDouble ? 2 : 1) * (usedCatchup ? 2 : 1);
+        const gained = raw * mult;
+        t.score += gained;
+        t.double = false; t.catchup = false;
+        let shieldUsed = false;
+        if (raw > 0) {
+          t.streak += 1;
+          if (t.streak % 2 === 0) t.double = true; // 연속 2문제 → 다음 문제 2배 점수
+          if (t.streak % 3 === 0) t.shield = true; // 연속 3문제 → 방어막
+        } else if (t.shield) {
+          t.shield = false; shieldUsed = true; // 방어막: 다음 오답에서 연속 기록 보호
+        } else {
+          t.streak = 0;
+        }
+        const h = { q: q, raw: raw, gained: gained, mult: mult, double: usedDouble, catchup: usedCatchup, shieldUsed: shieldUsed };
+        t.history.push(h);
+        t.lastQ = h;
+      });
+      // 역전 장치: 매 3문제 체크포인트에서 꼴찌 팀이 1위 팀의 80% 미만이면 다음 문제 2배 역전 부스트
+      if ((q + 1) % TEAM_CATCHUP_EVERY === 0 && teams.length >= 2) {
+        const sorted = teams.slice().sort(function (a, b) { return (b.score - a.score) || a.id.localeCompare(b.id); });
+        const top = sorted[0], bottom = sorted[sorted.length - 1];
+        if (bottom.score < top.score * TEAM_CATCHUP_RATIO) bottom.catchup = true;
+      }
+    }
+    const ranking = teams.slice().sort(function (a, b) {
+      return (b.score - a.score) || (b.streak - a.streak) || a.id.localeCompare(b.id);
+    });
+    const playerRanking = computeRanking(players);
+    const mvp = (playerRanking.length && playerRanking[0].score > 0) ? playerRanking[0] : null;
+    return { teams: teams, ranking: ranking, mvp: mvp, assignment: assignment, teamCount: assignment.teamCount };
+  }
+  function teamBadgeHTML(t) {
+    return '<span class="team-badge ' + esc(t.cls || '') + '"><span class="team-shape" aria-hidden="true">' + t.shape + '</span><span class="team-num" aria-hidden="true">' + t.num + '</span></span>';
+  }
+  function teamScoreboardInnerHTML(room, role) {
+    const st = computeTeamState(room);
+    const myTeamId = (role === 'student') ? (st.assignment.playerTeam[S.playerId] || '') : '';
+    const rows = st.ranking.map(function (t, i) {
+      const powers = [];
+      if (t.double) powers.push('<span class="power-badge double" title="다음 문제 점수 2배">⚡ 2배 점수</span>');
+      if (t.shield) powers.push('<span class="power-badge shield" title="다음 오답에서 연속 기록 보호">🛡 방어막</span>');
+      if (t.catchup) powers.push('<span class="power-badge catchup" title="역전 부스트 — 다음 문제 점수 2배">🚀 역전 2×</span>');
+      return '<span class="tsb-team ' + t.cls + (t.id === myTeamId ? ' mine' : '') + ' rank-' + (i + 1) + '" data-team-id="' + t.id + '" data-team-rank="' + (i + 1) + '" data-team-score="' + t.score + '">' +
+        '<span class="tsb-rank">' + (i + 1) + '위</span>' +
+        teamBadgeHTML(t) +
+        '<span class="tsb-name">' + esc(t.name) + '</span>' +
+        '<b class="tsb-score">' + fmtNum(t.score) + '</b>' +
+        (t.streak >= 2 ? '<span class="tsb-streak" title="연속 ' + t.streak + '문제">🔥' + t.streak + '</span>' : '') +
+        (powers.length ? '<span class="tsb-powers">' + powers.join('') + '</span>' : '') +
+        '</span>';
+    }).join('');
+    return '<span class="tsb-label">⚡ 팀 파워업</span><div class="tsb-teams">' + rows + '</div>';
+  }
+  function teamScoreboardHTML(room, role) {
+    if (!Object.keys((room && room.players) || {}).length) return '';
+    const isStu = role === 'student';
+    return '<div class="team-scoreboard' + (isStu ? ' stu' : '') + '" id="' + (isStu ? 'team-scoreboard-stu' : 'team-scoreboard') + '" role="status" aria-label="팀 점수판">' +
+      teamScoreboardInnerHTML(room, role) + '</div>';
+  }
+  function myTeamChipHTML(room) {
+    const st = computeTeamState(room);
+    const tid = st.assignment.playerTeam[S.playerId];
+    const t = st.teams.find(function (x) { return x.id === tid; });
+    if (!t) return '';
+    return '<span class="my-team-chip ' + t.cls + '" data-my-team="' + t.id + '">' + teamBadgeHTML(t) + ' ' + esc(t.name) + '</span>';
+  }
+  function studentRaceStripInnerHTML(room) {
+    const rs = computeRaceState(room);
+    const myIdx = rs.ranking.findIndex(function (r) { return r.id === S.playerId; });
+    const me = myIdx >= 0 ? rs.ranking[myIdx] : { pos: 0, autoBoost: false };
+    const pos = clamp(me.pos || 0, 0, RACE_FINISH);
+    return '<div class="rs-head"><span class="rs-title">🏴‍☠️ 스피드 레이스</span>' +
+      (me.autoBoost ? '<span class="race-badge auto">🚀 자동 부스터! 다음 정답은 2배 이동</span>' : '') +
+      (rs.winner ? '<span class="rs-winner">🏆 ' + esc(rs.winner.name) + ' 첫 도착!</span>' : '') +
+      '<span class="rs-pos">' + pos + '% · ' + (myIdx >= 0 ? (myIdx + 1) + '위' : '-') + '</span></div>' +
+      '<div class="rs-track"><div class="rs-fill" style="width:' + pos + '%"></div>' +
+      '<span class="race-tile" style="left:30%" title="부스터 타일 30%">⚡</span>' +
+      '<span class="race-tile" style="left:60%" title="부스터 타일 60%">⚡</span>' +
+      '<span class="race-flag" aria-hidden="true">🏴‍☠️</span>' +
+      '<span class="rs-runner" style="left:calc((100% - 30px) * ' + (pos / 100).toFixed(3) + ')"><i class="avatar sm" style="background:' + avatarColor(S.name) + '">' + esc(initialOf(S.name)) + '</i></span></div>';
+  }
+  function studentGameBarHTML(room) {
+    const mode = normalizeTeacherMode(room && room.meta && room.meta.mode);
+    if (mode === 'team') {
+      return '<div class="stu-game-bar">' + myTeamChipHTML(room) + teamScoreboardHTML(room, 'student') + '</div>';
+    }
+    if (mode === 'race') {
+      if (!Object.keys((room && room.players) || {}).length) return '';
+      return '<div class="stu-game-bar"><div class="race-strip-student" id="stu-race-strip">' + studentRaceStripInnerHTML(room) + '</div></div>';
+    }
+    return '';
+  }
+  function updateStudentGameBars(room) {
+    const root = $('#student-root');
+    if (!root || !room || !room.meta) return;
+    const mode = normalizeTeacherMode(room.meta.mode);
+    if (mode === 'team') {
+      const el = root.querySelector('#team-scoreboard-stu');
+      if (el) el.innerHTML = teamScoreboardInnerHTML(room, 'student');
+    } else if (mode === 'race') {
+      const el = root.querySelector('#stu-race-strip');
+      if (el) el.innerHTML = studentRaceStripInnerHTML(room);
+    }
+  }
+  function teamQuestionGainHTML(room) {
+    if (normalizeTeacherMode(room && room.meta && room.meta.mode) !== 'team') return '';
+    const st = computeTeamState(room);
+    const q = Number(room.meta && room.meta.qIndex) || 0;
+    const items = st.ranking.map(function (t) {
+      const h = t.history.find(function (x) { return x.q === q; }) || { gained: 0, mult: 1, double: false, catchup: false };
+      return '<span class="team-qgain-item ' + t.cls + '">' + teamBadgeHTML(t) + esc(t.name) + ' <b>+' + fmtNum(h.gained) + '</b>' +
+        (h.mult > 1 ? ' <small>(×' + h.mult + (h.double ? ' ⚡2배' : '') + (h.catchup ? ' 🚀역전' : '') + ')</small>' : '') + '</span>';
+    }).join('');
+    return '<div class="team-qgain card" id="team-qgain"><div class="card-head-row"><span class="card-label">⚡ 이번 문제 팀 점수</span><span class="pill-soft">팀 파워업</span></div><div class="team-qgain-list">' + items + '</div></div>';
+  }
+
   function launchConfetti() {
     const root = $('#confetti-root');
     if (!root) return;
@@ -2594,15 +3362,40 @@
     if (!items.length) return '';
     return '<div class="top5-bar" id="top5-bar" role="status" aria-label="실시간 1~5등 랭킹">' + top5BarInnerHTML(items) + '</div>';
   }
+  // v1.5: 모드별 하단 바 — 수업용은 1~5등 바, 스피드 레이스는 보물섬 트랙, 팀 파워업은 팀 점수판
+  function stageBottomBarHTML(room) {
+    const mode = normalizeTeacherMode(room && room.meta && room.meta.mode);
+    if (mode === 'race') return raceTrackHTML(room);
+    if (mode === 'team') return teamScoreboardHTML(room, 'teacher');
+    return top5BarHTML(room);
+  }
+  function stageBarIdFor(room) {
+    const mode = normalizeTeacherMode(room && room.meta && room.meta.mode);
+    return (mode === 'race') ? 'race-track' : ((mode === 'team') ? 'team-scoreboard' : 'top5-bar');
+  }
   function ensureTop5Bar(room) {
     const root = $('#teacher-root');
     if (!root) return;
-    const existing = root.querySelector('#top5-bar');
-    const html = top5BarHTML(room);
-    if (!html) { if (existing) existing.remove(); return; }
-    if (existing) { existing.innerHTML = top5BarInnerHTML(top5Items(room && room.players)); return; }
     const stage = root.querySelector('.stage');
-    if (stage) stage.insertAdjacentHTML('beforeend', html);
+    if (!stage) return;
+    const wantId = stageBarIdFor(room);
+    const existing = stage.querySelector('#top5-bar, #race-track, #team-scoreboard');
+    if (existing && existing.id !== wantId) existing.remove();
+    const html = stageBottomBarHTML(room);
+    if (!html) {
+      const ex = stage.querySelector('#' + wantId);
+      if (ex) ex.remove();
+      root.classList.remove('has-race-track', 'has-team-board');
+      return;
+    }
+    let el = stage.querySelector('#' + wantId);
+    if (!el) { stage.insertAdjacentHTML('beforeend', html); el = stage.querySelector('#' + wantId); }
+    if (!el) return;
+    if (wantId === 'top5-bar') el.innerHTML = top5BarInnerHTML(top5Items(room && room.players));
+    else if (wantId === 'race-track') el.innerHTML = raceTrackInnerHTML(room);
+    else el.innerHTML = teamScoreboardInnerHTML(room, 'teacher');
+    root.classList.toggle('has-race-track', wantId === 'race-track');
+    root.classList.toggle('has-team-board', wantId === 'team-scoreboard');
   }
 
   /* ── v1.1: 🏆 현재 순위 보기 모달 (수업을 멈추지 않고 표시) ── */
@@ -2687,6 +3480,7 @@
       meta: {
         pin: pin, hostId: hostId, quizTitle: state.quiz.title || '퀴즈',
         state: 'lobby', qIndex: 0, total: state.quiz.questions.length,
+        mode: 'class', teamSeed: 0, // v1.5: 수업용(기본) / race / team — 대기실에서 선택
         questionStartedAt: 0, questionEndsAt: 0,
         createdAt: Date.now(), updatedAt: Date.now(),
       },
@@ -2789,12 +3583,14 @@
     syncRoomPinBar();
     syncPresentHelper();
     if (T.rankingOpen) renderRankingModal(room); // 순위 창이 열려 있으면 실시간 갱신
-    const key = meta.state + ':' + meta.qIndex;
+    // v1.5: 모드·팀 seed가 바뀌면 화면을 다시 그려요 (대기실에서 모드/팀 다시 섞기)
+    const key = meta.state + ':' + meta.qIndex + ':' + normalizeTeacherMode(meta.mode) + (meta.state === 'lobby' ? (':' + (Number(meta.teamSeed) || 0)) : '');
     if (key === T.viewKey) {
       patchTeacherDynamic(room);
       return;
     }
     T.viewKey = key;
+    root.classList.remove('has-race-track', 'has-team-board');
     stopTeacherTimer();
     T.lastTickSec = null;
     T.autoRevealKey = null;
@@ -2858,6 +3654,8 @@
       ensureTop5Bar(room);
     } else if (meta.state === 'lobby') {
       renderLobbyPlayers(room);
+      const slot = $('#lobby-team-preview-slot', root);
+      if (slot) slot.innerHTML = (normalizeTeacherMode(meta.mode) === 'team') ? lobbyTeamPreviewHTML(room) : '';
     } else if (meta.state === 'intro' || meta.state === 'distribution' || meta.state === 'explanation') {
       const total = Object.keys(room.players || {}).length;
       $$('[data-total]', root).forEach(function (el) { el.textContent = String(total); });
@@ -2880,19 +3678,92 @@
     }).join('');
   }
 
+  /* ── v1.5: 교사 대기실 게임 모드 선택 · 팀 미리보기 ── */
+  function lobbyModeCardHTML(room, info) {
+    const mode = normalizeTeacherMode(room.meta.mode);
+    function btn(m, ico, title, sub) {
+      const on = mode === m;
+      return '<button type="button" class="game-mode-btn' + (on ? ' active' : '') + '" data-teacher-mode="' + m + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
+        '<span class="gm-ico" aria-hidden="true">' + ico + '</span><b>' + title + '</b><small>' + sub + '</small></button>';
+    }
+    let note = '';
+    if (mode === 'class') {
+      note = '<p class="gm-note">🏫 기본 수업 모드 — 설명 시간 → 카운트다운 풀이 → 정답 분포 → 해설 → 시상식. 발표형 문제도 그대로 진행해요.</p>';
+    } else if (mode === 'race') {
+      note = '<p class="gm-note">🏴‍☠️ 스피드 레이스 — 정답(부분 점수 포함)을 맞히면 보물섬 트랙을 전진! ⚡부스터 타일(30%·60%)과 매 3문제 뒤처진 친구 자동 부스터로 모두가 끝까지 달려요.</p>';
+    } else {
+      note = '<p class="gm-note">⚡ 팀 파워업 — 2~4팀으로 나눠 정답을 모아요. 연속 2문제 → ⚡2배 점수, 연속 3문제 → 🛡방어막, 매 3문제 뒤처진 팀에 🚀역전 부스트(2×)!</p>';
+    }
+    if (mode !== 'class') {
+      if (info.presentCount > 0) {
+        note += '<p class="gm-note present-note" id="lobby-present-note">💬 발표형 ' + info.presentCount + '문제는 게임 모드에서 자동 제외됩니다 (실제 ' + info.actual + '문제 진행)</p>';
+      } else {
+        note += '<p class="gm-note" id="lobby-present-note-none">💬 실제 ' + info.actual + '문제로 진행해요.</p>';
+      }
+    }
+    return '<div class="game-mode-card" id="teacher-mode-card">' +
+      '<div class="game-mode-head"><h3>🎮 게임 모드</h3><span class="hint">수업 시작 전에 고르세요 · 대기실에서 언제든 바꿀 수 있어요</span></div>' +
+      '<div class="game-mode-options" role="group" aria-label="게임 모드 선택">' +
+      btn('class', '🏫', '수업용', '기본 · 설명 → 풀이 → 해설') +
+      btn('race', '🏴‍☠️', '스피드 레이스', '보물섬 트랙 · 부스터 · 역전') +
+      btn('team', '⚡', '팀 파워업', '2~4팀 협동 · 2배·방어막·역전') +
+      '</div>' +
+      '<div id="lobby-mode-note">' + note + '</div>' +
+      '<div id="lobby-team-preview-slot">' + (mode === 'team' ? lobbyTeamPreviewHTML(room) : '') + '</div>' +
+      '</div>';
+  }
+  function lobbyTeamPreviewHTML(room) {
+    const st = computeTeamState(room);
+    const cards = st.teams.map(function (t) {
+      const members = t.members.length
+        ? t.members.map(function (p) { return '<span class="team-member"><i class="avatar sm" style="background:' + avatarColor(p.name) + '" aria-hidden="true">' + esc(initialOf(p.name)) + '</i>' + esc(p.name) + '</span>'; }).join('')
+        : '<span class="muted">친구가 입장하면 자동으로 나눠요</span>';
+      return '<div class="team-preview-card ' + t.cls + '" data-team-preview="' + t.id + '" data-team-size="' + t.memberIds.length + '">' +
+        '<div class="team-preview-name">' + teamBadgeHTML(t) + '<b>' + esc(t.name) + '</b><span class="team-count">' + t.memberIds.length + '명</span></div>' +
+        '<div class="team-members">' + members + '</div></div>';
+    }).join('');
+    return '<div class="team-preview" id="lobby-team-preview">' +
+      '<div class="team-preview-head"><b>⚡ 팀 나누기 (자동 · ' + st.teamCount + '팀)</b>' +
+      '<button type="button" class="btn soft sm" id="btn-team-reshuffle">🔀 팀 다시 섞기</button></div>' +
+      '<div class="team-preview-grid">' + cards + '</div></div>';
+  }
+  async function setTeacherMode(mode) {
+    const room = T.room;
+    if (!room || !room.meta || room.meta.state !== 'lobby') return;
+    const m = normalizeTeacherMode(mode);
+    if (normalizeTeacherMode(room.meta.mode) === m) return;
+    audio.sfx('pop');
+    try { await adapter.update(T.pin, 'meta', { mode: m, updatedAt: Date.now() }); }
+    catch (e) { console.error(e); toast('모드를 바꾸지 못했어요. 다시 눌러 주세요.'); }
+  }
+  async function reshuffleTeams() {
+    const room = T.room;
+    if (!room || !room.meta || room.meta.state !== 'lobby') return;
+    if (normalizeTeacherMode(room.meta.mode) !== 'team') return;
+    const seed = nextTeamSeed(room.players || {}, room.meta.teamSeed);
+    audio.sfx('pop');
+    try { await adapter.update(T.pin, 'meta', { teamSeed: seed, updatedAt: Date.now() }); }
+    catch (e) { console.error(e); toast('팀을 다시 섞지 못했어요.'); }
+  }
+
   function renderTeacherLobby(room) {
     const root = $('#teacher-root');
     const pin = room.meta.pin || T.pin;
     const joinUrl = buildJoinUrl(pin);
     const qrSrc = 'https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=12&data=' + encodeURIComponent(joinUrl);
     const isFile = location.protocol === 'file:';
+    const mode = normalizeTeacherMode(room.meta.mode);
+    const modeInfo = quizModeInfo(state.quiz.questions, mode);
+    const pillText = mode === 'race' ? '🏴‍☠️ 스피드 레이스 · 교사 화면' : (mode === 'team' ? '⚡ 팀 파워업 · 교사 화면' : '🏫 수업용 · 교사 화면');
+    const countText = (mode === 'class') ? (modeInfo.total + '문제') : (modeInfo.total + '문제 중 ' + modeInfo.actual + '문제 진행');
     root.innerHTML =
       '<div class="teacher-lobby">' +
       '<div class="lobby-head">' +
-      '<span class="stage-pill">🏫 수업용 · 교사 화면</span>' +
+      '<span class="stage-pill">' + pillText + '</span>' +
       '<h2>아이들이 입장할 방을 열었어요!</h2>' +
-      '<p class="muted">방 번호(PIN)나 링크·QR로 접속해 <b>닉네임만</b> 입력하면 돼요. (' + esc(room.meta.quizTitle || state.quiz.title) + ' · ' + room.meta.total + '문제)</p>' +
+      '<p class="muted">방 번호(PIN)나 링크·QR로 접속해 <b>닉네임만</b> 입력하면 돼요. (' + esc(room.meta.quizTitle || state.quiz.title) + ' · ' + countText + ')</p>' +
       '</div>' +
+      lobbyModeCardHTML(room, modeInfo) +
       '<div class="lobby-grid">' +
       '<div class="card pin-card">' +
       '<div class="card-label">방 번호 (PIN)</div>' +
@@ -2918,7 +3789,7 @@
       '</div>' +
       '<div class="lobby-actions">' +
       '<button type="button" class="btn ghost" id="lobby-close">← 방 닫고 홈으로</button>' +
-      '<button type="button" class="btn primary xl" id="lobby-start">수업 시작 →</button>' +
+      '<button type="button" class="btn primary xl" id="lobby-start"' + (modeInfo.actual > 0 ? '' : ' disabled') + '>수업 시작 →</button>' +
       '</div>' +
       '</div>';
 
@@ -2955,11 +3826,16 @@
   async function startClass() {
     const room = T.room;
     if (!room || room.meta.state !== 'lobby') return;
-    const active = buildActiveQuestions(state.quiz.questions, {
+    const mode = normalizeTeacherMode(room.meta.mode);
+    // v1.5: 게임 모드(스피드 레이스 · 팀 파워업)에서는 발표형(present)을 자동으로 빼고 시작해요 (혼자 반복과 같은 필터)
+    const active = buildModeQuestions(state.quiz.questions, mode, {
       shuffleQuestions: settings.shuffleQuestions,
       shuffleOptions: settings.shuffleOptions,
     });
-    if (!active.length) { toast('문제가 없어요. 편집기에서 문제를 추가해 주세요.'); return; }
+    if (!active.length) {
+      toast(mode === 'class' ? '문제가 없어요. 편집기에서 문제를 추가해 주세요.' : '발표형 문제만 있어서 게임 모드에서 풀 문제가 없어요. 수업용 모드로 진행해 주세요.');
+      return;
+    }
     const now = Date.now();
     const first = active[0];
     T.processed = {}; T.inFlight = new Set(); T.viewKey = ''; T.lastTickSec = null; T.autoRevealKey = null;
@@ -2972,6 +3848,7 @@
         'meta/qIndex': 0,
         'meta/total': active.length,
         'meta/quizTitle': state.quiz.title || '퀴즈',
+        'meta/mode': mode,
         'meta/questionStartedAt': 0,
         'meta/questionEndsAt': 0,
         'meta/updatedAt': now,
@@ -3121,11 +3998,39 @@
       else if (q.type === 'short' || q.type === 'blank') rec.text = ans.text;
       else if (q.type === 'order') rec.order = ans.order;
 
+      // v1.5: 게임 모드 기록 — 같은 답안 객체(answers/qIndex/pid)와 개인 기록(rec)에 함께 넣어요 (추가 write 없음)
+      const gmode = normalizeTeacherMode(meta.mode);
+      let raceInfo = null;
+      if (gmode === 'team') {
+        const teamMap = computeTeamAssignment(room.players, meta.teamSeed).playerTeam;
+        rec.teamId = ans.teamId || teamMap[pid] || '';
+      }
+      if (gmode === 'race') {
+        const prevPos = racePositionsBefore(room, qIndex)[pid] || 0;
+        const autoSet = raceAutoBoostSet(room, qIndex);
+        raceInfo = computeRaceMove({ prevPos: prevPos, gained: gained, points: q.points, autoBoost: !!autoSet[pid] });
+        rec.prevPos = raceInfo.prevPos;
+        rec.pos = raceInfo.pos; // pos를 답안 제출 객체 안에 함께 저장 → 학생당 문제당 1 write
+        rec.move = raceInfo.move;
+        rec.boost = raceInfo.boost;
+      }
+
       const patch = {};
       patch['answers/' + qIndex + '/' + pid + '/correct'] = correct;
       patch['answers/' + qIndex + '/' + pid + '/partial'] = detail.partial;
       patch['answers/' + qIndex + '/' + pid + '/gained'] = gained;
       patch['answers/' + qIndex + '/' + pid + '/ms'] = ms;
+      if (gmode === 'team' && rec.teamId) patch['answers/' + qIndex + '/' + pid + '/teamId'] = rec.teamId;
+      if (raceInfo) {
+        patch['answers/' + qIndex + '/' + pid + '/pos'] = raceInfo.pos;
+        patch['answers/' + qIndex + '/' + pid + '/move'] = raceInfo.move;
+        patch['answers/' + qIndex + '/' + pid + '/boost'] = raceInfo.boost;
+        const nm = player.name || '친구';
+        if (raceInfo.finished) toast('🏴‍☠️ ' + nm + ' 보물섬 도착!');
+        else if (raceInfo.boost === 'tile') toast('⚡ ' + nm + ' 부스터 타일! 2배 이동 → ' + raceInfo.pos + '%');
+        else if (raceInfo.boost === 'auto') toast('🚀 ' + nm + ' 자동 부스터 발동! 2배 이동 → ' + raceInfo.pos + '%');
+        else if (raceInfo.boost === 'both') toast('⚡🚀 ' + nm + ' 부스터 2배 이동 → ' + raceInfo.pos + '%');
+      }
       if (q.type === 'match') {
         patch['answers/' + qIndex + '/' + pid + '/matchCorrect'] = detail.correctPairs;
         patch['answers/' + qIndex + '/' + pid + '/matchTotal'] = detail.totalPairs;
@@ -3168,7 +4073,7 @@
       '<p class="intro-hint">' + (isPresent
         ? '💡 문제를 소개한 뒤 [계속]을 누르면 친구들과 이야기를 나누는 발표·토의 시간이 열려요. (Space / Enter 로도 시작)'
         : '💡 문제를 설명한 뒤 [계속]을 누르면 카운트다운과 함께 학생 답안이 열려요. (Space / Enter 로도 시작)') + '</p>' +
-      top5BarHTML(room) +
+      stageBottomBarHTML(room) +
       '</div>';
   }
 
@@ -3190,7 +4095,7 @@
         '<button type="button" class="btn soft" id="btn-present-explanation">해설 보기</button>' +
         '<button type="button" class="btn primary" id="btn-present-next">' + (isLast ? '최종 결과 보기 →' : '다음 문제 →') + '</button>' +
         '</div>' +
-        top5BarHTML(room) +
+        stageBottomBarHTML(room) +
         '</div>';
     }
     return '<div class="stage stage-question">' +
@@ -3203,7 +4108,7 @@
       questionCardHTML(q, false) +
       '<div id="answer-area" data-answer-area>' + answerAreaHTML(q, { interactive: false, mode: 'teacher' }) + '</div>' +
       '<div class="stage-actions center"><button type="button" class="btn soft" id="btn-end-early">⏭ 바로 결과 보기</button></div>' +
-      top5BarHTML(room) +
+      stageBottomBarHTML(room) +
       '</div>';
   }
 
@@ -3285,8 +4190,9 @@
       statsHtml +
       chartHtml +
       matchHtml +
+      teamQuestionGainHTML(room) +
       '<div class="stage-actions center"><button type="button" class="btn primary xl" id="btn-show-explanation">해설 보기 →</button></div>' +
-      top5BarHTML(room) +
+      stageBottomBarHTML(room) +
       '</div>';
   }
 
@@ -3310,7 +4216,51 @@
       '</div>' +
       '</div>' +
       '<div class="stage-actions center"><button type="button" class="btn primary xl" id="btn-next-question">' + (isLast ? '🏆 최종 결과 보기' : '다음 문제 →') + '</button></div>' +
-      top5BarHTML(room) +
+      stageBottomBarHTML(room) +
+      '</div>';
+  }
+
+  /* ── v1.5: 게임 모드 시상식 블록 ── */
+  function raceResultBlockHTML(room) {
+    const rs = computeRaceState(room);
+    const top = rs.ranking.slice(0, 5);
+    const winner = rs.winner;
+    const title = winner
+      ? ('🏆 ' + esc(winner.name) + ' — 보물섬 첫 도착!')
+      : (top.length ? ('🏝️ 가장 멀리 간 친구: ' + esc(top[0].name) + ' (' + top[0].pos + '%)') : '참가자가 없어요');
+    const items = top.map(function (r, i) {
+      const medal = i === 0 ? '🥇' : (i === 1 ? '🥈' : (i === 2 ? '🥉' : ((i + 1) + '위')));
+      return '<li class="race-result-item' + (i === 0 ? ' first' : '') + '" data-race-result-rank="' + (i + 1) + '">' +
+        '<span aria-hidden="true">' + medal + '</span>' +
+        '<span class="race-name">' + esc(r.name) + '</span>' +
+        '<b class="race-pct">' + r.pos + '%</b>' +
+        (r.finished ? '<span class="race-badge finish">🏁 도착</span>' : '') +
+        '</li>';
+    }).join('');
+    return '<div class="card race-result" id="race-result">' +
+      '<div class="card-head-row"><span class="card-label">🏴‍☠️ 스피드 레이스 결과</span><span class="pill-soft">보물섬</span></div>' +
+      '<h3 class="race-result-title">' + title + '</h3>' +
+      '<ul class="race-result-list">' + items + '</ul>' +
+      '</div>';
+  }
+  function teamPodiumBlockHTML(room) {
+    const st = computeTeamState(room);
+    const medals = ['🥇', '🥈', '🥉', '4️⃣'];
+    const items = st.ranking.map(function (t, i) {
+      const members = t.members.map(function (p) { return esc(p.name); }).join(', ');
+      return '<li class="team-podium-item ' + t.cls + '" data-team-podium-rank="' + (i + 1) + '" data-team-id="' + t.id + '">' +
+        '<span aria-hidden="true">' + (medals[i] || '') + '</span>' + teamBadgeHTML(t) +
+        '<b class="team-podium-name">' + esc(t.name) + '</b>' +
+        '<span class="team-podium-score">' + fmtNum(t.score) + '점</span>' +
+        '<span class="team-podium-members">' + (members || '친구 없음') + '</span>' +
+        '</li>';
+    }).join('');
+    const mvp = st.mvp;
+    return '<div class="card team-podium" id="team-podium">' +
+      '<div class="card-head-row"><span class="card-label">⚡ 팀 우승 시상식</span><span class="pill-soft">팀 파워업 · ' + st.teamCount + '팀</span></div>' +
+      '<h3 class="race-result-title">🏆 우승 팀: ' + (st.ranking[0] ? esc(st.ranking[0].name) : '-') + '</h3>' +
+      '<ul class="team-podium-list">' + items + '</ul>' +
+      '<div class="team-mvp" id="team-mvp">👑 개인 MVP: <b>' + (mvp ? (esc(mvp.name) + '</b> — ' + fmtNum(mvp.score) + '점') : '아직 없음</b>') + '</div>' +
       '</div>';
   }
 
@@ -3361,10 +4311,14 @@
         '</tbody></table></div>';
     }
 
+    const mode = normalizeTeacherMode(room.meta.mode);
+    const modeTag = mode === 'race' ? ' · 스피드 레이스' : (mode === 'team' ? ' · 팀 파워업' : '');
+    const extraTop = (mode === 'race') ? raceResultBlockHTML(room) : (mode === 'team' ? teamPodiumBlockHTML(room) : '');
     return '<div class="stage stage-podium">' +
-      '<div class="podium-head"><span class="stage-pill">🏆 최종 결과</span>' +
+      '<div class="podium-head"><span class="stage-pill">🏆 최종 결과' + modeTag + '</span>' +
       '<h2>시상식!</h2>' +
       '<p class="muted">' + esc(room.quiz.title || room.meta.quizTitle || '퀴즈') + ' · ' + total + '문제' + (scorableTotal !== total ? ' (점수 문항 ' + scorableTotal + '개)' : '') + '</p></div>' +
+      extraTop +
       '<div class="podium">' + slot(1, 2, '🥈') + slot(0, 1, '🥇') + slot(2, 3, '🥉') + '</div>' +
       '<div class="results-card">' +
       '<div class="card-head-row"><h3>📋 전체 순위</h3><span class="pill-soft">' + ranking.length + '명</span></div>' +
@@ -3643,7 +4597,8 @@
     const answers = (room.answers && room.answers[qIndex]) || {};
     const mine = answers[S.playerId] || null;
     const ansState = !mine ? 'n' : (mine.correct === true ? 'c' : (mine.correct === false ? 'w' : 'p'));
-    const key = st + ':' + qIndex + ':' + (mine ? '1' : '0') + ':' + ansState + ':' + (settings.liveTop5 ? '1' : '0');
+    const smode = normalizeTeacherMode(meta.mode);
+    const key = st + ':' + qIndex + ':' + (mine ? '1' : '0') + ':' + ansState + ':' + (settings.liveTop5 ? '1' : '0') + ':' + smode + (smode === 'team' ? (':' + (Number(meta.teamSeed) || 0)) : '') + (smode === 'race' ? (':' + (meta.state === 'podium' ? 'x' : '')) : '');
     if (key !== S.viewKey) {
       S.viewKey = key;
       renderStudentView(room, st, qIndex);
@@ -3749,11 +4704,22 @@
   function studentWaitingHTML(room) {
     const count = Object.keys(room.players || {}).length;
     const quizTitle = (room.quiz && room.quiz.title) || room.meta.quizTitle || '퀴즈';
+    const mode = normalizeTeacherMode(room.meta.mode);
+    let gameNote = '';
+    if (mode === 'team') {
+      const st = computeTeamState(room);
+      const tid = st.assignment.playerTeam[S.playerId];
+      const t = st.teams.find(function (x) { return x.id === tid; });
+      gameNote = '<div class="wait-game" id="stu-wait-game">⚡ 팀 파워업 모드' + (t ? (' · 내 팀 ' + teamBadgeHTML(t) + ' ' + esc(t.name)) : '') + '</div>';
+    } else if (mode === 'race') {
+      gameNote = '<div class="wait-game" id="stu-wait-game">🏴‍☠️ 스피드 레이스 모드 — 정답을 맞히면 보물섬 트랙을 달려요!</div>';
+    }
     return '<div class="student-wrap"><div class="card waiting-card">' +
       '<div class="wait-emoji" aria-hidden="true">🎉</div>' +
       '<h2>입장 완료!</h2>' +
       '<div class="wait-name">' + esc(S.name) + '</div>' +
       '<p class="muted" style="font-weight:700">' + esc(quizTitle) + ' · 방 번호 <b>' + esc(room.meta.pin || S.pin) + '</b></p>' +
+      gameNote +
       '<div class="waiting-dots" aria-hidden="true"><i></i><i></i><i></i></div>' +
       '<p class="wait-msg">선생님이 시작하면 문제가 나타나요.<br>잠깐만 기다려 주세요!</p>' +
       '<div class="wait-count">🙋 함께 기다리는 친구 <b data-stu-players>' + count + '</b>명</div>' +
@@ -3773,6 +4739,7 @@
       chip +
       '<span class="score-pill">⭐ <b data-my-score>' + fmtNum(me.score || 0) + '</b>점</span>' +
       '</div>' +
+      studentGameBarHTML(room) +
       '<div class="intro-banner">' + (isPresent ? '💬 발표 · 토의 문제 · 👀 선생님 설명을 들어 보세요!' : '⏸ 설명 시간 · 👀 선생님 설명을 들어 보세요!') + '</div>' +
       questionCardHTML(q, true) +
       '<div id="answer-area" data-answer-area>' + answerAreaHTML(q, { interactive: true, disabled: true, locked: true, mode: 'student' }) + '</div>' +
@@ -3815,6 +4782,7 @@
       chip +
       '<span class="score-pill">⭐ <b data-my-score>' + fmtNum(me.score || 0) + '</b>점</span>' +
       '</div>' +
+      studentGameBarHTML(room) +
       questionCardHTML(q, true) +
       '<div id="answer-area" data-answer-area>' + presentBannerHTML(q, { mode: 'student' }) + '</div>' +
       '<div id="stu-status"><div class="wait-banner talk">💬 정답이나 점수가 없는 문제예요. 선생님이 다음으로 넘기면 이어져요.</div></div>' +
@@ -3837,6 +4805,7 @@
       chip +
       '<span class="score-pill">⭐ <b data-my-score>' + fmtNum(me.score || 0) + '</b>점</span>' +
       '</div>' +
+      studentGameBarHTML(room) +
       timerHTML() +
       questionCardHTML(q, true) +
       '<div id="answer-area" data-answer-area>' + answerAreaHTML(q, studentAnswerOpts(q, mine, draft)) + '</div>' +
@@ -3852,7 +4821,7 @@
     const scorable = qs.filter(isScorable).length || room.meta.total || 0;
 
     const chip = studentRankChipHTML(room, false);
-    const topRow = chip ? '<div class="stu-top">' + chip + '</div>' : '';
+    const topRow = (chip ? '<div class="stu-top">' + chip + '</div>' : '') + studentGameBarHTML(room);
 
     if (q.type === 'present') {
       const hero = '<div class="feedback-hero talk">' +
@@ -3922,6 +4891,29 @@
       return '<li class="' + (i === 0 ? 'first' : '') + '"><span aria-hidden="true">' + medals[i] + '</span>' +
         '<span class="t3-name">' + esc(r.name) + '</span><span class="t3-score">' + fmtNum(r.score) + '점</span></li>';
     }).join('');
+    // v1.5: 게임 모드 개인 최종 화면 (팀 결과 · 레이스 결과)
+    const fmode = normalizeTeacherMode(room.meta.mode);
+    let gameResult = '';
+    if (fmode === 'team') {
+      const st = computeTeamState(room);
+      const tid = st.assignment.playerTeam[S.playerId];
+      const myTeam = st.teams.find(function (t) { return t.id === tid; });
+      const tRank = st.ranking.findIndex(function (t) { return t.id === tid; }) + 1;
+      gameResult = '<div class="card stu-team-result" id="stu-team-result">' +
+        '<div class="card-label">⚡ 팀 파워업 결과</div>' +
+        (myTeam ? '<div class="stu-team-line">' + teamBadgeHTML(myTeam) + ' <b>' + esc(myTeam.name) + '</b> · ' + (tRank > 0 ? tRank + '위' : '-') + ' · ' + fmtNum(myTeam.score) + '점</div>' : '') +
+        '<div class="stu-team-line">🏆 우승 팀: <b>' + (st.ranking[0] ? esc(st.ranking[0].name) : '-') + '</b>' + (st.mvp ? ' · 👑 MVP: <b>' + esc(st.mvp.name) + '</b> (' + fmtNum(st.mvp.score) + '점)' : '') + '</div>' +
+        '</div>';
+    } else if (fmode === 'race') {
+      const rs = computeRaceState(room);
+      const myIdx = rs.ranking.findIndex(function (r) { return r.id === S.playerId; });
+      const meR = myIdx >= 0 ? rs.ranking[myIdx] : null;
+      gameResult = '<div class="card stu-race-result" id="stu-race-result">' +
+        '<div class="card-label">🏴‍☠️ 스피드 레이스 결과</div>' +
+        '<div class="stu-team-line">' + (rs.winner ? ('🏆 첫 도착: <b>' + esc(rs.winner.name) + '</b>') : ('가장 멀리 간 친구: ' + (rs.ranking[0] ? '<b>' + esc(rs.ranking[0].name) + '</b>' : '-'))) + '</div>' +
+        (meR ? '<div class="stu-team-line">내 위치 <b>' + meR.pos + '%</b> · ' + (myIdx + 1) + '위' + (meR.finished ? ' · 🏁 도착!' : '') + '</div>' : '') +
+        '</div>';
+    }
     return '<div class="student-stage">' +
       '<div class="final-hero">' +
       '<div class="final-emoji" aria-hidden="true">' + emoji + '</div>' +
@@ -3929,6 +4921,7 @@
       '<div class="final-rank">' + (myIdx >= 0 ? (myIdx + 1) + '위' : '순위 없음') + ' <span>/ ' + ranking.length + '명</span></div>' +
       '<div class="final-score">' + fmtNum(me.score || 0) + '점 · ' + (me.correctCount || 0) + '/' + scorable + ' 정답</div>' +
       '</div>' +
+      gameResult +
       '<div class="card top3-card"><h3>🏆 오늘의 1·2·3등</h3><ol class="top3-list">' + (top3 || '<li>참가자가 없어요</li>') + '</ol></div>' +
       '<div class="stage-actions center"><button type="button" class="btn primary" id="stu-done">확인! 홈으로</button></div>' +
       '</div>';
@@ -3938,6 +4931,7 @@
     const root = $('#student-root');
     if (!root || !room || !room.meta) return;
     const meta = room.meta;
+    updateStudentGameBars(room); // v1.5: 팀 점수판 · 레이스 진행 바 실시간 갱신 (모든 단계)
     if (meta.state === 'lobby') {
       const el = root.querySelector('[data-stu-players]');
       if (el) el.textContent = String(Object.keys(room.players || {}).length);
@@ -4154,6 +5148,11 @@
     }
     try {
       const data = Object.assign({}, payload, { at: Date.now(), name: S.name });
+      // v1.5: 팀 파워업 — 내 팀 ID(teamId)를 같은 답안 객체에 함께 저장 (학생당 문제당 1 write)
+      if (normalizeTeacherMode(room.meta.mode) === 'team') {
+        const teamMap = computeTeamAssignment(room.players || {}, room.meta.teamSeed).playerTeam;
+        if (teamMap[S.playerId]) data.teamId = teamMap[S.playerId];
+      }
       await adapter.set(S.pin, 'answers/' + qIndex + '/' + S.playerId, data);
       audio.sfx('pop');
     } catch (e) {
@@ -5405,6 +6404,10 @@
 
     // 화면 이동 버튼
     document.addEventListener('click', function (e) {
+      // v1.5: 교사 대기실 — 게임 모드 선택 · 팀 다시 섞기
+      const modeBtn = e.target.closest('[data-teacher-mode]');
+      if (modeBtn) { setTeacherMode(modeBtn.dataset.teacherMode); return; }
+      if (e.target.closest('#btn-team-reshuffle')) { reshuffleTeams(); return; }
       // v1.1: 상단 PIN 바의 순위 보기 · 링크 복사 · 순위 모달 닫기
       if (e.target.closest('#room-pin-rank')) { openRankingModal(); return; }
       if (e.target.closest('#room-pin-copy')) {
@@ -5586,6 +6589,7 @@
 
     adapterReady = initAdapter();
     await adapterReady;
+    loadLibraryUIState(); // v1.5: ★ 즐겨찾기 · 🗂 아카이브 목록 불러오기
     await initLibrary();
     await loadRepoQuizzes();
     renderHome();
@@ -5644,6 +6648,43 @@
     youtubeEmbedSrc: youtubeEmbedSrc,
     youtubeWatchUrl: youtubeWatchUrl,
     mediaHTML: mediaHTML,
+    // v1.5: 보관함 정리 UX
+    LIB_FAV_KEY: LIBRARY_FAV_KEY,
+    LIB_ARCHIVE_KEY: LIBRARY_ARCH_KEY,
+    SUBJECT_ORDER: SUBJECT_ORDER,
+    parsePageRange: parsePageRange,
+    detectGrade: detectGrade,
+    detectSubject: detectSubject,
+    libraryFilterOptions: libraryFilterOptions,
+    filterQuizEntries: filterQuizEntries,
+    loadLibraryUIState: loadLibraryUIState,
+    isFavoriteId: isFavoriteId,
+    isArchivedId: isArchivedId,
+    toggleFavoriteId: toggleFavoriteId,
+    toggleArchiveId: toggleArchiveId,
+    // v1.5: 게임 모드 (present 제외 · 스피드 레이스 · 팀 파워업)
+    TEACHER_MODES: TEACHER_MODES,
+    normalizeTeacherMode: normalizeTeacherMode,
+    quizModeInfo: quizModeInfo,
+    buildGameQuestions: buildGameQuestions,
+    buildModeQuestions: buildModeQuestions,
+    RACE_FINISH: RACE_FINISH,
+    RACE_BOOSTER_TILES: RACE_BOOSTER_TILES,
+    RACE_MAX_MOVE: RACE_MAX_MOVE,
+    RACE_MIN_MOVE: RACE_MIN_MOVE,
+    raceBaseMove: raceBaseMove,
+    raceBoosterTileHit: raceBoosterTileHit,
+    computeRaceMove: computeRaceMove,
+    racePositionsBefore: racePositionsBefore,
+    raceAutoBoostSet: raceAutoBoostSet,
+    computeRaceState: computeRaceState,
+    TEAM_DEFS: TEAM_DEFS,
+    TEAM_CATCHUP_EVERY: TEAM_CATCHUP_EVERY,
+    TEAM_CATCHUP_RATIO: TEAM_CATCHUP_RATIO,
+    teamCountFor: teamCountFor,
+    computeTeamAssignment: computeTeamAssignment,
+    nextTeamSeed: nextTeamSeed,
+    computeTeamState: computeTeamState,
     version: APP_VERSION,
   };
 

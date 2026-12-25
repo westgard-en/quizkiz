@@ -1377,3 +1377,250 @@ div.order-item { cursor: default; }
 .yt-watch-row { display: flex; justify-content: center; padding: 8px 12px; background: #171d33; }
 .yt-watch-row .yt-watch-link { color: #9db4ff; font-size: 13.5px; font-weight: 800; text-decoration: none; }
 .yt-watch-row .yt-watch-link:hover { text-decoration: underline; }
+
+/* ═══════════════════════════════════════════════════════════════
+   v1.5 · 보관함 정리 UX (필터 칩 · 검색 · 정렬 · 즐겨찾기 · 아카이브)
+   ═══════════════════════════════════════════════════════════════ */
+.lib-filters { display: flex; flex-direction: column; gap: 8px; }
+.lib-chip-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.lib-chip-label { flex: 0 0 auto; font-size: 12.5px; font-weight: 900; color: var(--muted); min-width: 30px; }
+.lib-chip {
+  display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 4px 13px;
+  border-radius: 999px; border: 1.5px solid var(--line); background: #fff;
+  font-size: 13.5px; font-weight: 800; color: var(--ink-2); white-space: nowrap;
+}
+.lib-chip:hover { border-color: #c9d3ee; }
+.lib-chip.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+.lib-search-row { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; }
+.lib-search { flex: 1 1 auto; min-width: 0; min-height: 44px; font-size: 14.5px; }
+.lib-sort { flex: 0 0 auto; width: auto; min-width: 104px; min-height: 44px; padding: 6px 10px; font-size: 14px; }
+.lib-view-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.lib-view-tab {
+  display: inline-flex; align-items: center; gap: 4px; min-height: 38px; padding: 4px 14px;
+  border-radius: 999px; border: 1.5px solid var(--line); background: #fff;
+  font-size: 13.5px; font-weight: 800; color: var(--ink-2); white-space: nowrap;
+}
+.lib-view-tab.active { background: #1b2340; border-color: #1b2340; color: #fff; }
+.lib-result-hint { margin-left: auto; font-size: 12.5px; font-weight: 800; color: var(--muted); white-space: nowrap; }
+.lib-fav-btn {
+  flex: 0 0 auto; width: 38px; height: 38px; border-radius: 50%; border: 1.5px solid #f0d27a;
+  background: #fffbea; color: #c99400; font-size: 19px; line-height: 1; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.lib-fav-btn:hover { border-color: #eab308; }
+.lib-fav-btn.on { background: #ffd43b; border-color: #eab308; color: #7a4b00; }
+.lib-tag { display: inline-flex; align-items: center; padding: 1px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 900; margin-right: 4px; }
+.lib-tag.grade { background: #e2e8ff; color: #3730a3; }
+.lib-tag.subj { background: #dcfce7; color: #166534; }
+.lib-tag.pages { background: #fff1d6; color: #8a5b00; }
+.lib-item.fav { border-color: #f0c75e; background: #fffdf3; }
+.repo-item.fav { border-color: #f0c75e; box-shadow: 0 0 0 2px rgba(240, 199, 94, 0.28); }
+.repo-main { display: flex; align-items: flex-start; gap: 8px; min-width: 0; flex: 1 1 220px; }
+.repo-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+/* ═══════════════════════════════════════════════════════════════
+   v1.5 · 게임 모드 선택 (교사 대기실) · 팀 배지 · 팀 미리보기
+   ═══════════════════════════════════════════════════════════════ */
+.game-mode-card {
+  margin-bottom: 16px; display: flex; flex-direction: column; gap: 10px; padding: 16px 18px;
+  border-radius: var(--radius); background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow-sm);
+}
+.game-mode-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.game-mode-head h3 { font-size: 18px; font-weight: 900; }
+.game-mode-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.game-mode-btn {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 12px 14px;
+  border-radius: 16px; border: 2px solid var(--line); background: #f8faff; text-align: left; min-width: 0; min-height: 84px;
+}
+.game-mode-btn .gm-ico { font-size: 22px; line-height: 1.1; }
+.game-mode-btn b { font-size: 16px; font-weight: 900; }
+.game-mode-btn small { font-size: 12px; font-weight: 700; color: var(--muted); line-height: 1.35; }
+.game-mode-btn:hover { border-color: #c9d3ee; }
+.game-mode-btn.active { border-color: var(--primary); background: var(--primary-soft); box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12); }
+.game-mode-btn[data-teacher-mode="race"].active { border-color: #0891b2; background: #ecfeff; box-shadow: 0 0 0 3px rgba(8, 145, 178, 0.14); }
+.game-mode-btn[data-teacher-mode="team"].active { border-color: #d97706; background: #fffbeb; box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.16); }
+.gm-note { font-size: 13.5px; font-weight: 700; color: var(--ink-2); line-height: 1.55; background: #f5f8ff; border-radius: 12px; padding: 8px 12px; }
+.gm-note.present-note { margin-top: 6px; color: #5b4a9a; background: #f4f2ff; border: 1.5px dashed #c9c0ff; font-weight: 800; }
+#lobby-mode-note { display: flex; flex-direction: column; gap: 6px; }
+
+.team-red { --tc: #e5484d; --tc-soft: #ffe7e7; --tc-dark: #8f1d22; }
+.team-blue { --tc: #2f6fed; --tc-soft: #e3edff; --tc-dark: #1b3f8f; }
+.team-green { --tc: #1f9d55; --tc-soft: #dff7e8; --tc-dark: #145c32; }
+.team-yellow { --tc: #d99a00; --tc-soft: #fff3c4; --tc-dark: #6e4c00; }
+.team-badge {
+  display: inline-flex; align-items: center; gap: 3px; padding: 2px 7px; border-radius: 999px;
+  font-size: 11px; font-weight: 900; background: var(--tc-soft, #eef1fb); color: var(--tc-dark, #1b2340);
+  border: 1.5px solid var(--tc, #cbd5e1); white-space: nowrap;
+}
+.team-badge .team-shape { font-size: 11px; line-height: 1; }
+.team-badge .team-num { font-size: 10.5px; line-height: 1; }
+.team-preview { margin-top: 4px; display: flex; flex-direction: column; gap: 8px; }
+.team-preview-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 14px; font-weight: 900; }
+.team-preview-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 8px; }
+.team-preview-card {
+  border-radius: 14px; border: 2px solid var(--tc); background: var(--tc-soft); padding: 10px 12px;
+  display: flex; flex-direction: column; gap: 6px; min-width: 0;
+}
+.team-preview-name { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 14.5px; }
+.team-count { margin-left: auto; font-size: 12px; font-weight: 800; color: var(--tc-dark); }
+.team-members { display: flex; flex-wrap: wrap; gap: 5px; }
+.team-member {
+  display: inline-flex; align-items: center; gap: 4px; background: rgba(255, 255, 255, 0.82);
+  border-radius: 999px; padding: 2px 8px 2px 3px; font-size: 12.5px; font-weight: 800;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   v1.5 · 스피드 레이스 트랙 (보물섬)
+   ═══════════════════════════════════════════════════════════════ */
+.race-track {
+  position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 35;
+  width: min(1160px, calc(100% - 24px)); max-height: min(54vh, 380px); overflow-y: auto; overflow-x: hidden;
+  display: flex; flex-direction: column; gap: 6px; padding: 10px 14px 12px; border-radius: 20px;
+  background: linear-gradient(180deg, rgba(12, 74, 110, 0.97), rgba(7, 44, 78, 0.97));
+  color: #fff; box-shadow: 0 12px 30px rgba(15, 25, 60, 0.38);
+  animation: fadeIn 0.24s ease both;
+}
+.race-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; font-weight: 900; }
+.race-title { color: #ffe27a; white-space: nowrap; }
+.race-legend { color: #bfe4ff; font-weight: 700; font-size: 12px; }
+.race-legend-tile { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: #ffd43b; color: #6b4a00; font-size: 10px; }
+.race-hint-line { margin-left: auto; color: #bfe4ff; font-weight: 700; font-size: 12px; }
+.race-winner-banner {
+  margin-left: auto; background: linear-gradient(90deg, #ffb020, #ff7a45); color: #3d1c00;
+  padding: 3px 12px; border-radius: 999px; font-weight: 900; font-size: 12.5px; white-space: nowrap;
+}
+.race-lanes { display: flex; flex-direction: column; gap: 6px; }
+.race-lane { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.race-lane-head { display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 800; min-width: 0; }
+.race-lane-head .avatar { flex: 0 0 auto; width: 22px; height: 22px; font-size: 11px; }
+.race-rank { flex: 0 0 auto; width: 18px; text-align: center; color: #ffe27a; font-weight: 900; }
+.race-name { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.race-pct { margin-left: auto; color: #ffe27a; font-weight: 900; font-variant-numeric: tabular-nums; }
+.race-badge { font-size: 11px; font-weight: 900; padding: 1px 7px; border-radius: 999px; white-space: nowrap; }
+.race-badge.auto { background: #fff3c4; color: #7a4b00; }
+.race-badge.finish { background: #22c55e; color: #fff; }
+.race-badge.tile { background: #fde047; color: #5a3e00; }
+.race-lane-track {
+  position: relative; height: 24px; border-radius: 999px; overflow: hidden;
+  background: linear-gradient(90deg, #cfe9ff 0%, #e8f7ff 55%, #ffe6a8 100%);
+}
+.race-lane-fill {
+  position: absolute; inset: 0 auto 0 0; border-radius: 999px;
+  background: linear-gradient(90deg, rgba(47, 111, 237, 0.35), rgba(255, 176, 32, 0.45));
+  transition: width 0.5s ease;
+}
+.race-tile {
+  position: absolute; top: 50%; transform: translate(-50%, -50%); width: 18px; height: 18px; border-radius: 50%;
+  background: #ffd43b; color: #6b4a00; font-size: 11px; display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.75); z-index: 1; pointer-events: none;
+}
+.race-flag { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); font-size: 13px; z-index: 1; pointer-events: none; }
+.race-runner {
+  position: absolute; top: 50%; transform: translateY(-50%); width: 28px; height: 20px; border-radius: 999px;
+  display: flex; align-items: center; justify-content: center; color: #fff; font-size: 11px; font-weight: 900;
+  z-index: 2; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3); transition: left 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+body[data-screen="teacher"] #teacher-root.has-race-track { padding-bottom: 280px; }
+body[data-screen="teacher"] #teacher-root.has-team-board { padding-bottom: 110px; }
+
+/* 학생 화면: 레이스 진행 바 */
+.race-strip-student {
+  background: linear-gradient(180deg, #0b5a85, #073a64); color: #fff; border-radius: 16px;
+  padding: 8px 12px 10px; display: flex; flex-direction: column; gap: 6px;
+}
+.rs-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12.5px; font-weight: 900; }
+.rs-title { color: #ffe27a; }
+.rs-pos { margin-left: auto; color: #ffe27a; font-weight: 900; font-variant-numeric: tabular-nums; }
+.rs-winner { color: #fff; background: linear-gradient(90deg, #ffb020, #ff7a45); border-radius: 999px; padding: 1px 8px; font-size: 11px; }
+.rs-track {
+  position: relative; height: 26px; border-radius: 999px; overflow: hidden;
+  background: linear-gradient(90deg, #cfe9ff 0%, #e8f7ff 55%, #ffe6a8 100%);
+}
+.rs-fill { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, rgba(47, 111, 237, 0.35), rgba(255, 176, 32, 0.45)); transition: width 0.5s ease; }
+.rs-runner {
+  position: absolute; top: 50%; transform: translateY(-50%); width: 30px; height: 22px; border-radius: 999px;
+  display: flex; align-items: center; justify-content: center; z-index: 2; transition: left 0.5s;
+}
+.rs-runner .avatar { width: 22px; height: 22px; font-size: 11px; }
+
+/* ═══════════════════════════════════════════════════════════════
+   v1.5 · 팀 점수판 · 파워업 배지 · 팀 시상식
+   ═══════════════════════════════════════════════════════════════ */
+.team-scoreboard {
+  position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 35;
+  width: min(1160px, calc(100% - 24px)); display: flex; align-items: center; gap: 10px;
+  padding: 8px 14px; border-radius: 999px; background: rgba(27, 35, 64, 0.94); color: #fff;
+  box-shadow: 0 12px 30px rgba(15, 25, 60, 0.35); animation: fadeIn 0.24s ease both;
+}
+.team-scoreboard.stu { position: static; transform: none; width: 100%; border-radius: 16px; padding: 8px 10px; flex-direction: column; align-items: stretch; gap: 6px; }
+.tsb-label { flex: 0 0 auto; font-size: 12.5px; font-weight: 900; color: #ffe27a; white-space: nowrap; }
+.tsb-teams { display: flex; align-items: center; gap: 7px; overflow-x: auto; scrollbar-width: none; min-width: 0; flex: 1 1 auto; padding: 1px; }
+.team-scoreboard.stu .tsb-teams { flex-wrap: wrap; overflow-x: visible; }
+.tsb-teams::-webkit-scrollbar { display: none; }
+.tsb-team {
+  display: inline-flex; align-items: center; gap: 5px; flex: 0 0 auto; background: rgba(255, 255, 255, 0.12);
+  border-radius: 999px; padding: 4px 11px; font-size: 13px; font-weight: 800; white-space: nowrap;
+  border: 1.5px solid transparent; color: #fff;
+}
+.tsb-team.rank-1 { background: rgba(255, 197, 49, 0.28); }
+.tsb-team.mine { border-color: var(--tc); box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.28); }
+.tsb-rank { font-size: 11px; font-weight: 900; color: #ffe27a; }
+.tsb-score { color: #ffe27a; font-weight: 900; font-variant-numeric: tabular-nums; }
+.tsb-streak { font-size: 11px; font-weight: 900; color: #ffd0b0; }
+.tsb-powers { display: inline-flex; gap: 3px; flex-wrap: wrap; }
+.power-badge { font-size: 10.5px; font-weight: 900; padding: 1px 6px; border-radius: 999px; white-space: nowrap; }
+.power-badge.double { background: #fde047; color: #5a3e00; }
+.power-badge.shield { background: #93c5fd; color: #0b2f6b; }
+.power-badge.catchup { background: #fb923c; color: #4a1d00; }
+.my-team-chip {
+  display: inline-flex; align-items: center; gap: 5px; padding: 4px 12px 4px 6px; border-radius: 999px;
+  background: var(--tc-soft); border: 1.5px solid var(--tc); color: var(--tc-dark);
+  font-size: 13.5px; font-weight: 900; align-self: flex-start;
+}
+.stu-game-bar { display: flex; flex-direction: column; gap: 8px; }
+.team-qgain { display: flex; flex-direction: column; gap: 8px; }
+.team-qgain-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.team-qgain-item {
+  display: inline-flex; align-items: center; gap: 5px; padding: 6px 11px; border-radius: 999px;
+  background: var(--tc-soft); border: 1.5px solid var(--tc); color: var(--tc-dark); font-size: 13px; font-weight: 800;
+}
+.team-qgain-item b { font-weight: 900; }
+.team-qgain-item small { font-weight: 800; font-size: 11.5px; }
+.race-result, .team-podium { display: flex; flex-direction: column; gap: 10px; }
+.race-result-title { font-size: clamp(20px, 3vw, 28px); font-weight: 900; }
+.race-result-list, .team-podium-list { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 0; padding: 0; }
+.race-result-item {
+  display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 14px;
+  background: #f8faff; border: 2px solid var(--line); font-weight: 800; font-size: 14px;
+}
+.race-result-item.first { background: #fff7d6; border-color: #f0c75e; }
+.race-result .race-pct { margin-left: 0; color: var(--primary-dark); }
+.team-podium-item {
+  display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 8px 12px; border-radius: 14px;
+  background: var(--tc-soft); border: 2px solid var(--tc); color: var(--tc-dark); font-size: 14px; font-weight: 800;
+}
+.team-podium-score { font-weight: 900; }
+.team-podium-members { font-size: 12.5px; font-weight: 700; opacity: 0.9; }
+.team-mvp { font-size: 15.5px; font-weight: 900; padding: 8px 12px; border-radius: 12px; background: #fff7d6; border: 1.5px solid #f0c75e; }
+.stu-team-result, .stu-race-result { display: flex; flex-direction: column; gap: 6px; }
+.stu-team-line { font-size: 14.5px; font-weight: 800; color: var(--ink-2); display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.wait-game { display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; justify-content: center; margin-top: 4px; padding: 6px 12px; border-radius: 999px; background: #f5f8ff; border: 1.5px solid #dbe4ff; font-size: 13.5px; font-weight: 800; color: var(--ink-2); }
+
+@media (max-width: 640px) {
+  .game-mode-options { grid-template-columns: 1fr; }
+  .game-mode-btn { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 4px 8px; min-height: 54px; padding: 9px 12px; }
+  .game-mode-btn small { flex: 1 1 100%; }
+  .race-track, .team-scoreboard { bottom: 8px; padding: 8px 10px; width: calc(100% - 16px); border-radius: 16px; }
+  .team-scoreboard { flex-direction: column; align-items: stretch; gap: 6px; }
+  .race-name { max-width: 96px; }
+  .race-legend { display: none; }
+  .race-hint-line { display: none; }
+  .lib-sort { min-width: 92px; }
+  .lib-result-hint { margin-left: 0; }
+  body[data-screen="teacher"] #teacher-root.has-race-track { padding-bottom: 300px; }
+  body[data-screen="teacher"] #teacher-root.has-team-board { padding-bottom: 150px; }
+}
+
+/* v1.5: 교사 화면에서 토스트가 하단 게임 바(레이스 트랙 · 팀 점수판)를 가리지 않게 위로 올려요 */
+body[data-screen="teacher"]:has(#teacher-root.has-race-track) #toast-root { bottom: 235px; }
+body[data-screen="teacher"]:has(#teacher-root.has-team-board) #toast-root { bottom: 110px; }
