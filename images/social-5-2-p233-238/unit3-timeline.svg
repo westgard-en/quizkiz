@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 460" width="1040" height="460" role="img" aria-label="3단원 역사 연표: 1905 을사늑약, 1910 식민지, 1919 3·1 운동과 대한민국 임시 정부, 1945 8·15 광복, 1948 5·10 총선거와 대한민국 정부 수립, 1950 6·25 전쟁, 1953 정전 협정">
+<rect width="1040" height="460" fill="#f8fafc"/>
+<text x="520" y="44" text-anchor="middle" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic','Nanum Gothic',sans-serif" font-size="25" font-weight="800" fill="#0f172a">3단원 역사 연표</text>
+<line x1="60" y1="250" x2="980" y2="250" stroke="#94a3b8" stroke-width="5" stroke-linecap="round"/>
+<circle cx="90" cy="250" r="11" fill="#b91c1c" stroke="#ffffff" stroke-width="3"/>
+<line x1="90" y1="239" x2="90" y2="198" stroke="#b91c1c" stroke-width="2.5"/>
+<rect x="24" y="110" width="132" height="88" rx="14" fill="#ffffff" stroke="#b91c1c" stroke-width="2"/>
+<text x="90" y="138" text-anchor="middle" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic','Nanum Gothic',sans-serif" font-size="19" font-weight="800" fill="#b91c1c">1905</text>
+<text x="90" y="164" text-anchor="middle" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic','Nanum Gothic',sans-serif" font-size="15.5" font-weight="800" fill="#0f172a">을사늑약</text>
+<text x="90" y="185" text-anchor="middle" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic','Nanum Gothic',sans-serif" font-size="13.5" font-weight="600" fill="#475569">외교권을 빼앗김</text>
+<circle cx="233" cy="250" r="11" fill="#b91c1c" stroke="#ffffff" stroke-width="3"/>
+<line x1="233" y1="261" x2="233" y2="302" stroke="#b91c1c" stroke-width="2.5"/>
+<rect x="167" y="302" width="132" height="88" rx="14" fill="#ffffff" stroke="#b91c1c" stroke-width="2"/>
+<text x="233" y="330" text-anchor="middle" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic','Nanum Gothic',sans-serif" font-size="19" font-weight="800" fill="#b91c1c">1910</text>
+<text x="233" y="356" text-anchor="middle" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic','Nanum Gothic',sans-serif" font-size="15.5" font-weight="800" fill="#0f172a">식민지가 됨</text>
+<text x="233" y="377" text-anchor="middle" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic','Nanum Gothic',sans-serif" font-size="13.5" font-weight="600" fill="#475569">대한 제국</text>
+<circle cx="376" cy="250" r="11" fill="#0d9488" stroke="#ffffff" stroke-width="3"/>
+<line x1="376" y1="239" x2="376" y2="198" stroke="#0d9488" stroke-width="2.5"/>
+<rect x="310" y="110" width="132" height="88" rx="14" fill="#ffffff" stroke="#0d9488" stroke-width="2"/>
+<text x="376" y="138" text-anchor="middle" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic','Nanum Gothic',sans-serif" font-size="19" font-weight="800" fill="#0d9488">1919</text>
+<text x="376" y="164" text-anchor="middle" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic','Nanum Gothic',sans-serif" font-size="15.5" font-weight="800" fill="#0f172a">3·1 운동</text>
+<text x="376" y="185" text-anchor="middle" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic','Nanum Gothic',sans-serif" font-size="13.5" font-weight="600" fill="#475569">대한민국 임시 정부</text>
+<circle cx="519" cy="250" r="11" fill="#1d4ed8" stroke="#ffffff" stroke-width="3"/>
+<line x1="519" y1="261" x2="519" y2="302" stroke="#1d4ed8" stroke-width="2.5"/>
+<rect x="453" y="302" width="132" height="88" rx="14" fill="#ffffff" stroke="#1d4ed8" stroke-width="2"/>
+<text x="519" y="330" text-anchor="middle" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic','Nanum Gothic',sans-serif" font-size="19" font-weight="800" fill="#1d4ed8">1945</text>
+<text x="519" y="356" text-anchor="middle" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic','Nanum Gothic',sans-serif" font-size="15.5" font-weight="800" fill="#0f172a">8·15 광복</text>
+<text x="519" y="377" text-anchor="middle" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic','Nanum Gothic',sans-serif" font-size="13.5" font-weight="600" fill="#475569">38선 경계 남·북 분할</text>
+<circle cx="662" cy="250" r="11" fill="#1d4ed8" stroke="#ffffff" stroke-width="3"/>
+<line x1="662" y1="239" x2="662" y2="198" stroke="#1d4ed8" stroke-width="2.5"/>
+<rect x="596" y="110" width="132" height="88" rx="14" fill="#ffffff" stroke="#1d4ed8" stroke-width="2"/>
+<text x="662" y="138" text-anchor="middle" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic','Nanum Gothic',sans-serif" font-size="19" font-weight="800" fill="#1d4ed8">1948</text>
+<text x="662" y="164" text-anchor="middle" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic','Nanum Gothic',sans-serif" font-size="15.5" font-weight="800" fill="#0f172a">5·10 총선거</text>
+<text x="662" y="185" text-anchor="middle" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic','Nanum Gothic',sans-serif" font-size="13.5" font-weight="600" fill="#475569">대한민국 정부 수립</text>
+<circle cx="805" cy="250" r="11" fill="#7c3aed" stroke="#ffffff" stroke-width="3"/>
+<line x1="805" y1="261" x2="805" y2="302" stroke="#7c3aed" stroke-width="2.5"/>
+<rect x="739" y="302" width="132" height="88" rx="14" fill="#ffffff" stroke="#7c3aed" stroke-width="2"/>
+<text x="805" y="330" text-anchor="middle" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic','Nanum Gothic',sans-serif" font-size="19" font-weight="800" fill="#7c3aed">1950</text>
+<text x="805" y="356" text-anchor="middle" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic','Nanum Gothic',sans-serif" font-size="15.5" font-weight="800" fill="#0f172a">6·25 전쟁</text>
+<text x="805" y="377" text-anchor="middle" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic','Nanum Gothic',sans-serif" font-size="13.5" font-weight="600" fill="#475569">북한의 남침</text>
+<circle cx="948" cy="250" r="11" fill="#7c3aed" stroke="#ffffff" stroke-width="3"/>
+<line x1="948" y1="239" x2="948" y2="198" stroke="#7c3aed" stroke-width="2.5"/>
+<rect x="882" y="110" width="132" height="88" rx="14" fill="#ffffff" stroke="#7c3aed" stroke-width="2"/>
+<text x="948" y="138" text-anchor="middle" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic','Nanum Gothic',sans-serif" font-size="19" font-weight="800" fill="#7c3aed">1953</text>
+<text x="948" y="164" text-anchor="middle" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic','Nanum Gothic',sans-serif" font-size="15.5" font-weight="800" fill="#0f172a">정전 협정</text>
+<text x="948" y="185" text-anchor="middle" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic','Nanum Gothic',sans-serif" font-size="13.5" font-weight="600" fill="#475569">전쟁이 멈춤</text>
+<text x="1000" y="444" text-anchor="end" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic','Nanum Gothic',sans-serif" font-size="13" fill="#64748b">교과서 3단원 (233~238쪽 주제 평가 정리)</text>
+</svg>

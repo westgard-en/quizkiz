@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 640" width="1040" height="640" role="img" aria-label="역사적 사건 만화로 그리기: 주제 세 가지와 빈 네 장면 만화 칸">
+<rect width="1040" height="640" fill="#fafaf9"/>
+<text x="520" y="44" text-anchor="middle" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic','Nanum Gothic',sans-serif" font-size="25" font-weight="800" fill="#1c1917">역사적 사건 만화로 그리기</text>
+<text x="520" y="76" text-anchor="middle" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic','Nanum Gothic',sans-serif" font-size="16" font-weight="600" fill="#57534e">주제를 하나 고르고, 그 시대를 알 수 있는 대표적인 장면을 네 장면의 만화로 표현해 봅시다.</text>
+<rect x="52" y="98" width="296" height="46" rx="23" fill="#0d9488" opacity="0.14" stroke="#0d9488" stroke-width="2"/>
+<text x="200" y="127" text-anchor="middle" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic','Nanum Gothic',sans-serif" font-size="16.5" font-weight="800" fill="#0d9488">일제 강점기 사람들의 생활</text>
+<rect x="370" y="98" width="296" height="46" rx="23" fill="#d97706" opacity="0.14" stroke="#d97706" stroke-width="2"/>
+<text x="518" y="127" text-anchor="middle" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic','Nanum Gothic',sans-serif" font-size="16.5" font-weight="800" fill="#d97706">나라를 되찾기 위한 노력</text>
+<rect x="688" y="98" width="296" height="46" rx="23" fill="#7c3aed" opacity="0.14" stroke="#7c3aed" stroke-width="2"/>
+<text x="836" y="127" text-anchor="middle" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic','Nanum Gothic',sans-serif" font-size="16.5" font-weight="800" fill="#7c3aed">광복과 전쟁이 바꾼 사회와 생활</text>
+<rect x="52" y="166" width="458" height="202" rx="16" fill="#ffffff" stroke="#a8a29e" stroke-width="2.5" stroke-dasharray="10 8"/>
+<rect x="66" y="180" width="44" height="34" rx="10" fill="#1c1917"/>
+<text x="88" y="204" text-anchor="middle" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic','Nanum Gothic',sans-serif" font-size="18" font-weight="800" fill="#ffffff">1</text>
+<ellipse cx="412" cy="218" rx="66" ry="30" fill="#ffffff" stroke="#a8a29e" stroke-width="2"/>
+<path d="M 370 244 L 358 264 L 388 244" fill="#ffffff" stroke="#a8a29e" stroke-width="2"/>
+<text x="412" y="224" text-anchor="middle" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic','Nanum Gothic',sans-serif" font-size="14" font-weight="600" fill="#a8a29e">말풍선</text>
+<text x="281" y="342" text-anchor="middle" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic','Nanum Gothic',sans-serif" font-size="15" font-weight="600" fill="#d6d3d1">이 칸에 장면을 그려 보세요</text>
+<rect x="530" y="166" width="458" height="202" rx="16" fill="#ffffff" stroke="#a8a29e" stroke-width="2.5" stroke-dasharray="10 8"/>
+<rect x="544" y="180" width="44" height="34" rx="10" fill="#1c1917"/>
+<text x="566" y="204" text-anchor="middle" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic','Nanum Gothic',sans-serif" font-size="18" font-weight="800" fill="#ffffff">2</text>
+<ellipse cx="890" cy="218" rx="66" ry="30" fill="#ffffff" stroke="#a8a29e" stroke-width="2"/>
+<path d="M 848 244 L 836 264 L 866 244" fill="#ffffff" stroke="#a8a29e" stroke-width="2"/>
+<text x="890" y="224" text-anchor="middle" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic','Nanum Gothic',sans-serif" font-size="14" font-weight="600" fill="#a8a29e">말풍선</text>
+<text x="759" y="342" text-anchor="middle" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic','Nanum Gothic',sans-serif" font-size="15" font-weight="600" fill="#d6d3d1">이 칸에 장면을 그려 보세요</text>
+<rect x="52" y="388" width="458" height="202" rx="16" fill="#ffffff" stroke="#a8a29e" stroke-width="2.5" stroke-dasharray="10 8"/>
+<rect x="66" y="402" width="44" height="34" rx="10" fill="#1c1917"/>
+<text x="88" y="426" text-anchor="middle" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic','Nanum Gothic',sans-serif" font-size="18" font-weight="800" fill="#ffffff">3</text>
+<ellipse cx="412" cy="440" rx="66" ry="30" fill="#ffffff" stroke="#a8a29e" stroke-width="2"/>
+<path d="M 370 466 L 358 486 L 388 466" fill="#ffffff" stroke="#a8a29e" stroke-width="2"/>
+<text x="412" y="446" text-anchor="middle" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic','Nanum Gothic',sans-serif" font-size="14" font-weight="600" fill="#a8a29e">말풍선</text>
+<text x="281" y="564" text-anchor="middle" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic','Nanum Gothic',sans-serif" font-size="15" font-weight="600" fill="#d6d3d1">이 칸에 장면을 그려 보세요</text>
+<rect x="530" y="388" width="458" height="202" rx="16" fill="#ffffff" stroke="#a8a29e" stroke-width="2.5" stroke-dasharray="10 8"/>
+<rect x="544" y="402" width="44" height="34" rx="10" fill="#1c1917"/>
+<text x="566" y="426" text-anchor="middle" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic','Nanum Gothic',sans-serif" font-size="18" font-weight="800" fill="#ffffff">4</text>
+<ellipse cx="890" cy="440" rx="66" ry="30" fill="#ffffff" stroke="#a8a29e" stroke-width="2"/>
+<path d="M 848 466 L 836 486 L 866 466" fill="#ffffff" stroke="#a8a29e" stroke-width="2"/>
+<text x="890" y="446" text-anchor="middle" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic','Nanum Gothic',sans-serif" font-size="14" font-weight="600" fill="#a8a29e">말풍선</text>
+<text x="759" y="564" text-anchor="middle" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic','Nanum Gothic',sans-serif" font-size="15" font-weight="600" fill="#d6d3d1">이 칸에 장면을 그려 보세요</text>
+<text x="1000" y="624" text-anchor="end" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic','Nanum Gothic',sans-serif" font-size="13" fill="#64748b">교과서 150~151쪽 · 14차시 단원 마무리</text>
+</svg>

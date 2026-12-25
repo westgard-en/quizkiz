@@ -1,0 +1,340 @@
+{
+  "title": "초5 사회 5-2 — 단원 마무리: 식민 통치와 저항, 전쟁이 바꾼 사회와 생활 (148~151쪽)",
+  "description": "천재(김정인) 사회 5-2 3단원 '식민 통치와 저항, 전쟁이 바꾼 사회와 생활' 14차시 단원 마무리(148~151쪽) — 이 단원의 용어 콕! · 우리에게 물어보세요 · 이 단원의 인기 영상 · 카드 뉴스로 보는 대한민국 정부 수립 · 역사적 사건 만화로 그리기 15문제 (발표형 2개 포함)",
+  "grade": "초5",
+  "difficulty": "보통",
+  "questions": [
+    {
+      "type": "choice",
+      "question": "148쪽 '이 단원의 용어 콕!' — 1919년 3월 1일에 자주독립을 위해 전국에서 일어난 만세 운동은?",
+      "options": [
+        "3·1 운동",
+        "6·25 전쟁",
+        "독립 협회",
+        "청산리 대첩"
+      ],
+      "answerIndex": 0,
+      "timeLimit": 30,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanation": "정답은 3·1 운동이에요. 1919년 3월 1일, 일제의 통치에 저항하며 독립을 요구하는 만세 운동이 전국적으로 일어났어요. 사람들은 독립 선언서를 나눠 읽고 거리에서 독립 만세를 외쳤답니다.",
+      "explanationImageUrl": "images/social-5-2-p148-151/march1st-seoul-1919.jpg",
+      "explanationYoutubeUrl": "https://www.youtube.com/watch?v=qpyc739XtJs",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0
+    },
+    {
+      "type": "blank",
+      "question": "3·1 운동 이후 독립운동을 위해 중국 상하이에 세운 정부를 '********'이라고 합니다.",
+      "acceptedAnswers": [
+        "대한민국임시정부",
+        "대한민국 임시정부",
+        "대한민국 임시 정부",
+        "임시정부"
+      ],
+      "timeLimit": 30,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanation": "빈칸에는 '대한민국 임시 정부'가 들어가요. 3·1 운동 이후 독립을 위한 힘을 하나로 모으고자 중국 상하이에 대한민국 임시 정부를 세웠어요. 대한민국 임시 정부는 독립 의지를 국내외에 알리고, 나중에는 한국광복군을 조직해 일본군과 맞서 싸웠답니다.",
+      "explanationImageUrl": "images/social-5-2-p148-151/provisional-govt-1919.jpg",
+      "explanationYoutubeUrl": "https://www.youtube.com/watch?v=0pzky1MN8BQ",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0
+    },
+    {
+      "type": "ox",
+      "question": "일제 강점기 한국인들은 자유롭게 신문과 잡지를 펴내고 정치에 참여할 수 있었다.",
+      "options": [
+        "O",
+        "X"
+      ],
+      "answerIndex": 1,
+      "timeLimit": 30,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanation": "틀렸어요! 일제 강점기 한국인들은 정치에 참여할 권리를 누릴 수 없었고, 신문과 잡지를 펴내거나 교육받을 기회도 제한되었어요. 일제는 침략 전쟁에 쓸 무기를 만들려고 놋그릇 같은 금속 제품을 빼앗아 갔고, 학교에 놋그릇을 가져오게 하기도 했답니다.",
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0
+    },
+    {
+      "type": "order",
+      "question": "149쪽 '카드 뉴스로 보는 대한민국 정부 수립'을 참고해, 일어난 순서대로 나열하세요.",
+      "items": [
+        "제헌 국회에서 제헌 헌법을 만들었다.",
+        "대한민국의 첫 번째 대통령이 선출되었다.",
+        "1948년 5월 10일 국회의원을 뽑는 총선거가 실시되었다.",
+        "1948년 8월 15일 대한민국 정부 수립이 선포되었다.",
+        "5·10 총선거로 국회의원들이 뽑혔다."
+      ],
+      "answerOrder": [
+        2,
+        4,
+        0,
+        3,
+        1
+      ],
+      "timeLimit": 60,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanation": "1948년 5월 10일에 남한만의 총선거(5·10 총선거)가 실시되었고, 이 선거로 뽑힌 국회의원들이 제헌 국회를 열어 나라 이름을 대한민국으로 정하고 제헌 헌법을 만들었어요. 제헌 헌법에 따라 이승만을 첫 번째 대통령으로 뽑았고, 1948년 8월 15일에 대한민국 정부 수립이 정식으로 선포되었답니다.",
+      "explanationImageUrl": "images/social-5-2-p148-151/national-assembly-1948.jpg",
+      "explanationYoutubeUrl": "https://www.youtube.com/watch?v=YjUpaW89cpA",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0
+    },
+    {
+      "type": "match",
+      "question": "149쪽 '이 단원의 인기 영상' 세 편의 제목과 그 내용을 알맞게 이어 보세요.",
+      "pairs": [
+        {
+          "left": "학교에 놋그릇을 가져온 까닭",
+          "right": "일제는 침략 전쟁에 쓸 무기를 만들려고 금속 제품을 빼앗아 갔다."
+        },
+        {
+          "left": "독립 의지를 알린 윤봉길 의거",
+          "right": "윤봉길은 상하이 훙커우 공원에서 일본군 지휘관들에게 폭탄을 던졌다."
+        },
+        {
+          "left": "고향을 떠나는 피란민",
+          "right": "6·25 전쟁으로 많은 사람이 삶의 터전을 잃고 피란을 떠나 힘겹게 생활했다."
+        }
+      ],
+      "timeLimit": 60,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanation": "149쪽 '이 단원의 인기 영상'에는 세 편의 영상이 소개되어 있어요. 일제는 침략 전쟁에 쓸 무기를 만들려고 금속 제품을 빼앗아 갔고(학교에 놋그릇을 가져온 까닭), 윤봉길은 상하이 훙커우 공원에서 일본군 지휘관들에게 폭탄을 던져 독립 의지를 세상에 알렸으며(독립 의지를 알린 윤봉길 의거), 6·25 전쟁으로 많은 사람이 삶의 터전을 잃고 피란을 떠나 힘겹게 생활했답니다(고향을 떠나는 피란민).",
+      "explanationImageUrl": "images/social-5-2-p148-151/yun-bonggil-bombing-paper.jpg",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0
+    },
+    {
+      "type": "short",
+      "question": "149쪽 '독립 의지를 알린 윤봉길 의거' — 윤봉길이 속했던 단체의 이름은 무엇일까요?",
+      "acceptedAnswers": [
+        "한인 애국단",
+        "한인애국단",
+        "애국단",
+        "한인 애국단 소속"
+      ],
+      "timeLimit": 30,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanation": "정답은 '한인 애국단'이에요. 윤봉길은 한인 애국단 소속으로 상하이 훙커우 공원에서 일본군 지휘관들에게 폭탄을 던졌어요. 이 의거로 우리나라의 독립 의지를 세상에 알렸지요.",
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0
+    },
+    {
+      "type": "choice",
+      "question": "윤봉길이 상하이 훙커우 공원에서 일본군 지휘관들에게 폭탄을 던진 까닭은 무엇일까요?",
+      "options": [
+        "일본군의 무기를 빼앗기 위해서",
+        "우리나라의 독립 의지를 세상에 알리기 위해서",
+        "6·25 전쟁을 막기 위해서",
+        "나라의 이름을 대한민국으로 정하기 위해서"
+      ],
+      "answerIndex": 1,
+      "timeLimit": 30,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanation": "정답은 2번이에요. 윤봉길은 우리나라의 독립 의지를 세상에 알리기 위해 일본군 지휘관들에게 폭탄을 던졌어요(149쪽 '이 단원의 인기 영상' 전개 3). 윤봉길의 의거는 우리 민족의 독립 의지를 널리 알렸답니다.",
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "https://www.youtube.com/watch?v=lfrLdbYlF9U",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 180
+    },
+    {
+      "type": "ox",
+      "question": "1948년 5·10 총선거는 남한과 북한에서 함께 실시되었다.",
+      "options": [
+        "O",
+        "X"
+      ],
+      "answerIndex": 1,
+      "timeLimit": 30,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanation": "틀렸어요! 1948년 5월 10일 총선거는 남한만의 총선거였어요. 광복 후 한반도에 정부를 세우는 문제를 두고 강대국 간 합의에 이르지 못하자 국제연합에서 남북한 동시 선거를 결정했지만, 소련의 반대로 남한에서만 선거를 실시하게 되었답니다.",
+      "explanationImageUrl": "images/social-5-2-p148-151/constitution-makers-1948.jpg",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0
+    },
+    {
+      "type": "short",
+      "question": "149쪽 '카드 뉴스' — 1948년 8월 15일 대한민국 정부 수립이 정식으로 선포되었을 때, 대한민국의 첫 번째 대통령으로 뽑힌 사람은 누구일까요?",
+      "acceptedAnswers": [
+        "이승만",
+        "이 승만",
+        "이승만 대통령"
+      ],
+      "timeLimit": 30,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanation": "정답은 이승만이에요. 제헌 헌법에 따라 국회의원들이 이승만을 대한민국의 첫 번째 대통령으로 뽑았고, 1948년 8월 15일에 대한민국 정부 수립이 정식으로 선포되었어요.",
+      "explanationImageUrl": "images/social-5-2-p148-151/syngman-rhee-constitution.jpg",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0
+    },
+    {
+      "type": "match",
+      "question": "148~149쪽 '우리에게 물어보세요'의 질문과 알맞은 답을 이어 보세요.",
+      "pairs": [
+        {
+          "left": "일제 강점기 한국인들은 어떤 일을 겪었나요?",
+          "right": "조선 총독부가 한국인을 차별하고, 전쟁에 필요한 물자와 인력을 빼앗아 갔다."
+        },
+        {
+          "left": "한국인들은 나라를 되찾기 위해 어떤 노력을 했나요?",
+          "right": "3·1 운동을 비롯해 청산리 대첩과 같은 무장 독립운동을 펼쳤다."
+        },
+        {
+          "left": "일제 강점기 일상생활의 변화에는 무엇이 있나요?",
+          "right": "양복을 입는 사람이 늘고 서양식 건물이 들어섰으며, 영화·가요 같은 대중문화가 유행했다."
+        },
+        {
+          "left": "광복 후 사람들의 생활은 어떻게 달라졌나요?",
+          "right": "우리말과 우리글을 자유롭게 쓰고, 한국식 성과 이름도 다시 쓸 수 있게 되었다."
+        }
+      ],
+      "timeLimit": 60,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanation": "148~149쪽 '우리에게 물어보세요'에서 일제 강점기에는 조선 총독부가 차별 통치를 하고 물자와 인력을 빼앗아 갔으며, 한국인들은 3·1 운동과 청산리 대첩 같은 무장 독립운동으로 맞섰다는 것을 배웠어요. 일상생활에서는 양복, 서양식 건물, 영화·가요 같은 대중문화가 퍼졌고, 광복 후에는 우리말·우리글과 한국식 성과 이름을 다시 쓸 수 있게 되었답니다.",
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0
+    },
+    {
+      "type": "blank",
+      "question": "148쪽 '이 단원의 용어 콕!' — 1950년 6월 25일에 북한의 남침으로 시작된 전쟁을 '******'이라고 합니다.",
+      "acceptedAnswers": [
+        "6·25전쟁",
+        "6·25 전쟁",
+        "6.25 전쟁",
+        "6.25전쟁"
+      ],
+      "timeLimit": 30,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanation": "빈칸에는 '6·25 전쟁'이 들어가요. 148쪽 '이 단원의 용어 콕!'에서 1919년 3월 1일의 3·1 운동, 중국 상하이에 세운 대한민국 임시 정부와 함께 1950년 6월 25일 북한의 남침으로 시작된 전쟁을 6·25 전쟁이라고 정리하고 있어요.",
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0
+    },
+    {
+      "type": "choice",
+      "question": "151쪽 참고 자료 '전쟁을 견뎌야 했던 어린이들의 삶'에서 알 수 있는 내용으로 알맞은 것은?",
+      "options": [
+        "전쟁 중에도 학생들은 천막으로 만든 임시 교실에서 임시 교과서로 공부했다.",
+        "전쟁이 시작되자 학생들은 모두 학교를 그만두었다.",
+        "전쟁 중에는 배움에 대한 열망이 사그라들었다.",
+        "전쟁 후에는 교육열이 약해져 경제 성장에 도움이 되지 못했다."
+      ],
+      "answerIndex": 0,
+      "timeLimit": 60,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanation": "정답은 1번이에요. 힘든 피란 생활 속에서도 학생들의 배움에 대한 열망은 수그러들지 않았어요. 교실이 부족해지자 학생들은 천막으로 만든 임시 교실에서 임시 교과서로 공부했고, 이러한 교육열은 전쟁이 끝난 후에도 이어져 경제 성장에 큰 도움이 되었답니다.",
+      "explanationImageUrl": "images/social-5-2-p148-151/wartime-school.svg",
+      "explanationYoutubeUrl": "https://www.youtube.com/watch?v=SXoRqXrZcV8",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0
+    },
+    {
+      "type": "present",
+      "question": "150~151쪽 '역사적 사건 만화로 그리기'처럼, 3단원에서 배운 내용(일제 강점기 사람들의 생활 / 나라를 되찾기 위한 노력 / 광복과 전쟁이 바꾼 사회와 생활) 가운데 한 주제를 골라 네 장면의 만화로 표현하고, 고른 장면과 그 시대 사람들의 모습을 친구들에게 발표해 보세요.",
+      "timeLimit": 0,
+      "points": 0,
+      "imageUrl": "images/social-5-2-p148-151/cartoon-4panel.svg",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanation": "정답이 없는 발표형 문제예요. 교과서 150쪽처럼 '일제 강점기 사람들의 생활', '나라를 되찾기 위한 노력', '광복과 전쟁이 바꾼 사회와 생활' 중 한 주제를 고르고, 그 시대를 알 수 있는 대표적인 장면을 골라야 해요. 말풍선에는 과장되지 않은 대사를 넣고, 당시 사람들의 상황을 알맞게 표현하면 좋아요(151쪽 지도 방법).",
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0
+    },
+    {
+      "type": "present",
+      "question": "3단원 '식민 통치와 저항, 전쟁이 바꾼 사회와 생활'을 공부하며 가장 기억에 남는 것과 그 까닭을 친구들에게 발표해 보세요.",
+      "timeLimit": 0,
+      "points": 0,
+      "imageUrl": "images/social-5-2-p148-151/korean-orphans-jeju.jpg",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanation": "정답이 없는 발표형 문제예요. 교과서 151쪽 정리에서는 3·1 운동에 학생들도 참여했다는 사실, 을밀대에 올랐던 강주룡, 가족을 먹여 살리기 위해 노력했던 어머니들과 어린이의 모습 등을 기억에 남는 것으로 예로 들고 있어요. 여러분이 인상 깊게 느낀 역사적 장면과 그 까닭을 이야기해 보세요.",
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0
+    },
+    {
+      "type": "choice",
+      "question": "150쪽 '역사적 사건 만화로 그리기'에서 3단원에서 배운 내용을 정리한 세 주제로 알맞지 않은 것은?",
+      "options": [
+        "일제 강점기 사람들의 생활",
+        "나라를 되찾기 위한 노력",
+        "광복과 전쟁이 바꾼 사회와 생활",
+        "고조선의 건국과 발전"
+      ],
+      "answerIndex": 3,
+      "timeLimit": 30,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanation": "정답은 4번이에요. 150쪽에서는 3단원에서 배운 내용을 '일제 강점기 사람들의 생활', '나라를 되찾기 위한 노력', '광복과 전쟁이 바꾼 사회와 생활'의 세 주제로 정리하고, 그중 한 주제를 골라 역사적 사건 만화를 그립니다. '고조선의 건국과 발전'은 1단원에서 배운 내용이에요.",
+      "explanationImageUrl": "images/social-5-2-p148-151/unit3-summary.svg",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0
+    }
+  ]
+}
