@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#4f46e5">
-  <meta name="quizkiz-version" content="1.6.0">
+  <meta name="quizkiz-version" content="1.7.0">
   <title>Quizkiz</title>
-  <meta name="description" content="Quizkiz(퀴즈키즈) — 교실에서 바로 쓰는 실시간 퀴즈 플랫폼. 선택형(4/5지)·OX·선잇기·서술형·빈칸형·발표형·순서형 문제와 해설에 이미지·유튜브를 넣고, 반 친구들과 함께 풀어요. 스피드 레이스·팀 파워업 게임 모드와 보관함 정리 기능까지!">
+  <meta name="description" content="Quizkiz(퀴즈키즈) — 교실에서 바로 쓰는 실시간 퀴즈 플랫폼. 선택형(4/5지)·OX·선잇기·서술형·빈칸형·발표형·순서형 문제와 해설에 이미지·유튜브를 넣고, 반 친구들과 함께 풀어요. 스피드 레이스·팀 파워업 게임 모드, 랜덤 배경음악 10곡, 보관함 정리 기능까지!">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8E%AF%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
 </head>
-<body data-screen="home" data-app-version="1.6.0">
+<body data-screen="home" data-app-version="1.7.0">
 
   <!-- 장식용 배경 도형 -->
   <div class="bg-deco" aria-hidden="true">
@@ -32,6 +32,12 @@
     <!-- 방 번호(PIN) 바 · 교사 화면에서는 순위 보기 버튼까지 항상 표시 (v1.1) -->
     <div id="room-pin" class="room-pin" hidden aria-live="polite"></div>
     <div class="topbar-right">
+      <!-- v1.7: 배경음악 랜덤 10곡 — ON/OFF · 현재 곡 · ⏭ 다음 곡 -->
+      <div class="bgm-pill" id="bgm-pill" data-bgm-on="1" role="group" aria-label="배경음악">
+        <button type="button" class="bgm-btn bgm-toggle" id="bgm-toggle" aria-pressed="true" aria-label="배경음악 끄기" title="배경음악 끄기">ON</button>
+        <span class="bgm-track" id="bgm-track-label" aria-live="polite">🎵 1/10 경쾌한 칩튠</span>
+        <button type="button" class="bgm-btn bgm-next" id="bgm-next" aria-label="다음 곡" title="다음 곡">⏭</button>
+      </div>
       <div class="volume-mini" data-volume-control role="group" aria-label="배경음악 볼륨"></div>
       <span id="conn-badge" class="conn-badge local" title="로컬 데모 모드">🧪 로컬 데모 모드</span>
     </div>
@@ -94,7 +100,7 @@
       <div id="home-settings" class="settings-card"></div>
 
       <div class="home-foot">
-        <span class="soon-badge">🎮 v1.5 게임 모드 출시 — 🏴‍☠️ 스피드 레이스 · ⚡ 팀 파워업</span>
+        <span class="soon-badge">🆕 v1.7 업데이트 — 선택형 보기 1열 · 🎵 BGM 10곡 랜덤 · 📦 저장소 접기 · 🎮 게임 모드(스피드 레이스 · 팀 파워업)</span>
       </div>
     </section>
 

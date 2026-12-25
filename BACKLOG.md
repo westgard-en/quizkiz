@@ -27,6 +27,21 @@
   - 규칙 원본 `database.rules.json` · 로컬 데모 모드(FIREBASE_CONFIG=null)는 예전처럼 로그인 없이 동작
 - 앱 버전 **`1.6.0`**
 
+## 반영 완료 (v1.7, 2026-12-25)
+- **선다형(선택형) 보기 1열(가로형 한 줄씩) 배치** ✅
+  - `.choice-grid` → `grid-template-columns: minmax(0, 1fr)` (한 줄씩 `[1] 선택항목` `[2] 선택항목` `[3] 선택항목` `[4] 선택항목`, 5지 포함) — 학생·교사(스테이지/미리보기)·반복 모드 공통 (`choicesHTML` 하나로 렌더)
+  - 색약 친화 정사각 숫자 배지(`1~5`)·버튼 색 구분 유지, 타일 `min-height: 78px` · `padding: 14px 20px` · `opt-text line-height: 1.4` 로 긴 한국어 선지 줄바꿈 가독성 ↑ (390px 모바일에서는 `70px / 12px 14px`)
+  - `ox-grid`(`O`/`X`)는 기존 2열 큰 버튼 그대로
+- **배경음악(BGM) 랜덤 10곡 (Web Audio 신디사이저 · 외부 파일 0)** ✅
+  - `QUIZ_BGM_TRACKS` 10곡: 경쾌한 칩튠 · 마림바 톡톡 · 밤하늘 오르골 · 레트로 아케이드 · 밝은 피아노 팝 · 긴장감 레이스 · 신나는 디스코 · 동화 속 왈츠 · 우쿨렐레 소풍 · 별빛 드림웨이브 — 각각 다른 조성(10개)·진행(10개)·템포(82~168 BPM)·음색(square/triangle/sine)·멜로디·베이스·하이햇 패턴(노이즈 버퍼 하이패스)
+  - `pickRandomTrackIndex(prev)` — 직전 곡을 피해 균등 랜덤. `audio.start()`(모드 진입·첫 터치)와 `audio.newRound()`(수업 시작 · 반복 모드 도전 시작) 때마다 새 랜덤 곡
+  - 상단 **BGM 알약**(`#bgm-pill`): `ON/OFF` 토글(`#bgm-toggle`, 마지막 볼륨 `bgmLastLevel` 기억) · `⏭ 다음 곡`(`#bgm-next`, 직전 곡 회피 랜덤) · 현재 곡 라벨(`#bgm-track-label`, `🎵 3/10 마림바 톡톡`) — 첫 사용자 gesture에서 unlock, AudioContext 없으면 조용히 무시
+- **저장소 퀴즈 목록 제목만 표시 (아코디언 펼치기)** ✅
+  - 기본은 **제목 1줄 + 작은 학년·과목 칩 + `▾`** 콤팩트 카드 (`repoExpandedKeys = []` 기본 접힘) — `★` 즐겨찾기는 제목 줄에서 바로
+  - 제목 줄(`[data-repo-toggle]`, `aria-expanded`·`aria-controls`) 클릭 시 `repoAccordionToggle()`로 상세(`.repo-detail`: 설명 · 문제 수 · 쪽수 · 난이도 · 파일명 · `🗂 숨기기` / `📥 보관함에 저장`) 펼침/접힘 — 여러 줄 동시 펼침 OK, 버튼은 토글 버튼 밖이라 오조회 없음, 다시 그려도 펼침 상태 유지
+  - v1.5 검색·필터 칩·정렬·`★` 즐겨찾기·아카이브(`보기`/`숨기기`/`꺼내기`) 그대로 동작
+- 앱 버전 표시 **`1.7.0`** (`data-app-version="1.7.0"`, `APP_VERSION = '1.7.0'`, meta `quizkiz-version 1.7.0`)
+
 ## 대기 중
 - (없음)
 
