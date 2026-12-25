@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 620" width="1000" height="620" role="img" aria-label="6·25 전쟁 중 다치거나 사망한 사람 수 그래프: 남한 민간인 99만 명, 남한 군인 59만 명, 북한 민간인 179만 명, 북한 군인 64만 명, 중국군 95만 명, 국제연합군 14만 명">
+<rect width="1000" height="620" fill="#ffffff"/>
+<text x="500.0" y="42" text-anchor="middle" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic','Nanum Gothic',sans-serif" font-size="25" font-weight="800" fill="#0f172a">6·25 전쟁 중 다치거나 사망한 사람 수</text>
+<rect x="700" y="60" width="240" height="54" rx="12" fill="#fffdf5" stroke="#fcd34d" stroke-width="2"/>
+<circle cx="726" cy="78" r="9" fill="#f59e0b"/><text x="744" y="84" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic','Nanum Gothic',sans-serif" font-size="16" font-weight="700" fill="#334155">민간인</text>
+<circle cx="726" cy="101" r="9" fill="#14b8a6"/><text x="744" y="107" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic','Nanum Gothic',sans-serif" font-size="16" font-weight="700" fill="#334155">군인</text>
+<text x="106" y="76" text-anchor="end" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic','Nanum Gothic',sans-serif" font-size="15" font-weight="700" fill="#64748b">(만 명)</text>
+<line x1="120" y1="500.0" x2="940" y2="500.0" stroke="#94a3b8" stroke-width="2"/>
+<text x="108" y="506.0" text-anchor="end" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic','Nanum Gothic',sans-serif" font-size="16" font-weight="700" fill="#475569">0</text>
+<line x1="120" y1="397.5" x2="940" y2="397.5" stroke="#e2e8f0" stroke-width="1.5"/>
+<text x="108" y="403.5" text-anchor="end" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic','Nanum Gothic',sans-serif" font-size="16" font-weight="700" fill="#475569">50</text>
+<line x1="120" y1="295.0" x2="940" y2="295.0" stroke="#e2e8f0" stroke-width="1.5"/>
+<text x="108" y="301.0" text-anchor="end" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic','Nanum Gothic',sans-serif" font-size="16" font-weight="700" fill="#475569">100</text>
+<line x1="120" y1="192.5" x2="940" y2="192.5" stroke="#e2e8f0" stroke-width="1.5"/>
+<text x="108" y="198.5" text-anchor="end" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic','Nanum Gothic',sans-serif" font-size="16" font-weight="700" fill="#475569">150</text>
+<line x1="120" y1="90.0" x2="940" y2="90.0" stroke="#e2e8f0" stroke-width="1.5"/>
+<text x="108" y="96.0" text-anchor="end" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic','Nanum Gothic',sans-serif" font-size="16" font-weight="700" fill="#475569">200</text>
+<rect x="135.0" y="297.1" width="78" height="202.9" rx="8" fill="#f59e0b"/>
+<text x="174" y="285.1" text-anchor="middle" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic','Nanum Gothic',sans-serif" font-size="20" font-weight="800" fill="#b45309" paint-order="stroke" stroke="#ffffff" stroke-width="5" stroke-linejoin="round">99</text>
+<rect x="255.0" y="379.1" width="78" height="120.9" rx="8" fill="#14b8a6"/>
+<text x="294" y="367.1" text-anchor="middle" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic','Nanum Gothic',sans-serif" font-size="20" font-weight="800" fill="#0f766e" paint-order="stroke" stroke="#ffffff" stroke-width="5" stroke-linejoin="round">59</text>
+<text x="234" y="534" text-anchor="middle" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic','Nanum Gothic',sans-serif" font-size="19" font-weight="800" fill="#1e293b">남한</text>
+<rect x="401.0" y="133.1" width="78" height="366.9" rx="8" fill="#f59e0b"/>
+<text x="440" y="121.1" text-anchor="middle" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic','Nanum Gothic',sans-serif" font-size="20" font-weight="800" fill="#b45309" paint-order="stroke" stroke="#ffffff" stroke-width="5" stroke-linejoin="round">179</text>
+<rect x="521.0" y="368.8" width="78" height="131.2" rx="8" fill="#14b8a6"/>
+<text x="560" y="356.8" text-anchor="middle" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic','Nanum Gothic',sans-serif" font-size="20" font-weight="800" fill="#0f766e" paint-order="stroke" stroke="#ffffff" stroke-width="5" stroke-linejoin="round">64</text>
+<text x="500" y="534" text-anchor="middle" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic','Nanum Gothic',sans-serif" font-size="19" font-weight="800" fill="#1e293b">북한</text>
+<rect x="661.0" y="305.2" width="78" height="194.8" rx="8" fill="#14b8a6"/>
+<text x="700" y="293.2" text-anchor="middle" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic','Nanum Gothic',sans-serif" font-size="20" font-weight="800" fill="#0f766e" paint-order="stroke" stroke="#ffffff" stroke-width="5" stroke-linejoin="round">95</text>
+<text x="700" y="534" text-anchor="middle" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic','Nanum Gothic',sans-serif" font-size="19" font-weight="800" fill="#1e293b">중국군</text>
+<rect x="811.0" y="471.3" width="78" height="28.7" rx="8" fill="#14b8a6"/>
+<text x="850" y="459.3" text-anchor="middle" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic','Nanum Gothic',sans-serif" font-size="20" font-weight="800" fill="#0f766e" paint-order="stroke" stroke="#ffffff" stroke-width="5" stroke-linejoin="round">14</text>
+<text x="850" y="534" text-anchor="middle" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic','Nanum Gothic',sans-serif" font-size="19" font-weight="800" fill="#1e293b">국제연합군</text>
+<text x="940" y="606" text-anchor="end" font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic','Nanum Gothic',sans-serif" font-size="14" fill="#64748b">(《6·25 전쟁 통계자료집》, 2023.)</text>
+</svg>
