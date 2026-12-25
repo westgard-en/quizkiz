@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 520" width="900" height="520" role="img" aria-label="혼인할 때 상에 올린 나무 기러기 한 쌍. 신랑 신부가 오래 행복하게 살라는 의미를 담았습니다.">
+  <rect width="900" height="520" fill="#fffaf2"/>
+  <!-- table -->
+  <rect x="90" y="400" width="720" height="34" rx="8" fill="#c98a4b"/>
+  <rect x="130" y="434" width="28" height="56" fill="#a96f38"/>
+  <rect x="742" y="434" width="28" height="56" fill="#a96f38"/>
+  <line x1="90" y1="400" x2="810" y2="400" stroke="#a96f38" stroke-width="4"/>
+
+  <!-- goose left (facing right) -->
+  <g transform="translate(250,300)">
+    <!-- stand -->
+    <rect x="-58" y="92" width="116" height="10" rx="5" fill="#8a5a2b"/>
+    <!-- body -->
+    <ellipse cx="0" cy="42" rx="86" ry="50" fill="#d9a15b" stroke="#8a5a2b" stroke-width="4"/>
+    <path d="M-80 34 Q-120 28 -134 52 Q-108 62 -78 54 Z" fill="#c68b47" stroke="#8a5a2b" stroke-width="4"/>
+    <!-- neck & head -->
+    <path d="M58 22 Q86 -18 82 -66 Q80 -96 56 -104 Q30 -108 22 -88 Q18 -72 36 -66 Q52 -62 52 -42 Q54 -6 38 26 Z" fill="#d9a15b" stroke="#8a5a2b" stroke-width="4"/>
+    <!-- beak -->
+    <path d="M24 -90 L-14 -84 L22 -74 Z" fill="#e58a2e" stroke="#8a5a2b" stroke-width="3"/>
+    <circle cx="42" cy="-86" r="5" fill="#3b2a18"/>
+    <!-- wing -->
+    <path d="M-44 24 Q-10 4 32 26 Q0 62 -44 24 Z" fill="#e6b877" stroke="#8a5a2b" stroke-width="3"/>
+  </g>
+
+  <!-- goose right (facing left) -->
+  <g transform="translate(650,300) scale(-1,1)">
+    <rect x="-58" y="92" width="116" height="10" rx="5" fill="#8a5a2b"/>
+    <ellipse cx="0" cy="42" rx="86" ry="50" fill="#d9a15b" stroke="#8a5a2b" stroke-width="4"/>
+    <path d="M-80 34 Q-120 28 -134 52 Q-108 62 -78 54 Z" fill="#c68b47" stroke="#8a5a2b" stroke-width="4"/>
+    <path d="M58 22 Q86 -18 82 -66 Q80 -96 56 -104 Q30 -108 22 -88 Q18 -72 36 -66 Q52 -62 52 -42 Q54 -6 38 26 Z" fill="#d9a15b" stroke="#8a5a2b" stroke-width="4"/>
+    <path d="M24 -90 L-14 -84 L22 -74 Z" fill="#e58a2e" stroke="#8a5a2b" stroke-width="3"/>
+    <circle cx="42" cy="-86" r="5" fill="#3b2a18"/>
+    <path d="M-44 24 Q-10 4 32 26 Q0 62 -44 24 Z" fill="#e6b877" stroke="#8a5a2b" stroke-width="3"/>
+  </g>
+
+  <!-- heart between -->
+  <path d="M450 148 C450 128 422 120 414 142 C406 164 450 190 450 190 C450 190 494 164 486 142 C478 120 450 128 450 148 Z" fill="#f472b6"/>
+
+  <g font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic','Nanum Gothic',sans-serif" text-anchor="middle">
+    <text x="450" y="48" font-size="34" font-weight="800" fill="#8a4b14">혼인할 때 상에 올린 나무 기러기 한 쌍</text>
+    <text x="450" y="88" font-size="22" font-weight="700" fill="#7c2d12">“신랑 신부가 오래 행복하게 살기를 바라요”</text>
+    <text x="450" y="482" font-size="17" font-weight="600" fill="#475569">기러기는 짝을 지어 오래 함께 사는 새예요</text>
+    <text x="450" y="506" font-size="17" font-weight="600" fill="#475569">신랑 신부는 맞절을 하며 서로에게 예의를 갖추고 부부가 됨을 알렸어요</text>
+  </g>
+</svg>

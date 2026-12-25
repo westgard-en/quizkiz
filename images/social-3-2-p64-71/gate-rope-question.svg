@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 500" width="1000" height="500" role="img" aria-label="한국 전통 대문의 모습. 대문 위에 새끼줄을 가로로 매달고 소나무 가지, 고추, 숯을 걸어 두었습니다. 이 새끼줄은 무엇일까요?">
+  <rect width="1000" height="500" fill="#f7fbfa"/>
+  <!-- ground -->
+  <rect x="0" y="414" width="1000" height="86" fill="#e7f1ee"/>
+  <line x1="40" y1="414" x2="960" y2="414" stroke="#c5dcd6" stroke-width="4"/>
+
+  <!-- house wall behind gate -->
+  <rect x="120" y="196" width="760" height="218" fill="#f1e6d2" stroke="#d8c6a6" stroke-width="3"/>
+  <!-- tiled roof -->
+  <path d="M80 206 Q500 70 920 206 L900 228 Q500 114 100 228 Z" fill="#5d6b74"/>
+  <path d="M100 228 Q500 114 900 228 L890 244 Q500 140 110 244 Z" fill="#48545c"/>
+  <g stroke="#7d8b94" stroke-width="3" fill="none" opacity="0.75">
+    <path d="M200 190 Q500 88 800 190"/>
+    <path d="M300 162 Q500 88 700 162"/>
+  </g>
+
+  <!-- gate posts -->
+  <rect x="338" y="226" width="34" height="188" fill="#8b5e3c" rx="4"/>
+  <rect x="628" y="226" width="34" height="188" fill="#8b5e3c" rx="4"/>
+  <!-- gate doors (slightly open) -->
+  <polygon points="372,260 492,246 492,414 372,414" fill="#a9764d" stroke="#7d5233" stroke-width="3"/>
+  <polygon points="628,260 508,246 508,414 628,414" fill="#a9764d" stroke="#7d5233" stroke-width="3"/>
+  <g stroke="#7d5233" stroke-width="3">
+    <line x1="412" y1="256" x2="412" y2="414"/>
+    <line x1="452" y1="252" x2="452" y2="414"/>
+    <line x1="548" y1="252" x2="548" y2="414"/>
+    <line x1="588" y1="256" x2="588" y2="414"/>
+  </g>
+  <circle cx="482" cy="340" r="9" fill="#4b3a2a"/>
+  <circle cx="518" cy="340" r="9" fill="#4b3a2a"/>
+
+  <!-- rope across the gate -->
+  <path d="M300 276 C400 310 600 310 700 276" fill="none" stroke="#b98a3e" stroke-width="13" stroke-linecap="round"/>
+  <path d="M300 276 C400 310 600 310 700 276" fill="none" stroke="#e0b565" stroke-width="6" stroke-linecap="round" stroke-dasharray="14 9"/>
+  <rect x="296" y="236" width="14" height="52" fill="#8b5e3c" rx="4"/>
+  <rect x="690" y="236" width="14" height="52" fill="#8b5e3c" rx="4"/>
+
+  <!-- pine sprigs hanging from rope -->
+  <g stroke="#2f7d4f" stroke-width="5" stroke-linecap="round" fill="none">
+    <path d="M400 306 L390 362"/><path d="M390 334 L366 346"/><path d="M390 348 L412 356"/><path d="M392 320 L414 328"/>
+    <path d="M500 312 L500 374"/><path d="M500 342 L474 352"/><path d="M500 356 L526 366"/><path d="M500 326 L476 336"/>
+    <path d="M600 306 L610 362"/><path d="M610 334 L634 346"/><path d="M610 348 L588 356"/><path d="M608 320 L586 328"/>
+  </g>
+  <!-- red peppers & charcoal on rope -->
+  <g>
+    <path d="M448 310 q10 20 22 6 q-6 22 -22 14 q-10 -8 0 -20z" fill="#d84a3a"/>
+    <path d="M448 310 q10 20 22 6 q-6 22 -22 14 q-10 -8 0 -20z" fill="#d84a3a" transform="translate(104,2)"/>
+    <rect x="536" y="308" width="20" height="30" rx="4" fill="#3d3d3d" transform="rotate(8 546 323)"/>
+    <rect x="336" y="310" width="18" height="28" rx="4" fill="#3d3d3d" transform="rotate(-10 345 324)"/>
+  </g>
+
+  <!-- question bubble -->
+  <g font-family="'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic','Nanum Gothic',sans-serif">
+    <rect x="360" y="36" width="280" height="74" rx="37" fill="#0f766e"/>
+    <circle cx="408" cy="73" r="22" fill="#ffffff"/>
+    <text x="408" y="84" text-anchor="middle" font-size="32" font-weight="900" fill="#0f766e">?</text>
+    <text x="524" y="84" text-anchor="middle" font-size="30" font-weight="800" fill="#ffffff">무엇일까요?</text>
+  </g>
+</svg>
