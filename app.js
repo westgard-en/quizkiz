@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════════════════════════
-   Quizkiz (퀴즈키즈) · app.js  (Version 1.3)
+   Quizkiz (퀴즈키즈) · app.js  (Version 1.4)
    ───────────────────────────────────────────────────────────────────
    · 홈 / 수업용(교사 진행) / 학생 참가 / 반복 모드 / 문제 편집기
    · v1.1: 2단계 문제 흐름(intro 설명 시간 → question 풀이), 상단 PIN 바,
@@ -8,6 +8,9 @@
      문제 유형 7종(선택형 4/5지 · OX · 선잇기형 · 서술형 · 빈칸형 · 발표형 · 순서형)
    · v1.3: AI 출제 문항 수 직접 입력(1~50), 선택형 보기 숫자 배지(1·2·3·4·5),
      제한 시간 기본 규칙(기본 30초 · 긴 문제 60초), Gemini 출제 최적화 프롬프트
+   · v1.4: 빈칸형 * 개수 = 정답 글자 수(□□풍속), 선잇기형 부분 점수(맞은 쌍 비율),
+     표준 YouTube 임베드(www.youtube.com/embed) + 직접 보기 링크,
+     이미지 오류 처리 개선(빈 주소·지연 로드 오탐 방지), 혼자 반복에서 발표형 제외
    · 실시간 동기화: Firebase Realtime Database(설정 시) 또는
      로컬 데모 모드(BroadcastChannel + localStorage)
    · Web Audio 5단계 배경음악 + 효과음, CSV(UTF-8 BOM), 포디움·컨페티
@@ -16,7 +19,7 @@
   'use strict';
 
   /* ───────────────────────── 상수 & 유틸 ───────────────────────── */
-  const APP_VERSION = '1.3.0'; // Quizkiz v1.3
+  const APP_VERSION = '1.4.0'; // Quizkiz v1.4
   const QUIZ_KEY = 'quizkiz.quiz.v1';
   const LIBRARY_KEY = 'quizkiz.library.v1';
   const SETTINGS_KEY = 'quizkiz.settings.v1';
@@ -182,8 +185,26 @@
     const list = (q && Array.isArray(q.acceptedAnswers)) ? q.acceptedAnswers : [];
     return list.some(function (a) { return normAnswerText(a) === got; });
   }
-  // 빈칸형: 연속된 * 를 같은 수의 □ 로 (예: **** → □□□□). 초성은 그대로 둬요.
+  // 빈칸형: 연속된 * 하나가 □ 하나 (예: **풍속 → □□풍속, ***** → □□□□□). 초성은 그대로 둬요.
   function transformBlankPrompt(text) { return String(text == null ? '' : text).replace(/\*+/g, function (m) { return '□'.repeat(m.length); }); }
+  // v1.4: 빈칸 * 개수와 첫 번째 정답의 글자 수(공백 제외)가 맞는지 확인
+  function blankStarGroups(text) { return (String(text == null ? '' : text).match(/\*+/g) || []).map(function (m) { return m.length; }); }
+  function blankCountInfo(prompt, acceptedAnswers) {
+    const groups = blankStarGroups(prompt);
+    const primary = (Array.isArray(acceptedAnswers) && acceptedAnswers[0]) ? String(acceptedAnswers[0]) : '';
+    const expected = primary.replace(/\s+/g, '').length;
+    const hasStar = groups.length > 0;
+    const boxCount = groups.reduce(function (a, b) { return a + b; }, 0);
+    return { groups: groups, boxCount: boxCount, expected: expected, hasStar: hasStar, ok: hasStar && expected > 0 && groups.every(function (n) { return n === expected; }) };
+  }
+  function blankCountStatusHTML(q) {
+    const info = blankCountInfo(q && q.prompt, q && q.acceptedAnswers);
+    if (!info.hasStar) return '<span class="bcs muted">질문에 *를 넣으면 □ 빈칸 개수를 첫 번째 정답 글자 수와 맞는지 확인해 드려요. (예: **풍속 → □□풍속)</span>';
+    const boxText = info.groups.map(function (n) { return '□ ' + n + '개'; }).join(' / ');
+    if (info.ok) return '<span class="bcs ok">✅ ' + esc(boxText) + ' = 첫 번째 정답 ' + info.expected + '글자 · 정확히 맞아요</span>';
+    if (!info.expected) return '<span class="bcs warn">⚠ ' + esc(boxText) + ' · 첫 번째 정답을 입력하면 글자 수와 맞춰 확인해 드려요</span>';
+    return '<span class="bcs warn">⚠ ' + esc(boxText) + ' ≠ 첫 번째 정답 ' + info.expected + '글자 · * 개수를 ' + info.expected + '개로 맞춰 주세요 (예: 정답 세시 → **풍속)</span>';
+  }
   function blankPromptHTML(q) {
     if (q && q.type === 'blank') {
       return esc(transformBlankPrompt(q.prompt)).replace(/□+/g, function (m) { return '<span class="blank-boxes">' + m + '</span>'; });
@@ -206,14 +227,32 @@
     if (p >= 0) out.splice(p, 1); else out.push(idx);
     return out;
   }
+  // v1.4: 선잇기형은 맞은 쌍 수를 세어 부분 점수(비례)까지 계산해요.
+  function matchPairStats(q, ans) {
+    const pairs = (q && Array.isArray(q.pairs)) ? q.pairs : [];
+    const total = pairs.length;
+    const m = (ans && Array.isArray(ans.match)) ? ans.match : [];
+    let correct = 0;
+    for (let i = 0; i < total; i++) {
+      if (m[i] != null && Number(m[i]) === i) correct++;
+    }
+    return { total: total, correct: correct, ratio: total ? correct / total : 0 };
+  }
+  function matchPairReview(q, ans) {
+    const pairs = (q && Array.isArray(q.pairs)) ? q.pairs : [];
+    const m = (ans && Array.isArray(ans.match)) ? ans.match : [];
+    return pairs.map(function (p, i) {
+      const chosenIdx = (m[i] != null && Number.isFinite(Number(m[i]))) ? Number(m[i]) : null;
+      const chosen = (chosenIdx != null && pairs[chosenIdx]) ? pairs[chosenIdx].right : '';
+      return { index: i, left: p.left, right: p.right, chosen: chosen, ok: chosenIdx === i };
+    });
+  }
   function gradeAnswer(q, ans) {
     if (!q || !ans) return false;
     if (q.type === 'choice' || q.type === 'ox') return Number(ans.choice) === Number(q.correctIndex);
     if (q.type === 'match') {
-      const m = ans.match;
-      const pairs = q.pairs || [];
-      if (!Array.isArray(m) || m.length !== pairs.length || !pairs.length) return false;
-      return pairs.every(function (p, i) { return m[i] != null && Number(m[i]) === i; });
+      const st = matchPairStats(q, ans);
+      return st.total > 0 && st.correct === st.total;
     }
     if (q.type === 'short' || q.type === 'blank') return answerTextMatches(q, ans.text);
     if (q.type === 'order') {
@@ -222,6 +261,32 @@
       if (!Array.isArray(o) || o.length !== ao.length || !ao.length) return false;
       return o.every(function (v, i) { return Number(v) === Number(ao[i]); });
     }
+    return false;
+  }
+  // 채점 상세 — correct(완전 정답) / partial(부분 점수) / 맞은 쌍 수
+  function gradeDetail(q, ans) {
+    if (!q || !ans) return { correct: false, partial: false, correctPairs: 0, totalPairs: 0, ratio: 0 };
+    if (q.type === 'match') {
+      const st = matchPairStats(q, ans);
+      if (!st.total) return { correct: false, partial: false, correctPairs: 0, totalPairs: 0, ratio: 0 };
+      return { correct: st.correct === st.total, partial: st.correct > 0 && st.correct < st.total, correctPairs: st.correct, totalPairs: st.total, ratio: st.ratio };
+    }
+    const ok = gradeAnswer(q, ans);
+    return { correct: ok, partial: false, correctPairs: ok ? 1 : 0, totalPairs: 1, ratio: ok ? 1 : 0 };
+  }
+  // 부분 점수 = 시간 가중 기본점 × (맞은 쌍 / 전체 쌍), 10점 단위 반올림(최소 10점)
+  function matchPartialPoints(fullBase, detail) {
+    if (!detail || !detail.totalPairs) return 0;
+    if (detail.correct) return fullBase;
+    if (!detail.partial) return 0;
+    const raw = fullBase * (detail.correctPairs / detail.totalPairs);
+    return Math.max(10, Math.round(raw / 10) * 10);
+  }
+  function isPartialRecord(q, rec) {
+    if (!q || q.type !== 'match' || !rec) return false;
+    if (rec.partial === true) return true;
+    if (rec.partial === false || rec.correct === true) return false;
+    if (rec.matchCorrect != null && rec.matchTotal != null) return Number(rec.matchCorrect) > 0 && Number(rec.matchCorrect) < Number(rec.matchTotal);
     return false;
   }
   function correctAnswerLabel(q) {
@@ -295,6 +360,7 @@
     return { id: id, start: start, end: end };
   }
 
+  // v1.4: 표준 www.youtube.com/embed 주소 사용 (youtube-nocookie.com은 일부 환경에서 재생이 막혀요)
   function youtubeEmbedSrc(id, start, end) {
     const params = new URLSearchParams();
     params.set('autoplay', '1');
@@ -303,7 +369,10 @@
     params.set('playsinline', '1');
     if (start > 0) params.set('start', String(start));
     if (end > start) params.set('end', String(end));
-    return 'https://www.youtube-nocookie.com/embed/' + id + '?' + params.toString();
+    return 'https://www.youtube.com/embed/' + id + '?' + params.toString();
+  }
+  function youtubeWatchUrl(id, start) {
+    return 'https://www.youtube.com/watch?v=' + encodeURIComponent(String(id || '')) + (Number(start) > 0 ? '&t=' + Number(start) + 's' : '');
   }
 
   /* ───────────────────────── 미디어 렌더링 ───────────────────────── */
@@ -321,7 +390,7 @@
       const rangeText = (start || end)
         ? (start ? fmtTime(start) : '0:00') + (end > start ? ' ~ ' + fmtTime(end) : '부터')
         : '';
-      const watchUrl = 'https://www.youtube.com/watch?v=' + y.id + (start ? '&t=' + start + 's' : '');
+      const watchUrl = youtubeWatchUrl(y.id, start);
       html += '<div class="yt-card" data-yt-id="' + esc(y.id) + '" data-yt-start="' + start + '" data-yt-end="' + end + '">' +
         '<button type="button" class="yt-thumb" aria-label="유튜브 영상 재생">' +
         '<img src="https://i.ytimg.com/vi/' + esc(y.id) + '/hqdefault.jpg" alt="" loading="lazy">' +
@@ -329,7 +398,7 @@
         (rangeText ? '<span class="yt-range">' + esc(rangeText) + '</span>' : '') +
         '</button>' +
         '<div class="yt-meta"><span class="yt-label">▶ 유튜브 영상</span>' +
-        '<a href="' + esc(watchUrl) + '" target="_blank" rel="noopener">유튜브에서 열기 ↗</a></div>' +
+        '<a class="yt-watch-link" href="' + esc(watchUrl) + '" target="_blank" rel="noopener noreferrer">유튜브에서 직접 보기 ↗</a></div>' +
         '</div>';
     }
     return html;
@@ -338,6 +407,8 @@
   function bindBrokenImages(root) {
     $$('img', root).forEach((img) => {
       if (img.dataset.errBound) return;
+      const src = img.getAttribute('src');
+      if (!src || !String(src).trim()) return; // v1.4: 빈 이미지 주소는 오류로 표시하지 않아요
       img.dataset.errBound = '1';
       const markBroken = () => {
         const fig = img.closest('.media-img');
@@ -345,8 +416,19 @@
         const prev = img.closest('.img-preview');
         if (prev) prev.classList.add('broken');
       };
+      const markOk = () => {
+        const fig = img.closest('.media-img');
+        if (fig) fig.classList.remove('broken');
+        const prev = img.closest('.img-preview');
+        if (prev) prev.classList.remove('broken');
+      };
       img.addEventListener('error', markBroken);
-      if (img.complete && img.naturalWidth === 0) markBroken();
+      img.addEventListener('load', markOk);
+      // v1.4: loading="lazy" 이미지는 아직 요청 전에 complete=true/naturalWidth=0 으로 보일 수 있어
+      //       즉시 오류로 단정하지 않아요. (load/error 이벤트로만 판단)
+      if (img.loading !== 'lazy' && img.complete) {
+        if (img.naturalWidth > 0) markOk(); else markBroken();
+      }
     });
   }
 
@@ -947,9 +1029,10 @@
       '  · ox(OX): 맞으면 O, 틀리면 X',
       '  · match(선잇기형): pairs 3~5쌍 { "left": "...", "right": "..." }',
       '  · short(서술형): 주관식 입력 + acceptedAnswers(정답으로 인정할 답 여러 개)',
-      '  · blank(빈칸형): 질문에 * (또는 초성 ㅅㄱㅅㄱ)로 빈칸을 두고 acceptedAnswers 여러 개',
-      '  · present(발표형): 정답·점수 없이 말로 발표·토의하는 문제',
+      '  · blank(빈칸형): 질문에 *로 빈칸을 두고(* 개수 = 첫 번째 정답의 글자 수, 공백 제외 · 예: 세시 → **풍속 → □□풍속) acceptedAnswers 여러 개',
+      '  · present(발표형): 정답·점수 없이 말로 발표·토의하는 문제 — 선생님이 요청할 때만 넣으세요',
       '  · order(순서형): items 3~6개 + 정답 순서 answerOrder(항목 번호 0부터)',
+      '- present(발표형)는 선생님이 명시적으로 요청할 때만 1~2문제 넣으세요. 요청이 없으면 넣지 마세요.',
       '- 모든 문제는 첨부 자료(교과서·주석교과서)에 근거해야 하며, 자료에 없는 내용을 지어내지 마세요.',
       '- 자료 전체 범위에서 고르게 출제하고, 선택형 보기에는 그럴듯한 오답을 넣어 주세요.',
       '',
@@ -1024,11 +1107,11 @@
       '    },',
       '    {',
       '      "type": "blank",',
-      '      "question": "김부식이 쓴 역사서는 ****이다.",',
-      '      "acceptedAnswers": ["삼국사기", "삼국 사기"],',
+      '      "question": "명절에 해마다 반복하는 풍습을 \'**풍속\'이라고 합니다.",',
+      '      "acceptedAnswers": ["세시", "세시풍속", "세시 풍속"],',
       '      "timeLimit": 30,',
       '      "points": 1000,',
-      '      "explanation": "빈칸에는 삼국사기가 들어가요."',
+      '      "explanation": "빈칸에는 세시가 들어가요. 첫 번째 정답 세시가 2글자이므로 빈칸도 ** 2개(□□풍속)로 맞춥니다."',
       '    },',
       '    {',
       '      "type": "present",',
@@ -1056,10 +1139,10 @@
       '1. type 값은 "choice", "ox", "match", "short", "blank", "present", "order" 중 하나만 쓰세요. ("mc"도 선택형으로 인식돼요)',
       '2. choice(선택형): options는 4개 또는 5개이고 서로 다른 내용이어야 합니다. answerIndex는 0부터 시작하는 정답 보기 번호(0~3 또는 0~4)입니다.',
       '3. ox: options는 ["O", "X"] 그대로. answerIndex는 0(O, 맞다) 또는 1(X, 아니다).',
-      '4. match(선잇기형): pairs는 3~5쌍이고 각 쌍은 { "left": "...", "right": "..." } 입니다. timeLimit은 60입니다.',
+      '4. match(선잇기형): pairs는 3~5쌍이고 각 쌍은 { "left": "...", "right": "..." } 입니다. 일부만 맞히면 맞은 쌍 수 비율만큼 부분 점수를 받아요. timeLimit은 60입니다.',
       '5. short(서술형): acceptedAnswers에 정답으로 인정할 표현을 1개 이상 넣고, 동의어·띄어쓰기 변형까지 여러 개 만들어 주세요. 예: ["삼일운동", "31운동", "31 운동", "삼일 운동"].',
-      '6. blank(빈칸형): question 안에 빈칸 자리를 * 여러 개(예: ****) 또는 초성(예: ㅅㄱㅅㄱ)으로 표시하고, acceptedAnswers에 정답과 변형을 여러 개 넣으세요.',
-      '7. present(발표형): 정답이 없는 문제입니다. acceptedAnswers·answerIndex를 넣지 말고, timeLimit은 0, points는 0으로 두세요.',
+      '6. blank(빈칸형): question 안에 빈칸 자리를 *로 표시하고, * 개수는 첫 번째 정답(acceptedAnswers[0])의 글자 수(공백 제외)와 정확히 맞추세요. 예: 정답 "세시" → "**풍속" → 화면에 "□□풍속", 정답 "한국광복군" → "*****". 초성(ㅅㄱㅅㄱ)도 쓸 수 있지만 기본은 *입니다. acceptedAnswers에 정답과 변형을 여러 개 넣으세요.',
+      '7. present(발표형): 선생님이 명시적으로 요청할 때만 넣습니다. 요청이 없으면 넣지 마세요. 정답이 없는 문제입니다. acceptedAnswers·answerIndex를 넣지 말고, timeLimit은 0, points는 0으로 두세요.',
       '8. order(순서형): items는 3~6개, answerOrder는 정답 순서대로 items의 번호(0부터 시작)를 나열합니다. 예: items ["물","수증기","구름","비"] → answerOrder [0,1,2,3]. timeLimit은 60입니다.',
       '9. timeLimit: 기본 30초(OX, 짧은 choice, 짧은 blank·short) · 긴 지문이나 긴 보기 choice, match, order, 생각이 필요한 short는 60초 · present는 0. points는 1000으로 통일하세요(present는 0).',
       '10. grade는 초1~고3 중 하나, difficulty는 기초·기본·보통·응용·심화 중 하나를 top-level에 꼭 넣으세요.',
@@ -1067,7 +1150,7 @@
       '12. 정답 누출 금지: 문제 문장·보기 안에 정답을 그대로 알려 주거나 정답이 드러나는 힌트를 넣지 마세요. 정답과 정답인 이유는 explanation에만 쓰세요.',
       '13. imageUrl·explanationImageUrl은 정확하고 공개된 이미지 주소가 있을 때만 넣고, 없으면 ""로 두세요.',
       '14. youtubeUrl·explanationYoutubeUrl은 정확한 유튜브 주소(https://www.youtube.com/watch?v=... 또는 https://youtu.be/...)가 있을 때만 넣고, 없으면 ""로 두세요. youtubeStart는 영상 시작 초(정수, 없으면 0)입니다.',
-      '15. 출력하기 전에 문제 수가 정확히 ' + n + '문제인지, timeLimit이 30/60 규칙에 맞는지, JSON이 유효한지(쉼표·따옴표·괄호) 다시 확인하세요.',
+      '15. 출력하기 전에 문제 수가 정확히 ' + n + '문제인지, 빈칸의 * 개수가 첫 번째 정답 글자 수(공백 제외)와 맞는지, timeLimit이 30/60 규칙에 맞는지, JSON이 유효한지(쉼표·따옴표·괄호) 다시 확인하세요.',
     ].join('\n');
   }
   // AI 답변에서 JSON 부분만 안전하게 뽑아내기 (```json 코드 블록·앞뒤 설명글 제거)
@@ -2220,6 +2303,70 @@
       '</div>';
   }
 
+  // v1.4: 선잇기형 짝별 피드백 (학생 피드백 · 교사 결과 화면 공용)
+  function matchReviewHTML(q, ans) {
+    const rows = matchPairReview(q, ans);
+    const okCount = rows.filter(function (r) { return r.ok; }).length;
+    return '<div class="match-review card" data-match-review>' +
+      '<div class="match-review-head"><span class="card-label">🔗 짝별 결과</span>' +
+      '<span class="match-review-score">' + okCount + ' / ' + rows.length + '쌍 정답</span></div>' +
+      '<ul class="match-review-list">' + rows.map(function (r) {
+        return '<li class="match-review-row ' + (r.ok ? 'ok' : 'bad') + '" data-pair-index="' + r.index + '">' +
+          '<span class="mr-mark" aria-hidden="true">' + (r.ok ? '✓' : '✗') + '</span>' +
+          '<span class="mr-left">' + esc(r.left) + '</span>' +
+          '<span class="mr-arrow" aria-hidden="true">→</span>' +
+          '<span class="mr-right">' + (r.chosen ? esc(r.chosen) : '연결 안 함') + '</span>' +
+          (!r.ok ? '<span class="mr-correct">정답: ' + esc(r.right) + '</span>' : '') +
+          '</li>';
+      }).join('') + '</ul></div>';
+  }
+  function matchDistReviewHTML(q, entries) {
+    const pairs = (q && Array.isArray(q.pairs)) ? q.pairs : [];
+    const n = entries.length;
+    const pairRows = pairs.map(function (p, i) {
+      let cnt = 0;
+      entries.forEach(function (e) {
+        const m = (e.a && Array.isArray(e.a.match)) ? e.a.match : [];
+        if (m[i] != null && Number(m[i]) === i) cnt++;
+      });
+      return { left: p.left, right: p.right, cnt: cnt };
+    });
+    const personRows = entries.slice().sort(function (a, b) {
+      const ac = Number(a.a && a.a.matchCorrect != null ? a.a.matchCorrect : matchPairStats(q, a.a).correct);
+      const bc = Number(b.a && b.a.matchCorrect != null ? b.a.matchCorrect : matchPairStats(q, b.a).correct);
+      const ap = Number(a.a && a.a.gained) || 0;
+      const bp = Number(b.a && b.a.gained) || 0;
+      return bc - ac || bp - ap || String(a.name).localeCompare(String(b.name), 'ko');
+    }).map(function (e) {
+      const st = matchPairStats(q, e.a);
+      const cp = (e.a && e.a.matchCorrect != null) ? Number(e.a.matchCorrect) : st.correct;
+      const tp = (e.a && e.a.matchTotal != null) ? Number(e.a.matchTotal) : st.total;
+      const partial = cp > 0 && cp < tp;
+      const mark = cp === tp ? '✓' : (cp > 0 ? '△' : '✗');
+      const cls = cp === tp ? 'ok' : (cp > 0 ? 'part' : 'bad');
+      const pairsHtml = matchPairReview(q, e.a).map(function (r) {
+        return '<span class="md-pair ' + (r.ok ? 'ok' : 'bad') + '" title="' + esc(r.left + ' → ' + (r.chosen || '연결 안 함')) + '">' + (r.ok ? '✓' : '✗') + '</span>';
+      }).join('');
+      const pts = Number(e.a && e.a.gained) || 0;
+      const scoreText = cp === tp ? ('+' + fmtNum(pts) + '점') : (partial ? ('+' + fmtNum(pts) + '점 (부분 점수)') : '0점');
+      return '<li class="md-person ' + cls + '" data-md-pid="' + esc(e.pid) + '">' +
+        '<span class="md-mark" aria-hidden="true">' + mark + '</span>' +
+        '<span class="md-name">' + esc(e.name) + '</span>' +
+        '<span class="md-score">' + cp + '/' + tp + '쌍</span>' +
+        '<span class="md-pairs">' + pairsHtml + '</span>' +
+        '<span class="md-pts">' + esc(scoreText) + '</span></li>';
+    }).join('');
+    return '<div class="dist-match card" data-match-dist>' +
+      '<div class="card-head-row"><span class="card-label">🔗 짝별 정답률</span><span class="pill-soft">' + n + '명 응답</span></div>' +
+      '<ul class="dist-match-pairs">' + pairRows.map(function (r, i) {
+        const pct = n ? Math.round(r.cnt / n * 100) : 0;
+        return '<li class="dm-pair-row"><span class="dm-pair-label">' + (i + 1) + '. ' + esc(r.left) + ' – ' + esc(r.right) + '</span>' +
+          '<span class="dm-pair-count">' + r.cnt + '/' + n + '명 <small>' + pct + '%</small></span></li>';
+      }).join('') + '</ul>' +
+      (personRows ? '<div class="card-head-row md-people-head"><span class="card-label">👥 친구별 결과</span></div><ul class="dist-match-people">' + personRows + '</ul>' : '') +
+      '</div>';
+  }
+
   function orderBoardHTML(q, opts) {
     const o = opts || {};
     const items = q.items || [];
@@ -2959,23 +3106,30 @@
       const flightKey = qIndex + ':' + pid;
       if (T.inFlight.has(flightKey)) return;
 
-      const correct = gradeAnswer(q, ans);
+      const detail = gradeDetail(q, ans);
+      const correct = detail.correct;
       const at = Number(ans.at) || Date.now();
       const ms = Math.max(0, Math.min(limitMs, at - (Number(meta.questionStartedAt) || at)));
-      const gained = correct ? Math.max(10, Math.round((q.points * (0.5 + 0.5 * (1 - ms / limitMs))) / 10) * 10) : 0;
+      const speedBase = Math.max(10, Math.round((q.points * (0.5 + 0.5 * (1 - ms / limitMs))) / 10) * 10);
+      const gained = detail.correct ? speedBase : (detail.partial ? matchPartialPoints(speedBase, detail) : 0);
       const newScore = (Number(player.score) || 0) + gained;
       const newCorrect = (Number(player.correctCount) || 0) + (correct ? 1 : 0);
 
-      const rec = { correct: correct, gained: gained, ms: ms };
+      const rec = { correct: correct, partial: detail.partial, gained: gained, ms: ms };
       if (q.type === 'choice' || q.type === 'ox') rec.choice = Number(ans.choice);
-      else if (q.type === 'match') rec.match = ans.match;
+      else if (q.type === 'match') { rec.match = ans.match; rec.matchCorrect = detail.correctPairs; rec.matchTotal = detail.totalPairs; }
       else if (q.type === 'short' || q.type === 'blank') rec.text = ans.text;
       else if (q.type === 'order') rec.order = ans.order;
 
       const patch = {};
       patch['answers/' + qIndex + '/' + pid + '/correct'] = correct;
+      patch['answers/' + qIndex + '/' + pid + '/partial'] = detail.partial;
       patch['answers/' + qIndex + '/' + pid + '/gained'] = gained;
       patch['answers/' + qIndex + '/' + pid + '/ms'] = ms;
+      if (q.type === 'match') {
+        patch['answers/' + qIndex + '/' + pid + '/matchCorrect'] = detail.correctPairs;
+        patch['answers/' + qIndex + '/' + pid + '/matchTotal'] = detail.totalPairs;
+      }
       patch['players/' + pid + '/score'] = newScore;
       patch['players/' + pid + '/correctCount'] = newCorrect;
       patch['players/' + pid + '/answers/' + qIndex] = rec;
@@ -3067,6 +3221,7 @@
       return false;
     };
     const correctCount = list.filter(isCorrectAns).length;
+    const partialCount = q.type === 'match' ? list.filter(function (a) { return isPartialRecord(q, a); }).length : 0;
     const rate = answeredCount ? Math.round(correctCount / answeredCount * 100) : 0;
     let msSum = 0, msCnt = 0;
     list.forEach(function (a) {
@@ -3074,9 +3229,10 @@
       else if (typeof a.at === 'number') { msSum += Math.max(0, Math.min(q.timeLimit * 1000, a.at - meta.questionStartedAt)); msCnt++; }
     });
     const avgSec = msCnt ? (msSum / msCnt / 1000).toFixed(1) : '-';
-    const statsHtml = '<div class="dist-stats">' +
+    const statsHtml = '<div class="dist-stats' + (q.type === 'match' ? ' four' : '') + '">' +
       '<div class="stat"><span>정답률</span><b>' + rate + '%</b></div>' +
       '<div class="stat"><span>정답</span><b>' + correctCount + '명</b></div>' +
+      (q.type === 'match' ? '<div class="stat part"><span>부분 점수</span><b>' + partialCount + '명</b></div>' : '') +
       '<div class="stat"><span>평균 응답</span><b>' + avgSec + '초</b></div>' +
       '</div>';
 
@@ -3111,6 +3267,13 @@
         (q.type === 'blank' ? '<p class="blank-filled">✅ ' + esc(filledBlankText(q)) + '</p>' : '') +
         '</div>';
     }
+    let matchHtml = '';
+    if (q.type === 'match') {
+      const entries = Object.keys(answers).map(function (pid) {
+        return { pid: pid, a: answers[pid] || {}, name: ((room.players && room.players[pid]) || {}).name || '친구' };
+      });
+      matchHtml = matchDistReviewHTML(q, entries);
+    }
 
     return '<div class="stage stage-dist">' +
       '<div class="stage-bar">' +
@@ -3121,6 +3284,7 @@
       '<h2 class="stage-title">' + (isChoice ? '📊 정답 분포' : '📊 정답 결과') + '</h2>' +
       statsHtml +
       chartHtml +
+      matchHtml +
       '<div class="stage-actions center"><button type="button" class="btn primary xl" id="btn-show-explanation">해설 보기 →</button></div>' +
       top5BarHTML(room) +
       '</div>';
@@ -3178,9 +3342,11 @@
           const marks = qs.map(function (q, qi) {
             if (q.type === 'present') return '<span class="mark talk" title="' + (qi + 1) + '번 문제 (발표형)">💬</span>';
             const a = pl.answers && pl.answers[qi];
-            const cls = a ? (a.correct ? 'ok' : 'bad') : 'none';
-            const txt = a ? (a.correct ? 'O' : 'X') : '–';
-            return '<span class="mark ' + cls + '" title="' + (qi + 1) + '번 문제">' + txt + '</span>';
+            const part = isPartialRecord(q, a);
+            const cls = !a ? 'none' : (a.correct ? 'ok' : (part ? 'part' : 'bad'));
+            const txt = !a ? '–' : (a.correct ? 'O' : (part ? '△' : 'X'));
+            const title = (qi + 1) + '번 문제' + (part ? (' (' + (a.matchCorrect || 0) + '/' + (a.matchTotal || (q.pairs || []).length) + '쌍 부분 점수)') : '');
+            return '<span class="mark ' + cls + '" title="' + esc(title) + '">' + txt + '</span>';
           }).join('');
           const rate = scorableTotal ? Math.round(r.correctCount / scorableTotal * 100) : 0;
           return '<tr>' +
@@ -3249,7 +3415,12 @@
         const a = p.answers && p.answers[i];
         if (!a) row.push('미응답');
         else if (a.correct) row.push('O (정답)');
-        else {
+        else if (isPartialRecord(q, a)) {
+          const st = matchPairStats(q, a);
+          const cp = (a.matchCorrect != null) ? Number(a.matchCorrect) : st.correct;
+          const tp = (a.matchTotal != null) ? Number(a.matchTotal) : st.total;
+          row.push('△ (부분 ' + cp + '/' + tp + '쌍 · +' + fmtNum(a.gained || 0) + '점, 답: ' + formatAnswerText(q, a) + ')');
+        } else {
           const isChoice = q.type === 'choice' || q.type === 'ox';
           row.push((isChoice ? 'X (선택: ' : 'X (답: ') + formatAnswerText(q, a) + ')');
         }
@@ -3697,9 +3868,19 @@
     }
 
     let cls = 'none', emoji = '🤔', title = '답하지 않았어요', sub = '';
+    let partialBadge = '';
+    const partialMatch = q.type === 'match' && !!mine && isPartialRecord(q, mine);
     if (mine && mine.correct === true) {
       cls = 'correct'; emoji = '🎉'; title = '정답이에요!';
-      sub = '+' + fmtNum(mine.gained || 0) + '점 · 총점 ' + fmtNum(me.score || 0) + '점 (' + (me.correctCount || 0) + '/' + scorable + ' 정답)';
+      const matchFull = q.type === 'match' ? ((mine.matchTotal != null ? Number(mine.matchTotal) : (q.pairs || []).length) + '/' + (mine.matchTotal != null ? Number(mine.matchTotal) : (q.pairs || []).length) + '쌍 정답 · ') : '';
+      sub = matchFull + '+' + fmtNum(mine.gained || 0) + '점 · 총점 ' + fmtNum(me.score || 0) + '점 (' + (me.correctCount || 0) + '/' + scorable + ' 정답)';
+    } else if (partialMatch) {
+      const st = matchPairStats(q, mine);
+      const cp = (mine.matchCorrect != null) ? Number(mine.matchCorrect) : st.correct;
+      const tp = (mine.matchTotal != null) ? Number(mine.matchTotal) : st.total;
+      cls = 'partial'; emoji = '🔗'; title = cp + '/' + tp + '쌍 정답!';
+      sub = '총점 ' + fmtNum(me.score || 0) + '점 (' + (me.correctCount || 0) + '/' + scorable + ' 정답)';
+      partialBadge = '<div class="fb-partial-badge" data-partial-badge>' + cp + '/' + tp + '쌍 정답 · +' + fmtNum(mine.gained || 0) + '점 (부분 점수)</div>';
     } else if (mine && mine.correct === false) {
       cls = 'wrong'; emoji = '😅'; title = '아쉬워요!';
       const isChoiceType = q.type === 'choice' || q.type === 'ox';
@@ -3714,13 +3895,17 @@
     const hero = '<div class="feedback-hero ' + cls + '">' +
       '<div class="fb-emoji" aria-hidden="true">' + emoji + '</div>' +
       '<div class="fb-title">' + esc(title) + '</div>' +
-      '<div class="fb-sub">' + esc(sub) + '</div>' +
+      (partialBadge || ('<div class="fb-sub">' + esc(sub) + '</div>')) +
+      (partialBadge ? '<div class="fb-sub">' + esc(sub) + '</div>' : '') +
       '</div>';
 
+    // v1.4: 선잇기형은 짝별 ✓/✗ 결과를 함께 보여 줘요
+    const matchReview = (q.type === 'match' && mine && mine.correct !== undefined && mine.correct !== null) ? matchReviewHTML(q, mine) : '';
+
     if (!withExplanation) {
-      return '<div class="student-stage">' + topRow + hero + '<div class="wait-banner">선생님이 해설을 보여 줄 준비를 하고 있어요…</div></div>';
+      return '<div class="student-stage">' + topRow + hero + matchReview + '<div class="wait-banner">선생님이 해설을 보여 줄 준비를 하고 있어요…</div></div>';
     }
-    return '<div class="student-stage">' + topRow + hero + explanationCardHTML(q) +
+    return '<div class="student-stage">' + topRow + hero + matchReview + explanationCardHTML(q) +
       '<div class="wait-banner">다음 화면은 선생님이 넘겨 주면 바뀌어요.</div></div>';
   }
 
@@ -3993,10 +4178,19 @@
     if (SO.timerId) { clearInterval(SO.timerId); SO.timerId = null; }
   }
 
+  // v1.4: 혼자 반복에서는 발표형(present)을 자동으로 빼요. (수업용 모드에서는 그대로 동작)
+  function buildSoloQuestions(questions, opts) {
+    const list = (questions || []).filter(function (q) { return q && q.type !== 'present'; });
+    return buildActiveQuestions(list, opts || {});
+  }
+
   function renderSoloConfig() {
     const root = $('#solo-root');
     const best = getBest();
     const qCount = state.quiz.questions.length;
+    const soloCount = state.quiz.questions.filter(function (q) { return q && q.type !== 'present'; }).length;
+    const presentCount = qCount - soloCount;
+    const noSolo = soloCount === 0;
     root.innerHTML =
       '<div class="solo-wrap"><div class="card solo-config">' +
       '<span class="stage-pill" style="align-self:flex-start">🔁 반복 모드 · 혼자 복습</span>' +
@@ -4004,23 +4198,28 @@
       '<p class="muted" style="font-weight:600">문제를 풀고 바로 정답과 해설을 확인해요. 정답을 빠르게 맞힐수록 점수가 높아지고, 연속으로 맞히면 콤보 보너스까지!</p>' +
       '<div class="solo-stats">' +
       '<div class="solo-stat"><span>퀴즈</span><b title="' + esc(state.quiz.title || '') + '">' + esc(state.quiz.title || '제목 없음') + '</b></div>' +
-      '<div class="solo-stat"><span>문제 수</span><b>' + qCount + '문제</b></div>' +
+      '<div class="solo-stat"><span>문제 수</span><b data-solo-count>' + soloCount + '문제</b></div>' +
       '<div class="solo-stat best"><span>🏆 최고 점수</span><b>' + (best && best.score > 0 ? fmtNum(best.score) + '점' : '기록 없음') + '</b></div>' +
       '</div>' +
+      (presentCount > 0 && !noSolo ? '<p class="solo-note" id="solo-present-note">💬 발표형 ' + presentCount + '문제는 혼자 반복에서 빠져요. (전체 ' + qCount + '문제 중 ' + soloCount + '문제로 진행)</p>' : '') +
+      (noSolo ? '<p class="solo-note warn" id="solo-empty-note">💬 이 퀴즈는 발표형 문제만 있어서 혼자 반복에서 풀 문제가 없어요. 수업용 모드에서 쓰거나 편집기에서 문제를 추가해 주세요.</p>' : '') +
       '<div class="settings-inline" id="solo-settings"></div>' +
       '<div class="solo-actions"><button type="button" class="btn ghost" data-go="home">← 홈</button>' +
-      '<button type="button" class="btn primary xl" id="btn-solo-start">도전 시작! 🚀</button></div>' +
+      '<button type="button" class="btn primary xl" id="btn-solo-start"' + (noSolo ? ' disabled' : '') + '>도전 시작! 🚀</button></div>' +
       '</div></div>';
     mountSettings($('#solo-settings'));
     const startBtn = $('#btn-solo-start');
     if (startBtn) startBtn.addEventListener('click', function () {
       if (!state.quiz.questions.length) { toast('퀴즈에 문제가 없어요. 편집기에서 문제를 추가해 주세요.'); return; }
+      if (noSolo) { toast('발표형 문제만 있어서 혼자 반복에서 풀 문제가 없어요. 수업용 모드에서 써 주세요.'); return; }
       startSolo();
     });
   }
 
   function startSolo() {
-    SO.questions = buildActiveQuestions(state.quiz.questions, {
+    const soloList = (state.quiz.questions || []).filter(function (q) { return q && q.type !== 'present'; });
+    if (!soloList.length) { toast('발표형 문제만 있어서 혼자 반복에서 풀 문제가 없어요.'); renderSoloConfig(); return; }
+    SO.questions = buildSoloQuestions(state.quiz.questions, {
       shuffleQuestions: settings.shuffleQuestions,
       shuffleOptions: settings.shuffleOptions,
     });
@@ -4056,10 +4255,13 @@
     if (remain <= 0) answerSolo(null);
   }
 
-  function soloScore(q, ms, combo) {
+  function soloSpeedBase(q, ms) {
     const limitMs = q.timeLimit * 1000;
     const ratio = 1 - Math.min(1, ms / limitMs);
-    const base = Math.max(10, Math.round((q.points * (0.5 + 0.5 * ratio)) / 10) * 10);
+    return Math.max(10, Math.round((q.points * (0.5 + 0.5 * ratio)) / 10) * 10);
+  }
+  function soloScore(q, ms, combo) {
+    const base = soloSpeedBase(q, ms);
     const bonus = combo >= 2 ? Math.min(combo, 6) * 50 : 0;
     return { base: base, bonus: bonus, total: base + bonus };
   }
@@ -4096,23 +4298,31 @@
     if (!q || q.type === 'present' || !payload) return;
     const now = Date.now();
     const ms = Math.max(0, Math.min(q.timeLimit * 1000, now - SO.questionStartedAt));
-    const correct = gradeAnswer(q, payload);
+    const detail = gradeDetail(q, payload);
+    const correct = detail.correct;
     let gained = { base: 0, bonus: 0, total: 0 };
-    if (correct) {
+    if (detail.correct) {
       SO.combo += 1;
       SO.maxCombo = Math.max(SO.maxCombo, SO.combo);
       gained = soloScore(q, ms, SO.combo);
       SO.score += gained.total;
       SO.correctCount += 1;
+    } else if (detail.partial) {
+      // v1.4: 선잇기 일부 정답은 비례 부분 점수만 (콤보 초기화 · 콤보 보너스 없음 · 정답 수 미포함)
+      SO.combo = 0;
+      const partialBase = matchPartialPoints(soloSpeedBase(q, ms), detail);
+      gained = { base: partialBase, bonus: 0, total: partialBase };
+      SO.score += partialBase;
     } else {
       SO.combo = 0;
     }
-    const rec = Object.assign({}, payload, { correct: correct, ms: ms, base: gained.base, bonus: gained.bonus, total: gained.total });
+    const rec = Object.assign({}, payload, { correct: correct, partial: detail.partial, ms: ms, base: gained.base, bonus: gained.bonus, total: gained.total });
+    if (q.type === 'match') { rec.matchCorrect = detail.correctPairs; rec.matchTotal = detail.totalPairs; }
     SO.answers.push(rec);
     SO.lastAnswered = Object.assign({}, rec, { timeout: false });
     SO.phase = 'feedback';
     stopSoloTimer();
-    audio.sfx(correct ? 'correct' : 'wrong');
+    audio.sfx(detail.partial ? 'pop' : (correct ? 'correct' : 'wrong'));
     renderSolo();
   }
 
@@ -4123,7 +4333,8 @@
     if (choice === null) {
       const ms = Math.max(0, Math.min(q.timeLimit * 1000, Date.now() - SO.questionStartedAt));
       SO.combo = 0;
-      const rec = { choice: null, correct: false, ms: ms, base: 0, bonus: 0, total: 0 };
+      const rec = { choice: null, correct: false, partial: false, ms: ms, base: 0, bonus: 0, total: 0 };
+      if (q.type === 'match') { rec.matchCorrect = 0; rec.matchTotal = (q.pairs || []).length; }
       SO.answers.push(rec);
       SO.lastAnswered = Object.assign({}, rec, { timeout: true });
       SO.phase = 'feedback';
@@ -4253,16 +4464,26 @@
     }
 
     let cls = 'wrong', emoji = '😅', title = '아쉬워요!', sub = '정답은 "' + correctAnswerLabel(q) + '"';
+    let partialBadge = '';
+    const partialMatch = q.type === 'match' && !fb.timeout && isPartialRecord(q, fb);
     if (fb.correct) {
       cls = 'correct'; emoji = '🎉'; title = '정답! +' + fmtNum(fb.total) + '점';
       sub = '기본 ' + fmtNum(fb.base) + '점' + (fb.bonus ? ' + 🔥 콤보 ' + fmtNum(fb.bonus) + '점' : '') + ' · 총점 ' + fmtNum(SO.score) + '점';
     } else if (fb.timeout) {
       cls = 'timeout'; emoji = '⏰'; title = '시간 초과!';
       sub = '정답은 "' + correctAnswerLabel(q) + '"';
+    } else if (partialMatch) {
+      const st = matchPairStats(q, fb);
+      const cp = (fb.matchCorrect != null) ? Number(fb.matchCorrect) : st.correct;
+      const tp = (fb.matchTotal != null) ? Number(fb.matchTotal) : st.total;
+      cls = 'partial'; emoji = '🔗'; title = cp + '/' + tp + '쌍 정답!';
+      sub = '총점 ' + fmtNum(SO.score) + '점';
+      partialBadge = '<div class="fb-partial-badge" data-partial-badge>' + cp + '/' + tp + '쌍 정답 · +' + fmtNum(fb.total) + '점 (부분 점수)</div>';
     } else {
       const isChoiceType = q.type === 'choice' || q.type === 'ox';
       sub = (isChoiceType ? '정답은 "' : '내 답: "' + formatAnswerText(q, fb) + '" · 정답은 "') + correctAnswerLabel(q) + '"';
     }
+    const matchReview = (q.type === 'match' && !fb.timeout) ? matchReviewHTML(q, fb) : '';
 
     root.innerHTML =
       '<div class="stage stage-solo-feedback">' +
@@ -4270,8 +4491,10 @@
       '<div class="feedback-hero ' + cls + '">' +
       '<div class="fb-emoji" aria-hidden="true">' + emoji + '</div>' +
       '<div class="fb-title">' + esc(title) + '</div>' +
-      (fb.correct ? '<div class="fb-points">' + esc(sub) + '</div>' : '<div class="fb-sub">' + esc(sub) + '</div>') +
+      (partialBadge || (fb.correct ? '<div class="fb-points">' + esc(sub) + '</div>' : '<div class="fb-sub">' + esc(sub) + '</div>')) +
+      (partialBadge ? '<div class="fb-sub">' + esc(sub) + '</div>' : '') +
       '</div>' +
+      matchReview +
       explanationCardHTML(q) +
       '<div class="stage-actions center"><button type="button" class="btn primary xl" id="btn-solo-next">' + (isLast ? '결과 보기 🏁' : '다음 문제 →') + '</button></div>' +
       '</div>';
@@ -4294,8 +4517,15 @@
         ansText = '발표 · 토의 (점수 없음)';
       } else if (a) {
         if (a.correct) { cls = 'ok'; mark = 'O'; pts = '+' + fmtNum(a.total) + '점'; }
+        else if (isPartialRecord(q, a)) {
+          const st = matchPairStats(q, a);
+          const cp = (a.matchCorrect != null) ? Number(a.matchCorrect) : st.correct;
+          const tp = (a.matchTotal != null) ? Number(a.matchTotal) : st.total;
+          cls = 'part'; mark = '△'; pts = '+' + fmtNum(a.total) + '점';
+          ansText = a.timeout ? '시간 초과' : (cp + '/' + tp + '쌍 정답 · 내 답: ' + formatAnswerText(q, a));
+        }
         else { cls = 'bad'; mark = 'X'; pts = '0점'; }
-        ansText = a.timeout ? '시간 초과' : '내 답: ' + formatAnswerText(q, a);
+        if (ansText === '답하지 않음') ansText = a.timeout ? '시간 초과' : '내 답: ' + formatAnswerText(q, a);
       }
       return '<div class="review-item ' + cls + '">' +
         '<span class="rv-mark" aria-hidden="true">' + mark + '</span>' +
@@ -4513,18 +4743,23 @@
 
     let acceptedBlock = '';
     if (q.type === 'short' || q.type === 'blank') {
+      const accPlaceholder = q.type === 'blank' ? '예: 세시, 세시풍속, 세시 풍속' : '예: 삼일운동, 31운동, 31 운동';
+      const accHelper = q.type === 'blank'
+        ? '여러 정답 입력 가능 (예: 세시, 세시풍속, 세시 풍속) — <b>첫 번째 정답의 글자 수(공백 제외)에 맞춰 문제의 * 개수</b>를 정해요. (예: 세시 → **풍속 → □□풍속) 앞뒤·중간 공백과 영어 대소문자는 자동으로 무시해요.'
+        : '여러 정답 입력 가능 (예: 삼일운동, 31운동, 31 운동) — 앞뒤·중간 공백과 영어 대소문자는 자동으로 무시해요.';
       acceptedBlock =
         '<div class="field"><span>정답으로 인정할 답 <small>· 쉼표(,)나 줄바꿈으로 여러 개 입력</small></span>' +
-        '<textarea id="ed-accepted" class="input textarea accepted-input" rows="3" spellcheck="false" placeholder="예: 삼일운동, 31운동, 31 운동">' + esc((q.acceptedAnswers || []).join(', ')) + '</textarea>' +
+        '<textarea id="ed-accepted" class="input textarea accepted-input" rows="3" spellcheck="false" placeholder="' + accPlaceholder + '">' + esc((q.acceptedAnswers || []).join(', ')) + '</textarea>' +
         '<div class="accepted-chips" id="ed-accepted-chips">' + acceptedChipsHTML(q.acceptedAnswers) + '</div>' +
-        '<p class="helper">여러 정답 입력 가능 (예: 삼일운동, 31운동, 31 운동) — 앞뒤·중간 공백과 영어 대소문자는 자동으로 무시해요.</p>' +
+        '<p class="helper">' + accHelper + '</p>' +
         '</div>';
     }
 
     const blankPreview = q.type === 'blank'
       ? '<div class="blank-preview-box"><span class="card-label">학생 화면에 보이는 문제</span>' +
         '<div id="ed-blank-preview" class="blank-preview">' + esc(transformBlankPrompt(q.prompt)) + '</div>' +
-        '<p class="helper">질문에 <b>*</b>를 쓰면 같은 수의 <b>□</b> 빈칸으로 바뀌어요. (예: **** → □□□□) 초성(ㅅㄱㅅㄱ)은 그대로 보여요.</p></div>'
+        '<p class="helper">질문에 <b>*</b>를 쓰면 같은 수의 <b>□</b> 빈칸으로 바뀌어요. (예: <b>**풍속</b> → <b>□□풍속</b>) <b>* 개수는 첫 번째 정답의 글자 수(공백 제외)와 똑같이</b> 맞춰 주세요. 초성(ㅅㄱㅅㄱ)은 그대로 보여요.</p>' +
+        '<div id="ed-blank-status" class="blank-count-status">' + blankCountStatusHTML(q) + '</div></div>'
       : '';
 
     let orderBlock = '';
@@ -4571,7 +4806,7 @@
       editorTypeSwitchHTML(q) +
       '</div>' +
       '<label class="field"><span>질문</span>' +
-      '<textarea id="ed-prompt" class="input textarea" rows="3" maxlength="300" placeholder="학생들에게 보여 줄 질문을 적어 주세요">' + esc(q.prompt) + '</textarea></label>' +
+      '<textarea id="ed-prompt" class="input textarea" rows="3" maxlength="300" placeholder="' + (q.type === 'blank' ? "예: 해마다 반복하는 풍습을 '**풍속'이라고 합니다. (첫 번째 정답: 세시)" : '학생들에게 보여 줄 질문을 적어 주세요') + '">' + esc(q.prompt) + '</textarea></label>' +
       blankPreview +
       answerEditor +
       timePointsRow +
@@ -4643,6 +4878,8 @@
       if (q.type === 'blank') {
         const pv = $('#ed-blank-preview');
         if (pv) pv.textContent = transformBlankPrompt(q.prompt);
+        const st = $('#ed-blank-status');
+        if (st) st.innerHTML = blankCountStatusHTML(q);
       }
       updateEditorActiveLabel();
       scheduleSaveQuiz();
@@ -4672,6 +4909,10 @@
       q.acceptedAnswers = parseAcceptedInput(el.value);
       const chips = $('#ed-accepted-chips');
       if (chips) chips.innerHTML = acceptedChipsHTML(q.acceptedAnswers);
+      if (q.type === 'blank') {
+        const st = $('#ed-blank-status');
+        if (st) st.innerHTML = blankCountStatusHTML(q);
+      }
       scheduleSaveQuiz();
       return;
     }
@@ -5192,7 +5433,9 @@
         const start = Number(card.dataset.ytStart) || 0;
         const end = Number(card.dataset.ytEnd) || 0;
         if (!id) return;
-        card.innerHTML = '<div class="yt-frame"><iframe src="' + esc(youtubeEmbedSrc(id, start, end)) + '" title="유튜브 영상" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>';
+        const watchUrl = youtubeWatchUrl(id, start);
+        card.innerHTML = '<div class="yt-frame"><iframe src="' + esc(youtubeEmbedSrc(id, start, end)) + '" title="유튜브 영상" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" loading="lazy"></iframe></div>' +
+          '<div class="yt-watch-row"><a class="yt-watch-link" href="' + esc(watchUrl) + '" target="_blank" rel="noopener noreferrer">▶ 유튜브에서 직접 보기 ↗</a></div>';
         return;
       }
 
@@ -5386,6 +5629,21 @@
     formatAnswerText: formatAnswerText,
     isScorable: isScorable,
     toggleSequence: toggleSequence,
+    // v1.4
+    blankStarGroups: blankStarGroups,
+    blankCountInfo: blankCountInfo,
+    blankCountStatusHTML: blankCountStatusHTML,
+    matchPairStats: matchPairStats,
+    matchPairReview: matchPairReview,
+    matchReviewHTML: matchReviewHTML,
+    gradeDetail: gradeDetail,
+    matchPartialPoints: matchPartialPoints,
+    isPartialRecord: isPartialRecord,
+    buildSoloQuestions: buildSoloQuestions,
+    safeImageUrl: safeImageUrl,
+    youtubeEmbedSrc: youtubeEmbedSrc,
+    youtubeWatchUrl: youtubeWatchUrl,
+    mediaHTML: mediaHTML,
     version: APP_VERSION,
   };
 
