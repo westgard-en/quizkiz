@@ -1,0 +1,22 @@
+{
+  "rules": {
+    "rooms": {
+      "$pin": {
+        ".read": true,
+        ".write": "auth != null && auth.token.email == 'westgadn@gmail.com' && auth.token.email_verified == true",
+        "players": {
+          "$pid": {
+            ".write": "root.child('rooms').child($pin).child('meta').exists() && ((!data.exists() && newData.exists() && newData.child('id').val() == $pid && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 20 && newData.child('joinedAt').isNumber() && newData.child('score').val() == 0 && newData.child('correctCount').val() == 0) || (data.exists() && (!newData.exists() || (newData.child('id').val() == data.child('id').val() && newData.child('joinedAt').val() == data.child('joinedAt').val() && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 20 && newData.child('score').val() == data.child('score').val() && newData.child('correctCount').val() == data.child('correctCount').val() && newData.child('answers').val() == data.child('answers').val()))))"
+          }
+        },
+        "answers": {
+          "$qIndex": {
+            "$pid": {
+              ".write": "root.child('rooms').child($pin).child('meta').exists() && root.child('rooms').child($pin).child('players').child($pid).exists() && (!data.exists() || data.child('correct').val() == null) && (!newData.exists() || (newData.child('at').isNumber() && newData.child('name').isString() && newData.child('correct').val() == null && newData.child('partial').val() == null && newData.child('gained').val() == null && newData.child('ms').val() == null && newData.child('pos').val() == null && newData.child('move').val() == null && newData.child('boost').val() == null && newData.child('matchCorrect').val() == null && newData.child('matchTotal').val() == null))"
+            }
+          }
+        }
+      }
+    }
+  }
+}

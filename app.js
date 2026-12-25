@@ -14,6 +14,8 @@
    · v1.5: 보관함·저장소 퀴즈 정리 UX(학년·과목 칩, 검색·정렬, ★즐겨찾기, 아카이브),
      게임 모드 2종(🏴‍☠️ 스피드 레이스 · ⚡ 팀 파워업, 학생 답안당 1 write),
      게임 모드에서도 발표형(present) 자동 제외
+   · v1.6: Firebase Realtime Database 실연결 + 교사 잠금 — 방 개설·진행은
+     선생님 Google 계정(QUIZKIZ_TEACHER_EMAIL) 로그인 시에만, 학생은 PIN+닉네임만으로 참가
    · 실시간 동기화: Firebase Realtime Database(설정 시) 또는
      로컬 데모 모드(BroadcastChannel + localStorage)
    · Web Audio 5단계 배경음악 + 효과음, CSV(UTF-8 BOM), 포디움·컨페티
@@ -22,7 +24,7 @@
   'use strict';
 
   /* ───────────────────────── 상수 & 유틸 ───────────────────────── */
-  const APP_VERSION = '1.5.0'; // Quizkiz v1.5
+  const APP_VERSION = '1.6.0'; // Quizkiz v1.6
   const QUIZ_KEY = 'quizkiz.quiz.v1';
   const LIBRARY_KEY = 'quizkiz.library.v1';
   const LIBRARY_FAV_KEY = 'quizkiz.library.favorites.v1'; // v1.5: ★ 즐겨찾기 (퀴즈 ID 목록)
@@ -33,6 +35,8 @@
   const STUDENT_SESSION_KEY = 'quizkiz.student.v1';
   const APP_NAME = 'Quizkiz';
   const FIREBASE_SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
+  // v1.6: 방 개설(교사 화면) 잠금 — 이 Google 계정만 방을 열 수 있어요 (Firebase 보안 규칙과 같은 값)
+  const TEACHER_EMAIL = String(window.QUIZKIZ_TEACHER_EMAIL || 'westgadn@gmail.com').trim().toLowerCase();
 
   const DEFAULT_SETTINGS = { shuffleQuestions: false, shuffleOptions: false, bgmLevel: 2, liveTop5: true };
 
@@ -597,6 +601,7 @@
     pin: null, hostId: null, room: null, unsub: null, viewKey: '',
     processed: {}, inFlight: new Set(), timerId: null, lastTickSec: null,
     autoRevealKey: null, busy: false, qrTimer: null, rankingOpen: false,
+    gateOpen: false, authBusy: false, // v1.6: 교사 Google 로그인 게이트 상태
   };
 
   // 학생
@@ -2412,12 +2417,55 @@
     };
   };
 
-  // Firebase Realtime Database 어댑터 (설정이 있을 때만 동적 로드)
+  // Firebase Realtime Database + Auth 어댑터 (설정이 있을 때만 동적 로드)
   async function createFirebaseAdapter(config) {
     const appMod = await import(FIREBASE_SDK + 'firebase-app.js');
     const dbMod = await import(FIREBASE_SDK + 'firebase-database.js');
     const app = appMod.initializeApp(config);
     const db = dbMod.getDatabase(app);
+    // v1.6: 교사 Google 로그인 (방 개설·진행 잠금). Auth를 못 불러와도 실시간 연결은 그대로 써요.
+    let auth = null, authMod = null;
+    try {
+      authMod = await import(FIREBASE_SDK + 'firebase-auth.js');
+      auth = authMod.getAuth(app);
+    } catch (e) {
+      console.warn('Firebase Auth를 불러오지 못했어요', e);
+      auth = null;
+    }
+    const teacherAuth = auth ? {
+      currentUser: function () { return auth.currentUser; },
+      // 새로고침 직후에는 로그인 복원이 끝날 때까지 currentUser가 비어 있을 수 있어서 첫 상태를 한 번 기다려요
+      waitForUser: function () {
+        return new Promise(function (resolve) {
+          if (auth.currentUser) { resolve(auth.currentUser); return; }
+          let done = false;
+          let unsub = null;
+          unsub = authMod.onAuthStateChanged(auth, function (u) {
+            if (done) return; done = true;
+            try { if (unsub) unsub(); } catch (e) {}
+            resolve(u);
+          }, function () { if (!done) { done = true; resolve(null); } });
+        });
+      },
+      onAuthChange: function (cb) { return authMod.onAuthStateChanged(auth, cb); },
+      // Google 로그인 팝업 → 팝업이 막히면 리디렉션으로 이어 가요
+      signIn: async function () {
+        const provider = new authMod.GoogleAuthProvider();
+        try { provider.setCustomParameters({ prompt: 'select_account' }); } catch (e) {}
+        try {
+          const res = await authMod.signInWithPopup(auth, provider);
+          return res && res.user ? res.user : null;
+        } catch (e) {
+          const code = (e && e.code) ? String(e.code) : '';
+          if (code === 'auth/popup-blocked' || code === 'auth/cancelled-popup-request' || code === 'auth/operation-not-supported-in-this-environment') {
+            await authMod.signInWithRedirect(auth, provider);
+            return null;
+          }
+          throw e;
+        }
+      },
+      signOut: function () { return authMod.signOut(auth); },
+    } : null;
     function clean(p) { return String(p || '').split('/').filter(Boolean).join('/'); }
     function roomRef(pin) { return dbMod.ref(db, 'rooms/' + pin); }
     function subRef(pin, path) {
@@ -2426,6 +2474,7 @@
     }
     return {
       name: 'firebase',
+      teacherAuth: teacherAuth,
       get: function (pin) {
         return dbMod.get(roomRef(pin)).then(function (snap) { return snap.exists() ? snap.val() : null; });
       },
@@ -3445,6 +3494,77 @@
     if (root && root.querySelector('#ranking-modal')) root.innerHTML = '';
   }
 
+  /* ── v1.6: 교사 Google 로그인 게이트 (방 개설 잠금) ── */
+  function isTeacherUser(user) {
+    return !!(user && user.email && String(user.email).toLowerCase() === TEACHER_EMAIL && user.emailVerified !== false);
+  }
+  function renderTeacherGate(user) {
+    const root = $('#teacher-root');
+    if (!root) return;
+    const wrong = !!(user && user.email);
+    const msgId = 'teacher-gate-msg';
+    root.innerHTML = wrong
+      ? '<div class="card teacher-gate" id="teacher-gate">' +
+        '<span class="stage-pill">🔒 교사 확인</span>' +
+        '<h2>선생님 계정이 아니에요</h2>' +
+        '<p class="muted">지금 <b>' + esc(user.email) + '</b> 계정으로 로그인되어 있어요.<br>방을 열 수 있는 건 <b>' + esc(TEACHER_EMAIL) + '</b> 계정뿐이에요.</p>' +
+        '<div class="teacher-gate-actions">' +
+        '<button type="button" class="btn primary" id="btn-teacher-google">다른 Google 계정으로 로그인</button>' +
+        '<button type="button" class="btn ghost" id="btn-teacher-signout">로그아웃</button>' +
+        '<button type="button" class="btn ghost" data-go="home">← 홈으로</button>' +
+        '</div>' +
+        '<p class="helper" id="' + msgId + '" aria-live="polite"></p>' +
+        '</div>'
+      : '<div class="card teacher-gate" id="teacher-gate">' +
+        '<span class="stage-pill">🔒 교사 확인</span>' +
+        '<h2>선생님 Google 계정으로 로그인해 주세요</h2>' +
+        '<p class="muted">방을 열 수 있는 건 <b>' + esc(TEACHER_EMAIL) + '</b> 계정뿐이에요.<br>다른 사람이 마음대로 방을 만들지 못하게 막아 두었어요.</p>' +
+        '<p class="helper">🙋 학생들은 로그인 없이 <b>방 번호(PIN) + 닉네임</b>만으로 그대로 참가해요.</p>' +
+        '<div class="teacher-gate-actions">' +
+        '<button type="button" class="btn primary" id="btn-teacher-google">Google로 교사 로그인</button>' +
+        '<button type="button" class="btn ghost" data-go="home">← 홈으로</button>' +
+        '</div>' +
+        '<p class="helper" id="' + msgId + '" aria-live="polite"></p>' +
+        '</div>';
+  }
+
+  async function teacherGoogleSignIn() {
+    if (!adapter || !adapter.teacherAuth || T.authBusy) return;
+    T.authBusy = true;
+    const btn = $('#btn-teacher-google');
+    const msg = $('#teacher-gate-msg');
+    const oldLabel = btn ? btn.textContent : '';
+    if (btn) { btn.disabled = true; btn.textContent = 'Google 로그인 창 여는 중…'; }
+    if (msg) msg.textContent = '';
+    try {
+      const user = await adapter.teacherAuth.signIn();
+      if (!user) return; // 리디렉션으로 넘어간 경우 — 돌아오면 onAuthChange가 이어 받아요
+      T.authBusy = false;
+      if (!isTeacherUser(user)) { renderTeacherGate(user); return; }
+      T.gateOpen = false;
+      await enterTeacher();
+    } catch (e) {
+      T.authBusy = false;
+      console.warn('교사 Google 로그인 실패', e);
+      const code = (e && e.code) ? String(e.code) : '';
+      let text = '로그인하지 못했어요. 잠시 후 다시 시도해 주세요.';
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') text = '로그인 창을 닫아 취소됐어요. 다시 시도해 주세요.';
+      else if (code === 'auth/unauthorized-domain') text = '이 주소(' + location.hostname + ')는 Firebase 승인된 도메인에 없어서 로그인할 수 없어요.';
+      else if (code === 'auth/network-request-failed') text = '인터넷 연결을 확인해 주세요.';
+      else if (code === 'auth/operation-not-allowed') text = 'Firebase 콘솔에서 Google 로그인이 사용 설정되어 있는지 확인해 주세요.';
+      if (msg) msg.textContent = text; else toast(text);
+      if (btn) { btn.disabled = false; btn.textContent = oldLabel || 'Google로 교사 로그인'; }
+    }
+  }
+
+  async function teacherSignOut() {
+    if (!adapter || !adapter.teacherAuth) return;
+    if (T.pin) { try { await closeTeacherRoom(); } catch (e) {} }
+    try { await adapter.teacherAuth.signOut(); } catch (e) { console.warn('교사 로그아웃 실패', e); }
+    toast('교사 계정에서 로그아웃했어요.');
+    await enterTeacher();
+  }
+
   async function enterTeacher() {
     await adapterReady;
     T.rankingOpen = false;
@@ -3456,6 +3576,19 @@
     PH.drawing = false;
     const root = $('#teacher-root');
     root.innerHTML = '<div class="loading-card">방을 준비하고 있어요…</div>';
+    T.gateOpen = false;
+
+    // v1.6: Firebase 실시간 모드에서는 선생님 Google 계정으로만 방을 열 수 있어요
+    // (외부인의 방 생성으로 무료 한도(Spark)가 소모되는 것을 서버 보안 규칙으로 막고, 화면에서도 안내해요)
+    if (adapterMode === 'firebase' && adapter.teacherAuth) {
+      let user = adapter.teacherAuth.currentUser();
+      try { user = await adapter.teacherAuth.waitForUser(); } catch (e) {}
+      if (!isTeacherUser(user)) {
+        T.gateOpen = true;
+        renderTeacherGate(user);
+        return;
+      }
+    }
 
     // 새로고침으로 돌아온 경우 진행 중인 방 이어하기
     const saved = readJson(sessionStorage.getItem(TEACHER_SESSION_KEY));
@@ -3791,6 +3924,7 @@
       '<button type="button" class="btn ghost" id="lobby-close">← 방 닫고 홈으로</button>' +
       '<button type="button" class="btn primary xl" id="lobby-start"' + (modeInfo.actual > 0 ? '' : ' disabled') + '>수업 시작 →</button>' +
       '</div>' +
+      (adapterMode === 'firebase' ? '<p class="helper teacher-account-note" id="teacher-account-note">🔒 교사 계정 <b>' + esc(TEACHER_EMAIL) + '</b> 로그인으로 연 방이에요 · <button type="button" class="link-btn" id="btn-teacher-signout">교사 로그아웃</button></p>' : '') +
       '</div>';
 
     renderLobbyPlayers(room);
@@ -6404,6 +6538,9 @@
 
     // 화면 이동 버튼
     document.addEventListener('click', function (e) {
+      // v1.6: 교사 Google 로그인 게이트 · 교사 로그아웃
+      if (e.target.closest('#btn-teacher-google')) { teacherGoogleSignIn(); return; }
+      if (e.target.closest('#btn-teacher-signout')) { teacherSignOut(); return; }
       // v1.5: 교사 대기실 — 게임 모드 선택 · 팀 다시 섞기
       const modeBtn = e.target.closest('[data-teacher-mode]');
       if (modeBtn) { setTeacherMode(modeBtn.dataset.teacherMode); return; }
@@ -6589,6 +6726,16 @@
 
     adapterReady = initAdapter();
     await adapterReady;
+    // v1.6: 교사 Google 로그인 상태가 바뀌면(리디렉션 로그인 포함) 교사 게이트를 다시 판단해요
+    if (adapter && adapter.teacherAuth) {
+      try {
+        adapter.teacherAuth.onAuthChange(function (user) {
+          if (currentScreen !== 'teacher' || T.pin || !T.gateOpen || T.authBusy) return;
+          if (isTeacherUser(user)) { T.gateOpen = false; enterTeacher(); }
+          else if (user) { renderTeacherGate(user); }
+        });
+      } catch (e) { console.warn('교사 로그인 상태 감지 실패', e); }
+    }
     loadLibraryUIState(); // v1.5: ★ 즐겨찾기 · 🗂 아카이브 목록 불러오기
     await initLibrary();
     await loadRepoQuizzes();
@@ -6685,6 +6832,9 @@
     computeTeamAssignment: computeTeamAssignment,
     nextTeamSeed: nextTeamSeed,
     computeTeamState: computeTeamState,
+    // v1.6: Firebase 실연결 · 교사 Google 로그인 잠금
+    TEACHER_EMAIL: TEACHER_EMAIL,
+    isTeacherUser: isTeacherUser,
     version: APP_VERSION,
   };
 

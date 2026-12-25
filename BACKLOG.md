@@ -15,7 +15,19 @@
   - 테스트: social-5-2-p140-143 → 스피드 레이스 13 · 팀 파워업 13 · 혼자 반복 13 · 수업용 15
 - 앱 버전 표시 **`1.5.0`** (`data-app-version="1.5.0"`, `APP_VERSION = '1.5.0'`)
 
-## 대기 중 (v1.6 예정)
+## 반영 완료 (v1.6, 2026-12-25)
+- **🔥 Firebase 실시간 연결** ✅
+  - 프로젝트 `quizkiz-class` (Spark 무료 · $0/월) · Realtime Database 싱가포르 `asia-southeast1`
+  - Web 앱 `quizkiz-web` → `firebase-config.js`에 설정값 반영 (상단 배지 `🟢 실시간 연결됨`)
+  - Authentication → Google 로그인 사용 설정 · 승인된 도메인 `westgard-en.github.io` 추가
+- **🔒 교사 방 개설 잠금 (서버 보안 규칙)** ✅
+  - `rooms/$pin` 쓰기 = Google 로그인 계정 `westgadn@gmail.com`(email_verified)만 → 방 개설·퀴즈·메타·점수·방 삭제는 선생님만
+  - 교사 화면 `수업용` 진입 시 Google 로그인 게이트(`🔒 교사 확인` → `Google로 교사 로그인`) · 다른 계정이면 안내 + [다른 Google 계정으로 로그인] · 대기실에 [교사 로그아웃]
+  - 학생은 로그인 없이 PIN+닉네임 그대로 참가: `players/$pid` 입장·닉네임 변경·로비 퇴장 + `answers/$qIndex/$pid` 채점 전 1회 제출만 허용, 점수·메타·퀴즈는 못 씀
+  - 규칙 원본 `database.rules.json` · 로컬 데모 모드(FIREBASE_CONFIG=null)는 예전처럼 로그인 없이 동작
+- 앱 버전 **`1.6.0`**
+
+## 대기 중
 - (없음)
 
 

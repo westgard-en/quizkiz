@@ -1,22 +1,24 @@
 // ─────────────────────────────────────────────────────────────
-// Quizkiz (퀴즈키즈) · Firebase Realtime Database 설정 파일
+// Quizkiz (퀴즈키즈) · Firebase Realtime Database 설정 파일 (v1.6)
 // ─────────────────────────────────────────────────────────────
-// 지금은 비어 있어서(null) '로컬 데모 모드'로 바로 실행돼요.
-//   · 같은 브라우저에서 교사 탭 + 학생 탭을 열어 실시간처럼 테스트 가능
+// Firebase 프로젝트: quizkiz-class (Spark 무료 요금제 · 싱가포르 asia-southeast1)
+// 여기 적힌 값은 Firebase 웹 앱에서 원래 공개되는 "설정 식별자"예요 (비밀번호 아님).
+//  → 진짜 보안은 Firebase Authentication(Google 로그인) + Realtime Database 보안 규칙으로 해요.
+//    · 방 개설·진행·점수 반영·방 삭제: Google 계정 westgadn@gmail.com으로 로그인한 선생님만
+//    · 학생 참가(PIN + 닉네임): 로그인 필요 없음 (players·answers 쓰기만 허용)
+//    규칙 원본은 database.rules.json 을 참고하세요.
 //
-// 여러 기기(학생 태블릿·휴대폰)와 진짜로 실시간 연결하려면:
-//   1) README.md의 "Firebase 무료 연결 (5분)"을 따라 프로젝트를 만든 뒤
-//   2) firebase-config.example.js 내용을 참고해 아래에 설정값을 붙여넣으세요.
-//
-// 예시:
-// window.FIREBASE_CONFIG = {
-//   apiKey: "AIza...",
-//   authDomain: "quizkiz.firebaseapp.com",
-//   databaseURL: "https://quizkiz-default-rtdb.asia-southeast1.firebasedatabase.app",
-//   projectId: "quizkiz",
-//   storageBucket: "quizkiz.appspot.com",
-//   messagingSenderId: "1234567890",
-//   appId: "1:1234567890:web:abcdef123456"
-// };
+// 값을 비워 두면(null) 예전처럼 '로컬 데모 모드'(같은 브라우저 탭끼리만 연결)로 실행돼요.
 
-window.FIREBASE_CONFIG = null;
+window.FIREBASE_CONFIG = {
+  apiKey: "AIzaSyC8gscnkVBBucTFqqje3iy56KeOXmnTj9k",
+  authDomain: "quizkiz-class.firebaseapp.com",
+  databaseURL: "https://quizkiz-class-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "quizkiz-class",
+  storageBucket: "quizkiz-class.firebasestorage.app",
+  messagingSenderId: "470836417536",
+  appId: "1:470836417536:web:37c5a2724ce8474431f4e5"
+};
+
+// 교사(방 개설) 잠금: 이 Google 계정으로 로그인했을 때만 '수업용' 방을 열 수 있어요.
+window.QUIZKIZ_TEACHER_EMAIL = "westgadn@gmail.com";

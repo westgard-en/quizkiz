@@ -81,12 +81,15 @@
 | `app.js` | 전체 기능(진행·채점·동기화·사운드·편집기·보관함·CSV 등) |
 | `sample-quiz.json` | 기본 탑재 샘플 퀴즈 (기존 v1.0 4지선다 3 + OX 1 · 하위 호환 유지) |
 | `quizzes/index.json` | **저장소 퀴즈 목록** — 여기에 퀴즈 파일을 등록하면 보관함의 '저장소 퀴즈'에 자동으로 나타나요 |
-| `firebase-config.js` | Firebase 설정 파일 — **기본값 `null` (로컬 데모 모드)** |
-| `firebase-config.example.js` | 실제 연결용 템플릿 (참고용) |
+| `firebase-config.js` | Firebase 설정 — `quizkiz-class` 프로젝트 실시간 연결 + 교사 Google 계정(`westgadn@gmail.com`). 값을 `null`로 두면 로컬 데모 모드 |
+| `firebase-config.example.js` | Firebase 설정 템플릿 (참고용) |
+| `database.rules.json` | Realtime Database 보안 규칙 원본 (교사 잠금 + 학생 참가 허용) |
 | `AI_PROMPT.md` | 어느 AI에든 붙여넣는 출제 프롬프트 + 범용 JSON 스키마 문서 |
 | `images/` | 샘플 퀴즈가 쓰는 그림 파일들 (`images/파일명.svg` 상대 경로 예시) |
 
 > v1.5에서 **🎮 게임 모드(🏴‍☠️ 스피드 레이스 · ⚡ 팀 파워업)**가 추가됐어요. 교사 대기실에서 모드를 고르고 [수업 시작 →]을 누르면 돼요. (발표형 문제는 게임 모드에서 자동 제외!)
+>
+> v1.6에서 **🔥 Firebase 실시간 연결 + 교사 방 개설 잠금**이 들어갔어요 — 아래 3번 참고!
 
 ---
 
@@ -123,64 +126,34 @@ python3 -m http.server 8000
 
 ---
 
-## 3. Firebase 무료 연결 (5분)
+## 3. Firebase 실시간 연결 (이미 설정됨 · v1.6)
 
-Firebase는 구글이 운영하는 무료 실시간 중계소예요. Google 계정만 있으면 **카드 등록 없이, 동시 접속 100명까지 무료(Spark 요금제)** 로 쓸 수 있어요.
+Firebase는 구글이 운영하는 무료 실시간 중계소예요. **카드 등록 없이, 동시 접속 100명까지 무료(Spark 요금제)** 로 쓸 수 있어요.
 
-### ① 프로젝트 만들기
-1. <https://console.firebase.google.com> 접속 → **[프로젝트 추가]**
-2. 이름은 아무거나 (예: `quizkiz`) → Google 애널리틱스는 꺼도 돼요 → 만들기
+### 현재 연결 상태 (2026-12-25 설정 완료)
+- 프로젝트: `quizkiz-class` (Spark 무료 · $0/월)
+- Realtime Database: 싱가포르 `asia-southeast1` · `https://quizkiz-class-default-rtdb.asia-southeast1.firebasedatabase.app`
+- Authentication: **Google 로그인** 사용 설정 · 승인된 도메인에 `westgard-en.github.io` 등록
+- Web 앱: `quizkiz-web` — 설정값은 `firebase-config.js`에 들어 있어요(웹 API 키는 공개 식별자, 비밀번호 아님).
 
-### ② Realtime Database 만들기
-1. 왼쪽 메뉴 **[빌드] → [Realtime Database]** → **[데이터베이스 만들기]**
-2. 위치는 가까운 곳(예: `asia-southeast1` 싱가포르) 선택
-3. **테스트 모드로 시작** 선택 → 사용 설정
+### 🔒 교사 잠금 (방 개설 권한) — v1.6
+방을 열 때(`수업용` 클릭) **선생님 Google 계정으로 로그인**해야 해요. `window.QUIZKIZ_TEACHER_EMAIL`(기본 `westgadn@gmail.com`)이 아니면 방을 만들 수 없어요.
+- **서버(보안 규칙)에서 막아요**: `rooms/$pin` 전체 쓰기는 `auth.token.email == 'westgadn@gmail.com'`인 로그인만 허용 → 다른 사람이 마음대로 방을 만들어 Spark 무료 한도를 소모하지 못해요.
+- **학생은 로그인 없음**: 예전처럼 **방 번호(PIN) + 닉네임**만으로 참가해요. 규칙이 허용하는 학생 쓰기는 `players/$pid`(입장·닉네임 변경·로비 퇴장)와 `answers/$qIndex/$pid`(채점 전 1회 제출)뿐이에요. 점수·메타·퀴즈·방 삭제는 못 건드려요.
+- 교사 계정을 바꾸려면 `firebase-config.js`의 `QUIZKIZ_TEACHER_EMAIL`과 보안 규칙의 이메일(`database.rules.json`)을 함께 바꾸고 규칙을 다시 게시하세요.
 
-### ③ 규칙 설정 (수업용 공개 방)
-[Realtime Database] → **[규칙]** 탭에서 아래 내용으로 바꾸고 **[게시]**:
+### 보안 규칙 게시 (Realtime Database → 규칙)
+[Realtime Database] → **[규칙]** 탭에 `database.rules.json` 내용을 붙여넣고 **[게시]**:
 
-```json
-{
-  "rules": {
-    "rooms": {
-      "$pin": {
-        ".read": true,
-        ".write": true
-      }
-    }
-  }
-}
-```
+- 읽기(`.read: true`): PIN을 아는 사람은 방을 읽을 수 있어요(학생 입장·실시간 동기화에 필요).
+- 방 개설·진행(`rooms/$pin` `.write`): 교사 Google 계정만.
+- 학생 참가: 방(`meta`)이 있는 방에서만, `players/$pid` 생성은 `id=$pid`, 이름 1~20자, `joinedAt` 숫자, `score=0`, `correctCount=0`일 때만.
+- 학생 답안: 그 방에 입장한 `pid`만, 아직 채점(`correct`) 전일 때만, 채점 필드(`correct`/`partial`/`gained`/`ms`/`pos`/`move`/`boost`/`matchCorrect`/`matchTotal`) 없이.
 
-> 방 번호(PIN)를 아는 사람은 누구나 참여할 수 있는 수업용 규칙이에요. 학생 이름·전화번호 같은 개인 정보는 넣지 마세요.
-> 30일 뒤 자동 만료되는 테스트 모드 규칙을 쓴 경우라면, 위 규칙으로 바꿔 두면 계속 사용할 수 있어요.
+### 다른 Google 계정으로 새로 연결하려면
+① <https://console.firebase.google.com> → 프로젝트 추가 → ② Realtime Database 만들기(가까운 지역) → ③ 규칙 게시 → ④ 프로젝트 설정 → 내 앱 → 웹 앱 등록 → ⑤ `firebase-config.js`에 붙여넣기 → ⑥ Authentication → 로그인 방법 → Google 사용 설정 + 설정 → 승인된 도메인에 사이트 도메인 추가.
 
-### ④ 웹 앱 설정값 복사
-1. 왼쪽 위 **⚙️(프로젝트 설정)** → **[내 앱]** → `</>` (웹) 아이콘 클릭 → 앱 이름 입력 → **[앱 등록]**
-2. 나타나는 `firebaseConfig` 내용을 복사
-
-### ⑤ `firebase-config.js`에 붙여넣기
-`firebase-config.js` 파일을 열어 아래처럼 채우고 저장하세요. (`databaseURL` 꼭 포함!)
-
-```js
-window.FIREBASE_CONFIG = {
-  apiKey: "AIza...",
-  authDomain: "quizkiz.firebaseapp.com",
-  databaseURL: "https://quizkiz-default-rtdb.asia-southeast1.firebasedatabase.app",
-  projectId: "quizkiz",
-  storageBucket: "quizkiz.appspot.com",
-  messagingSenderId: "123456789012",
-  appId: "1:123456789012:web:abcdef1234567890"
-};
-```
-
-> `databaseURL`은 [Realtime Database] 화면 맨 위에 표시된 주소를 그대로 넣으면 돼요.
-
-### ⑥ 확인
-사이트를 다시 열면 상단 배지가 **🟢 실시간 연결됨** 으로 바뀌어요.
-이제 다른 기기(학생 태블릿·휴대폰)에서 링크/QR로 접속해도 PIN·입장·풀이·분포·해설·포디움·CSV가 실시간으로 동기화돼요.
-
-> 연결에 실패하면(오프라인 등) 자동으로 로컬 데모 모드로 실행돼요.
+> 연결에 실패하면(오프라인 등) 자동으로 로컬 데모 모드로 실행돼요. 로컬 데모 모드는 로그인 없이 예전처럼 바로 방이 열려요.
 
 ---
 
@@ -415,6 +388,9 @@ window.FIREBASE_CONFIG = {
 |---|---|
 | 상단에 `🧪 로컬 데모 모드`로 표시돼요 | `firebase-config.js`에 설정값이 없거나 비어 있어요. 위 3번 순서대로 붙여넣고 새로고침하세요. |
 | Firebase 연결에 실패해요 | `databaseURL`이 빠졌는지, [Realtime Database]를 만들었는지, 규칙을 게시했는지 확인하세요. |
+| 교사 화면에 `🔒 교사 확인`이 떠요 | v1.6 교사 잠금이에요. **[Google로 교사 로그인]** → `westgadn@gmail.com` 계정 선택. 다른 계정으로 로그인됐다면 [다른 Google 계정으로 로그인]을 누르세요. |
+| `auth/unauthorized-domain` 오류가 나요 | Firebase 콘솔 → Authentication → 설정 → 승인된 도메인에 지금 주소(`westgard-en.github.io` · `localhost`)가 있는지 확인하세요. |
+| 방을 만들었는데 학생이 못 들어와요 | 보안 규칙 게시 상태와 `quizkiz-class` 프로젝트의 `databaseURL`을 확인하세요. 방은 교사 탭이 열려 있을 때만 살아 있어요. |
 | 학생이 PIN으로 못 들어와요 | PIN 4자리 확인, 교사 창이 열려 있는지(방이 닫히면 못 들어와요), 닉네임 중복 여부를 확인하세요. |
 | 학생 화면이 안 바뀌어요 | 로컬 데모 모드는 **같은 브라우저의 일반 탭**끼리만 연결돼요. 시크릿 창·다른 기기는 Firebase 연결이 필요해요. |
 | QR이 안 보여요 | 인터넷이 없으면 QR 대신 링크 복사 버튼을 쓰세요. (링크는 항상 크게 표시돼요) |
@@ -427,6 +403,7 @@ window.FIREBASE_CONFIG = {
 ## 8. 데이터 · 안전 메모
 
 - 방 데이터(닉네임·답·점수)는 방이 열려 있는 동안만 실시간 DB(`rooms/PIN`)에 저장돼요. 교사가 방을 닫으면 지워져요.
-- 서버·로그인·개인정보 수집이 없어요. 학생에게는 이름 대신 **번호나 별명**을 권해요.
-- `firebase-config.js`의 웹 API 키는 Firebase 웹 앱에서 공개되는 식별자예요(비밀번호 아님). 보안은 Realtime Database 규칙으로 관리해요.
+- **방 개설·진행은 교사 Google 계정 로그인으로만 가능해요(v1.6)** — 서버 보안 규칙으로 강제돼요. 학생은 로그인·회원가입·앱 설치 없이 PIN+닉네임만으로 참가해요.
+- 학생에게는 이름 대신 **번호나 별명**을 권해요. 학급의 실제 이름·연락처는 넣지 마세요.
+- `firebase-config.js`의 웹 API 키는 Firebase 웹 앱에서 공개되는 식별자예요(비밀번호 아님). 보안은 Firebase Authentication + Realtime Database 규칙으로 관리해요.
 - 게임 모드(팀전·파워업 등)는 v1.5에서 추가됐어요. → 위 **[🎮 게임 모드 (v1.5)]** 참고.
