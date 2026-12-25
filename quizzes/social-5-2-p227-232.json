@@ -1,0 +1,355 @@
+{
+ "title": "초5 사회 5-2 — 2단원 총정리: 달라지는 시대, 변화하는 생활 모습 (227~232쪽)",
+ "description": "천재(김정인) 사회 5-2 — 2단원 주제 평가: 유교 문화가 발달한 조선(227~229쪽) ~ 새로운 사회를 향한 움직임(230~232쪽), 인쇄 227~232쪽, 15문항(발표형 없음)",
+ "grade": "초5",
+ "subject": "사회",
+ "difficulty": "보통",
+ "questions": [
+  {
+   "type": "choice",
+   "question": "조선이 한양을 수도로 정한 까닭으로 알맞은 것은?",
+   "options": [
+    "고구려의 수도였기 때문에",
+    "우리나라의 북쪽에 자리하기 때문에",
+    "산이 없고 넓은 평야가 펼쳐져 있기 때문에",
+    "바다로 둘러싸여 외적의 침입을 막기 쉬웠기 때문에",
+    "한강이 흐르고 바다가 가까워 물자를 운송하기 편리했기 때문에"
+   ],
+   "answerIndex": 4,
+   "timeLimit": 30,
+   "points": 1000,
+   "imageUrl": "",
+   "youtubeUrl": "",
+   "youtubeStart": 0,
+   "youtubeEnd": 0,
+   "explanation": "한양은 나라의 중심에 자리하고 있고, 산으로 둘러싸인 넓은 땅이 있어요. 한강이 흐르고 바다가 가까워 물자를 운송하기 편리해서 조선은 한양을 수도로 정했답니다.",
+   "explanationImageUrl": "",
+   "explanationYoutubeUrl": "",
+   "explanationYoutubeStart": 0,
+   "explanationYoutubeEnd": 0
+  },
+  {
+   "type": "ox",
+   "question": "조선은 일본, 여진과 항상 좋은 관계를 유지했습니다.",
+   "options": [
+    "O",
+    "X"
+   ],
+   "answerIndex": 1,
+   "timeLimit": 30,
+   "points": 1000,
+   "imageUrl": "",
+   "youtubeUrl": "",
+   "youtubeStart": 0,
+   "youtubeEnd": 0,
+   "explanation": "조선은 일본, 여진과 좋은 관계를 유지했지만, 이들이 국경을 침범해 소란을 피우면 강력하게 대응했어요. 일본 해적인 왜구의 침입이 계속되자 세종 때는 그들의 근거지인 쓰시마섬을 정벌했답니다.",
+   "explanationImageUrl": "",
+   "explanationYoutubeUrl": "",
+   "explanationYoutubeStart": 0,
+   "explanationYoutubeEnd": 0
+  },
+  {
+   "type": "choice",
+   "question": "서울 삼전도비와 관련된 전쟁에 대한 설명으로 알맞지 않은 것은?",
+   "options": [
+    "병자호란이라고 한다.",
+    "7년 동안 이어진 전쟁이다.",
+    "청이 조선을 침략한 전쟁이다.",
+    "전쟁 후 수많은 백성이 청에 끌려가 큰 고통을 겪었다.",
+    "조선은 남한산성에서 청의 군대에 맞서 싸웠으나, 결국 항복했다."
+   ],
+   "answerIndex": 1,
+   "timeLimit": 60,
+   "points": 1000,
+   "imageUrl": "",
+   "youtubeUrl": "",
+   "youtubeStart": 0,
+   "youtubeEnd": 0,
+   "explanation": "삼전도비는 병자호란에서 청이 승리한 내용을 기록한 비석으로, 서울특별시 송파구에 있어요. 병자호란은 청이 조선을 침략해 남한산성에서 맞서 싸웠지만 결국 항복한 전쟁이고, 7년 동안 이어졌다는 설명은 임진왜란에 대한 것이랍니다.",
+   "explanationImageUrl": "",
+   "explanationYoutubeUrl": "",
+   "explanationYoutubeStart": 0,
+   "explanationYoutubeEnd": 0
+  },
+  {
+   "type": "choice",
+   "question": "조선 시대의 신분에 대한 설명으로 알맞은 것은?",
+   "options": [
+    "상민은 주로 기와집에서 살았다.",
+    "천민은 나라에 세금을 냈으며 과거 시험을 볼 수 있었다.",
+    "중인은 대부분 노비로, 양반이나 나라의 재산으로 여겨졌다.",
+    "양반은 유교의 가르침을 공부해 관리가 되어 국역을 면제받았다.",
+    "신분을 선택할 수 있었고, 한번 선택한 신분은 절대 바꿀 수 없었다."
+   ],
+   "answerIndex": 3,
+   "timeLimit": 60,
+   "points": 1000,
+   "imageUrl": "",
+   "youtubeUrl": "",
+   "youtubeStart": 0,
+   "youtubeEnd": 0,
+   "explanation": "조선 시대의 양반은 유교의 가르침이 담긴 책을 공부해 관리가 되어 나랏일에 참여하면서 국역을 면제받았어요. 조선 시대 사람들은 태어나면서부터 부모의 신분을 이어받았기 때문에 신분을 스스로 고를 수 없었답니다.",
+   "explanationImageUrl": "",
+   "explanationYoutubeUrl": "",
+   "explanationYoutubeStart": 0,
+   "explanationYoutubeEnd": 0
+  },
+  {
+   "type": "short",
+   "question": "글을 모르는 백성들도 이해할 수 있도록 그림을 함께 실었고, 유교 예절을 실천한 사람들의 이야기를 담은 조선 전기의 책은 무엇일까요?",
+   "acceptedAnswers": [
+    "삼강행실도",
+    "삼강 행실도",
+    "《삼강행실도》"
+   ],
+   "timeLimit": 60,
+   "points": 1000,
+   "imageUrl": "",
+   "youtubeUrl": "",
+   "youtubeStart": 0,
+   "youtubeEnd": 0,
+   "explanation": "조선은 유교 예절을 실천한 사람들의 이야기를 담은 《삼강행실도》를 만들어 널리 알렸어요. 글을 모르는 백성들도 이해할 수 있도록 그림을 함께 실었답니다.",
+   "explanationImageUrl": "",
+   "explanationYoutubeUrl": "",
+   "explanationYoutubeStart": 0,
+   "explanationYoutubeEnd": 0
+  },
+  {
+   "type": "blank",
+   "question": "세종은 백성들이 쉽게 읽고 쓸 수 있는 글자인 ****, 스물여덟 글자를 만들었어요.",
+   "acceptedAnswers": [
+    "훈민정음",
+    "훈민 정음",
+    "《훈민정음》"
+   ],
+   "timeLimit": 30,
+   "points": 1000,
+   "imageUrl": "",
+   "youtubeUrl": "",
+   "youtubeStart": 0,
+   "youtubeEnd": 0,
+   "explanation": "세종은 백성들이 쉽게 읽고 쓸 수 있는 글자인 훈민정음을 만들었어요. 훈민정음은 우리말을 소리 나는 대로 적을 수 있어서 백성들이 쉽게 배울 수 있었답니다.",
+   "explanationImageUrl": "",
+   "explanationYoutubeUrl": "",
+   "explanationYoutubeStart": 0,
+   "explanationYoutubeEnd": 0
+  },
+  {
+   "type": "match",
+   "question": "조선 전기의 제도, 교육 기관, 과학 기구를 그 설명과 알맞게 이어 보세요.",
+   "pairs": [
+    {
+     "left": "《경국대전》",
+     "right": "오늘날의 헌법과 같은 조선의 기본 법전"
+    },
+    {
+     "left": "성균관",
+     "right": "오늘날의 대학교에 해당하는 교육 기관"
+    },
+    {
+     "left": "측우기",
+     "right": "비의 양을 측정하는 과학 기구"
+    },
+    {
+     "left": "앙부일구",
+     "right": "해의 그림자로 시각을 알 수 있는 과학 기구"
+    }
+   ],
+   "timeLimit": 60,
+   "points": 1000,
+   "imageUrl": "",
+   "youtubeUrl": "",
+   "youtubeStart": 0,
+   "youtubeEnd": 0,
+   "explanation": "《경국대전》은 오늘날의 헌법과 같은 조선의 기본 법전이고, 성균관은 오늘날의 대학교에 해당해요. 측우기는 비의 양을 측정하는 기구이고, 앙부일구는 해의 그림자로 시각을 알 수 있는 기구랍니다.",
+   "explanationImageUrl": "",
+   "explanationYoutubeUrl": "",
+   "explanationYoutubeStart": 0,
+   "explanationYoutubeEnd": 0
+  },
+  {
+   "type": "order",
+   "question": "세종이 《농사직설》을 편찬한 과정을 일어난 순서대로 나열하세요.",
+   "items": [
+    "물어본 내용을 정리함",
+    "정리한 내용으로 《농사직설》을 편찬함",
+    "세종이 지방관에게 경험 많은 농부를 찾아 농사법을 물어보게 함",
+    "농부들이 그 지역에 맞는 농사법을 알려 줌"
+   ],
+   "answerOrder": [
+    2,
+    3,
+    0,
+    1
+   ],
+   "timeLimit": 60,
+   "points": 1000,
+   "imageUrl": "",
+   "youtubeUrl": "",
+   "youtubeStart": 0,
+   "youtubeEnd": 0,
+   "explanation": "세종은 지방관에게 경험 많은 농부를 찾아 그 지역에 맞는 농사법을 물어보게 했어요. 농부들이 알려 준 내용을 정리해 우리나라 환경에 맞는 농사법을 담은 《농사직설》을 편찬했답니다.",
+   "explanationImageUrl": "",
+   "explanationYoutubeUrl": "",
+   "explanationYoutubeStart": 0,
+   "explanationYoutubeEnd": 0
+  },
+  {
+   "type": "choice",
+   "question": "영조와 정조가 펼친 탕평 정치에 대한 설명으로 알맞은 것은?",
+   "options": [
+    "특정 붕당에 치우치지 않고 인물을 고루 뽑아 쓰는 정치",
+    "농민들이 나라를 바로잡기 위해 일으킨 정치",
+    "서양 문물을 받아들여 새로운 학문을 연구한 정치",
+    "일본과 대등한 관계를 맺기 위해 펼친 외교 정책",
+    "전쟁에 대비하기 위해 군대를 새로 만든 제도"
+   ],
+   "answerIndex": 0,
+   "timeLimit": 30,
+   "points": 1000,
+   "imageUrl": "",
+   "youtubeUrl": "",
+   "youtubeStart": 0,
+   "youtubeEnd": 0,
+   "explanation": "탕평 정치는 특정 붕당에 치우치지 않고 인물을 고루 뽑아 쓰는 정치예요. 영조와 정조는 탕평 정치를 펼쳐 붕당 간의 대립을 줄이고 정치를 안정시키려고 노력했답니다.",
+   "explanationImageUrl": "",
+   "explanationYoutubeUrl": "",
+   "explanationYoutubeStart": 0,
+   "explanationYoutubeEnd": 0
+  },
+  {
+   "type": "choice",
+   "question": "정조가 새로운 정치를 펼치고자 건설했으며, 과학 기술뿐 아니라 예술적 가치도 인정받아 유네스코 세계 유산에 등재된 건축물은?",
+   "options": [
+    "경복궁",
+    "숭례문",
+    "수원 화성",
+    "흥인지문",
+    "남한산성"
+   ],
+   "answerIndex": 2,
+   "timeLimit": 30,
+   "points": 1000,
+   "imageUrl": "",
+   "youtubeUrl": "",
+   "youtubeStart": 0,
+   "youtubeEnd": 0,
+   "explanation": "정조는 새로운 정치를 펼치고자 수원 화성을 건설했어요. 수원 화성은 과학 기술뿐 아니라 예술적 가치도 인정받아 유네스코 세계 유산에 등재되었답니다.",
+   "explanationImageUrl": "",
+   "explanationYoutubeUrl": "",
+   "explanationYoutubeStart": 0,
+   "explanationYoutubeEnd": 0
+  },
+  {
+   "type": "blank",
+   "question": "조선 후기에는 서양 종교인 천주교가 **이라는 이름으로 전해졌어요.",
+   "acceptedAnswers": [
+    "서학",
+    "서 학"
+   ],
+   "timeLimit": 30,
+   "points": 1000,
+   "imageUrl": "",
+   "youtubeUrl": "",
+   "youtubeStart": 0,
+   "youtubeEnd": 0,
+   "explanation": "조선 후기에는 서양 종교인 천주교가 서학이라는 이름으로 전해졌어요. 또 우리 고유의 것을 지켜야 한다고 생각한 사람들은 동학을 만들었고, 동학은 전국 각지로 퍼져 나갔답니다.",
+   "explanationImageUrl": "",
+   "explanationYoutubeUrl": "",
+   "explanationYoutubeStart": 0,
+   "explanationYoutubeEnd": 0
+  },
+  {
+   "type": "short",
+   "question": "서재필을 중심으로 한 개화파 지식인들이 설립했으며, 정부의 잘잘못을 따지고 사회 문제를 토론하며 만민 공동회를 열기도 한 단체는?",
+   "acceptedAnswers": [
+    "독립협회",
+    "독립 협회"
+   ],
+   "timeLimit": 30,
+   "points": 1000,
+   "imageUrl": "",
+   "youtubeUrl": "",
+   "youtubeStart": 0,
+   "youtubeEnd": 0,
+   "explanation": "독립 협회는 서재필을 중심으로 한 개화파 지식인들이 설립한 단체예요. 정부의 잘잘못을 따지고 사회 문제를 토론했으며, 만민 공동회를 열기도 했답니다.",
+   "explanationImageUrl": "",
+   "explanationYoutubeUrl": "",
+   "explanationYoutubeStart": 0,
+   "explanationYoutubeEnd": 0
+  },
+  {
+   "type": "match",
+   "question": "조선 후기와 개항기의 인물, 사건, 제도를 그 내용과 알맞게 이어 보세요.",
+   "pairs": [
+    {
+     "left": "흥선 대원군",
+     "right": "척화비를 세워 서양과의 통상을 거부함"
+    },
+    {
+     "left": "강화도 조약",
+     "right": "일본에게 유리한 점이 많은 불평등 조약"
+    },
+    {
+     "left": "동학 농민 운동",
+     "right": "사발통문을 작성하고 외국 세력의 침략을 막고자 일어남"
+    },
+    {
+     "left": "갑오개혁",
+     "right": "신분제 폐지와 세금 제도 개혁을 추진함"
+    }
+   ],
+   "timeLimit": 60,
+   "points": 1000,
+   "imageUrl": "",
+   "youtubeUrl": "",
+   "youtubeStart": 0,
+   "youtubeEnd": 0,
+   "explanation": "흥선 대원군은 서양의 침략을 물리친 뒤 전국 각지에 척화비를 세우고 서양과의 통상을 거부했어요. 강화도 조약은 일본에게 유리한 점이 많은 불평등 조약이고, 동학 농민 운동은 사발통문을 작성한 동학의 지도자와 농민들이 일으켰어요. 갑신정변과 동학 농민 운동이 실패로 끝난 뒤 조선 정부는 신분제 폐지와 세금 제도 개혁을 담은 갑오개혁을 추진했답니다.",
+   "explanationImageUrl": "",
+   "explanationYoutubeUrl": "",
+   "explanationYoutubeStart": 0,
+   "explanationYoutubeEnd": 0
+  },
+  {
+   "type": "ox",
+   "question": "조선 후기에는 사람들의 생활 모습을 생동감 있게 그린 풍속화가 유행했고, 이름 없는 화가들이 그린 민화는 서민들에게 인기가 많았습니다.",
+   "options": [
+    "O",
+    "X"
+   ],
+   "answerIndex": 0,
+   "timeLimit": 30,
+   "points": 1000,
+   "imageUrl": "",
+   "youtubeUrl": "",
+   "youtubeStart": 0,
+   "youtubeEnd": 0,
+   "explanation": "조선 후기에는 김홍도의 《대장간》, 《벼 타작》처럼 사람들의 생활 모습을 생동감 있게 그린 풍속화가 유행했어요. 이름 없는 화가들이 그린 민화도 서민들에게 인기가 많았고, 판소리와 탈놀이, 한글 소설 같은 서민 문화가 발달했답니다.",
+   "explanationImageUrl": "",
+   "explanationYoutubeUrl": "",
+   "explanationYoutubeStart": 0,
+   "explanationYoutubeEnd": 0
+  },
+  {
+   "type": "ox",
+   "question": "조선 후기에는 신분 이동이 엄격히 금지되어 천민이 상민으로 신분을 올릴 수 없었습니다.",
+   "options": [
+    "O",
+    "X"
+   ],
+   "answerIndex": 1,
+   "timeLimit": 30,
+   "points": 1000,
+   "imageUrl": "",
+   "youtubeUrl": "",
+   "youtubeStart": 0,
+   "youtubeEnd": 0,
+   "explanation": "조선 후기에는 신분 이동이 많이 나타났어요. 상민으로 신분이 상승한 천민이 많아지면서 천민의 수가 줄어들었고, 가난한 양반 중에는 생활 수준이 상민과 비슷한 사람도 많았답니다.",
+   "explanationImageUrl": "",
+   "explanationYoutubeUrl": "",
+   "explanationYoutubeStart": 0,
+   "explanationYoutubeEnd": 0
+  }
+ ]
+}
