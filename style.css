@@ -1724,53 +1724,51 @@ body[data-screen="teacher"]:has(#teacher-root.has-team-board) #toast-root { bott
 /* 2) 발표 도우미 — click 이벤트로 동작 (touch-action: manipulation) */
 .present-helper { touch-action: manipulation; }
 
-/* 3) 조합형 인형 아바타 (avatars.js) */
-.qa { position: relative; display: inline-flex; align-items: flex-end; justify-content: center; flex: 0 0 auto; line-height: 0; vertical-align: middle; }
-.qa .qa-svg { width: 100%; height: 100%; display: block; overflow: visible; }
+/* 3) 귀여운 2D 캐릭터 아바타 12종 × 배경 링 10색 (avatars.js v1.8.1) */
+.qa { position: relative; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; line-height: 0; vertical-align: middle; }
+.qa-disc { border-radius: 50%; overflow: hidden; display: flex; align-items: center; justify-content: center; box-sizing: border-box; background: #fff; }
+.qa-img { width: 88%; height: 88%; object-fit: contain; display: block; pointer-events: none; user-select: none; -webkit-user-drag: none; }
+.qa .qa-disc { width: 100%; height: 100%; }
 .qa .qa-badge {
-  position: absolute; left: 50%; top: 0; transform: translate(-50%, -72%);
+  position: absolute; left: 50%; top: 0; transform: translate(-50%, -62%);
   background: #1b2340; color: #fff; font-size: 10.5px; font-weight: 900; line-height: 1.15;
   padding: 1px 5px; border-radius: 999px; white-space: nowrap; letter-spacing: -0.3px;
   border: 1.5px solid #fff; box-shadow: 0 2px 5px rgba(0, 0, 0, 0.35); pointer-events: none; z-index: 3;
 }
 .qa.qa-inline { vertical-align: middle; margin-right: 5px; width: auto; }
-.qa.qa-inline .qa-svg { width: auto; height: 100%; }
 .avatar-fallback { display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; color: #fff; font-weight: 900; font-size: 12px; flex: 0 0 auto; }
 .player-chip .qa { margin-right: 2px; }
 .td-name .qa { vertical-align: middle; }
 
-/* 학생 입장 화면 — 아바타 고르기 */
+/* 학생 입장 화면 — 캐릭터 12종 · 배경 링 10색 고르기 */
 .avatar-panel {
   margin: 6px 0 2px; padding: 12px; border-radius: 16px;
   border: 2px solid #cfd3ff; background: #f6f8ff; text-align: left;
 }
 .av-build-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; font-size: 14.5px; }
 .av-build-body { display: flex; gap: 12px; align-items: flex-start; }
-.av-preview { flex: 0 0 auto; padding: 8px; border-radius: 16px; background: #fff; box-shadow: var(--shadow-sm); }
-.av-parts { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
-.av-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
-.av-tab {
-  flex: 1 1 auto; min-height: 38px; padding: 4px 12px; border-radius: 999px;
-  border: 2px solid var(--line); background: #fff; font-weight: 900; font-size: 13.5px; color: var(--ink-2);
-}
-.av-tab.on { background: var(--primary); border-color: var(--primary); color: #fff; }
-.av-options {
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 6px;
-  max-height: 214px; overflow-y: auto; padding: 2px;
-}
+.av-preview { flex: 0 0 auto; padding: 8px 10px; border-radius: 16px; background: #fff; box-shadow: var(--shadow-sm); display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.av-preview-name { font-size: 12px; font-weight: 900; color: var(--ink-2); white-space: nowrap; }
+.av-parts { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 7px; }
+.av-section-label { font-size: 11.5px; font-weight: 900; color: var(--muted); }
+.av-chars { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }
 .av-opt {
   display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 2px;
   border-radius: 12px; border: 2px solid transparent; background: #fff; min-width: 0;
 }
 .av-opt.on { border-color: var(--primary); background: var(--primary-soft); box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.16); }
-.av-opt-av { width: 40px; height: 48px; display: block; }
-.av-opt-av .qa-svg { width: 100%; height: 100%; display: block; }
+.av-opt-av { width: 42px; height: 42px; display: block; }
+.av-opt-av .qa-disc { width: 100%; height: 100%; }
 .av-opt-name { font-size: 10.5px; font-weight: 800; color: var(--ink-2); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.av-swatch { width: 34px; height: 34px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 2px #dbe3f5; margin: 5px 0; display: block; }
+.av-colors { display: flex; flex-wrap: wrap; gap: 7px; padding: 2px; }
+.av-color { width: 34px; height: 34px; border-radius: 50%; border: 2px solid #fff; padding: 0; flex: 0 0 auto; cursor: pointer; }
+.av-color.on { outline: 3px solid var(--primary); outline-offset: 2px; transform: scale(1.06); }
 @media (max-width: 640px) {
   .av-build-body { flex-direction: column; align-items: stretch; }
   .av-preview { align-self: center; }
-  .av-options { grid-template-columns: repeat(4, minmax(0, 1fr)); max-height: 196px; }
+  .av-chars { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .av-opt-av { width: 46px; height: 46px; }
+  .av-color { width: 32px; height: 32px; }
 }
 
 /* 4) 교사 대기실 v1.8 설정 카드 — 로봇 얼굴 + 아바타 직접 고르기 */
@@ -1784,10 +1782,12 @@ body[data-screen="teacher"]:has(#teacher-root.has-team-board) #toast-root { bott
 .lv18-col .helper { margin-top: 6px; }
 .robot-face-row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 .robot-face-preview {
-  width: 68px; height: 68px; border-radius: 50%; display: grid; place-items: center;
+  width: 78px; height: 86px; border-radius: 20px; display: grid; place-items: center;
   background: radial-gradient(circle at 35% 30%, #fee2e2, #fecaca);
   border: 3px solid #fff; box-shadow: 0 4px 12px rgba(190, 30, 60, 0.22); overflow: hidden;
 }
+.robot-illus { display: inline-flex; align-items: flex-end; justify-content: center; flex: 0 0 auto; }
+.robot-illus img { width: 100%; height: 100%; object-fit: contain; display: block; pointer-events: none; user-select: none; -webkit-user-drag: none; }
 .robot-photo { display: inline-block; border-radius: 50%; overflow: hidden; border: 3px solid #fff; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.24); flex: 0 0 auto; }
 .robot-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .robot-face-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
@@ -1832,10 +1832,11 @@ body[data-screen="teacher"] #teacher-root.has-race-v18 { padding-bottom: 30px; }
   display: flex; flex-direction: column; align-items: center;
 }
 .rv-robot-head { filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.45)); animation: rvRobotBob 1.1s ease-in-out infinite; }
-.rv-robot-head .robot-svg, .rv-robot-head .robot-photo { border: 4px solid #fff; border-radius: 50%; }
-.rv-robot-head .robot-svg { background: radial-gradient(circle at 35% 30%, #fee2e2, #fecaca); padding: 4px; box-sizing: border-box; }
+.rv-robot-head .robot-photo { border: 4px solid #fff; border-radius: 50%; }
+.rv-robot-head .robot-illus { filter: drop-shadow(0 0 14px rgba(34, 211, 238, 0.45)); }
+.rv-robot-head .robot-illustrated, .rv-robot-head .robot-illus img { pointer-events: none; }
 .rv-robot::after {
-  content: ""; position: absolute; top: 112px; bottom: 0; left: 50%; width: 4px; transform: translateX(-50%);
+  content: ""; position: absolute; top: 152px; bottom: 0; left: 50%; width: 4px; transform: translateX(-50%);
   background: repeating-linear-gradient(180deg, rgba(255, 80, 80, 0.85) 0 10px, transparent 10px 18px);
   opacity: 0.85;
 }
@@ -1847,7 +1848,7 @@ body[data-screen="teacher"] #teacher-root.has-race-v18 { padding-bottom: 30px; }
 .rv-arena.spurt .rv-robot-head { animation-duration: 0.45s; }
 .rv-arena.spurt .rv-robot-label { background: #b91c1c; }
 
-.rv-lanes { display: flex; flex-direction: column; gap: 5px; position: relative; z-index: 2; padding-left: 118px; }
+.rv-lanes { display: flex; flex-direction: column; gap: 5px; position: relative; z-index: 2; padding-left: 136px; }
 .rv-empty { color: #cfe6ff; font-weight: 800; padding: 30px 10px; text-align: center; }
 .rv-lane { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .rv-rank { flex: 0 0 auto; width: 22px; text-align: center; color: #ffe27a; font-weight: 900; font-size: 12.5px; font-variant-numeric: tabular-nums; }
@@ -1959,25 +1960,34 @@ body[data-screen="teacher"] #teacher-root.has-race-v18 { padding-bottom: 30px; }
 .mini-count { font-size: 13px; font-weight: 800; color: var(--muted); }
 .mini-count b { color: #0e7490; font-size: 16px; }
 
-/* ① 코인 러너 */
+/* ① 코인 러너 — 「가시를 피해서」 이식 네온 아케이드 (v1.8.1) */
 .coin-runner { display: flex; flex-direction: column; gap: 8px; background: #fff; border-radius: 22px; padding: 10px; border: 1px solid var(--line); box-shadow: var(--shadow-sm); }
+.coin-runner.cr-arcade { background: linear-gradient(180deg, #0e1638, #0a1029); border-color: #1e2a5a; box-shadow: 0 14px 34px rgba(5, 10, 30, 0.45); }
 .cr-hud { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 2px 6px; }
 .cr-hud-coins { font-size: 20px; font-weight: 900; color: #92400e; }
 .cr-hud-coins b { font-size: 26px; color: #b45309; font-variant-numeric: tabular-nums; }
+.cr-arcade .cr-hud-coins { color: #fde68a; }
+.cr-arcade .cr-hud-coins b { color: #fde047; text-shadow: 0 2px 10px rgba(253, 224, 71, 0.5); }
+.cr-arcade .cr-hud-hint { color: #a5b4fc; }
 .cr-x2 { font-size: 12px; font-weight: 900; color: #fff; background: #f59e0b; padding: 1px 7px; border-radius: 999px; margin-left: 4px; }
 .cr-hud-hint { font-size: 13px; font-weight: 800; color: var(--muted); }
-.cr-stage { position: relative; border-radius: 16px; overflow: hidden; background: #dff1ff; }
-.coin-canvas { display: block; width: 100%; height: 240px; touch-action: manipulation; }
-@media (max-width: 640px) { .coin-canvas { height: 200px; } }
+.cr-stage { position: relative; border-radius: 18px; overflow: hidden; background: #0a0f2c; box-shadow: inset 0 0 0 2px rgba(103, 232, 249, 0.28), 0 10px 26px rgba(4, 10, 30, 0.45); touch-action: none; cursor: pointer; user-select: none; -webkit-user-select: none; }
+.coin-canvas { display: block; width: 100%; height: 320px; touch-action: none; }
+@media (max-width: 640px) { .coin-canvas { height: 250px; } }
 .cr-stun {
-  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
-  background: rgba(20, 16, 50, 0.62); color: #fff; text-align: center; padding: 10px;
+  position: absolute; left: 50%; top: 12px; transform: translateX(-50%);
+  display: flex; flex-direction: column; align-items: center; gap: 1px;
+  background: rgba(15, 12, 45, 0.84); border: 2px solid rgba(253, 224, 71, 0.6); border-radius: 16px;
+  padding: 8px 16px; color: #fff; text-align: center; pointer-events: none;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.42); max-width: 92%;
 }
 .cr-stun[hidden] { display: none; }
-.cr-stun b { font-size: 22px; font-weight: 900; }
-.cr-stun small { font-size: 13px; font-weight: 800; color: #fecaca; }
+.cr-stun b { font-size: 17px; font-weight: 900; color: #fde047; }
+.cr-stun small { font-size: 12px; font-weight: 800; color: #c7d2fe; }
 .cr-stars { font-size: 34px; animation: rvRobotBob 0.8s linear infinite; }
-.cr-foot { font-size: 13px; font-weight: 800; color: var(--ink-2); text-align: center; }
+.cr-foot { font-size: 12.5px; font-weight: 800; color: #c7d2fe; text-align: center; }
+.cr-arcade .cr-foot { color: #c7d2fe; }
+.cr-foot .cr-ic { color: #fb7185; font-weight: 900; }
 .cr-jump-btn {
   min-height: 56px; border-radius: 16px; border: 0; background: linear-gradient(180deg, #38bdf8, #0284c7); color: #fff;
   font-size: 18px; font-weight: 900; box-shadow: 0 5px 0 #075985; touch-action: manipulation;
@@ -2017,7 +2027,8 @@ body[data-screen="teacher"] #teacher-root.has-race-v18 { padding-bottom: 30px; }
 .race-badge.coin { background: #fde68a; color: #92400e; }
 .race-badge.shield { background: #dbeafe; color: #1e40af; }
 .race-badge.danger { background: #ffe4e6; color: #b91c1c; }
-.rs-robot { position: absolute; top: 50%; transform: translate(-50%, -50%); font-size: 16px; z-index: 1; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.3)); transition: left 0.5s; }
+.rs-robot { position: absolute; top: 50%; transform: translate(-50%, -50%); z-index: 1; display: inline-flex; align-items: center; justify-content: center; transition: left 0.5s; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35)); }
+.rs-robot img { width: 26px; height: 28px; object-fit: contain; display: block; }
 .rs-track { position: relative; height: 34px; border-radius: 999px; overflow: visible; background: linear-gradient(90deg, #cfe9ff 0%, #e8f7ff 55%, #ffe6a8 100%); }
 .rs-runner .qa-badge { font-size: 9px; padding: 0 4px; top: 2px; }
 
@@ -2060,9 +2071,11 @@ body[data-screen="teacher"] #teacher-root.has-race-v18 { padding-bottom: 30px; }
   .rv-rank { width: 18px; font-size: 11px; }
   .rv-tags { min-width: 48px; }
   .rv-posnum { min-width: 28px; font-size: 11px; }
-  .rv-robot-head .robot-svg, .rv-robot-head .robot-photo { width: 62px !important; height: 62px !important; }
-  .rv-robot::after { top: 66px; }
+  .rv-robot-head .robot-photo { width: 62px !important; height: 62px !important; }
+  .rv-robot-head .robot-illus { width: 64px !important; height: 78px !important; }
+  .rv-robot::after { top: 84px; }
   .rv-robot-label { font-size: 10px; padding: 1px 6px; }
+  .rv-lanes { padding-left: 86px; }
   .rv-qtext { font-size: 14px; }
   .lg-lane { min-height: 140px; }
   .lg-arrow { min-height: 64px; }
