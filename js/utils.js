@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════════════════════════
-   Quizkiz (퀴즈키즈) · js/utils.js  (v1.8.2 모듈 분리 · app.js에서 그대로 옮김 · v1.8.3 버전 표시)
+   Quizkiz (퀴즈키즈) · js/utils.js  (v1.8.2 모듈 분리 · app.js에서 그대로 옮김 · v1.8.4 버전 표시)
    ───────────────────────────────────────────────────────────────────
    · 공통 상수 · 유틸 · 채점 · 아바타 도우미 · YouTube/미디어
    · APP_VERSION·저장 키·기본 설정·학년/난이도·문제 유형 라벨·게임 모드 상수·샘플 퀴즈 폴백
@@ -14,7 +14,7 @@
 
 
 /* ───────────────────────── 상수 & 유틸 ───────────────────────── */
-const APP_VERSION = '1.8.3'; // Quizkiz v1.8.3 (v1.8.3: 반복 모드 전용 📲 QR 코드 · ?solo= 바로 입장)
+const APP_VERSION = '1.8.4'; // Quizkiz v1.8.4 (v1.8.4: 학생 화면 잠금 · 반복 모드 학생 전용 화면 · QR 섞기 옵션 sq/sc)
 const QUIZ_KEY = 'quizkiz.quiz.v1';
 const LIBRARY_KEY = 'quizkiz.library.v1';
 const LIBRARY_FAV_KEY = 'quizkiz.library.favorites.v1'; // v1.5: ★ 즐겨찾기 (퀴즈 ID 목록)
@@ -82,7 +82,7 @@ const SUBJECT_ORDER = ['사회', '과학', '국어', '수학', '영어', '기타
 const SUBJECT_KEYWORDS = ['사회', '과학', '국어', '수학', '영어'];
 
 // v1.5: 게임 모드 (교사 시작 화면에서 선택 · Firebase Spark 안전: 학생 답안당 1 write)
-const TEACHER_MODES = ['class', 'race', 'team'];
+const TEACHER_MODES = ['class', 'race', 'speed', 'team', 'solo']; // v1.8.4: 스피드 레이스(speed) · 반복 모드(solo) 추가
 const RACE_FINISH = 100; // 보물섬 도착 지점 (%) · 트랙은 0~100%
 const RACE_BOOSTER_TILES = [30, 60]; // 부스터 타일 위치 (%)
 const RACE_MAX_MOVE = 25; // 한 문제 최대 이동 (%)

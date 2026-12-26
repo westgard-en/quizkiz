@@ -15,6 +15,7 @@
 /* ═════════════════════════ 학생 ═════════════════════════ */
 function enterStudentJoin(prefillPin) {
   stopStudentTimer();
+  audio.setSilent(true); // v1.8.4: 학생 기기에서는 BGM·효과음 없이 깔끔하게 (교사 칠판 스피커만)
   audio.setBgmAllowed(false);
   showScreen('student');
   S.phase = 'join';
@@ -58,7 +59,6 @@ function renderStudentJoin(pinPrefill, namePrefill) {
     '<div id="stu-avatar-panel" class="avatar-panel" hidden></div>' +
     '<button class="btn primary xl block" type="submit" id="btn-join">입장하기 →</button>' +
     '</form>' +
-    '<div class="join-foot"><button type="button" class="btn ghost sm" data-go="home">← 홈으로</button></div>' +
     '</div></div>';
   const form = $('#stu-join-form');
   if (form) form.addEventListener('submit', function (e) { e.preventDefault(); joinStudent(); });
@@ -245,6 +245,7 @@ async function joinStudent() {
   S.podiumFxDone = false; S.roomClosedShown = false; S.sawPodium = false;
   S.draft = null; S.draftKey = '';
   sessionStorage.setItem(STUDENT_SESSION_KEY, JSON.stringify({ pin: pin, playerId: pid, name: S.name }));
+  audio.setSilent(true);
   audio.setBgmAllowed(false);
   syncRoomPinBar();
   if (S.unsub) { try { S.unsub(); } catch (e) {} }
@@ -254,6 +255,8 @@ async function joinStudent() {
 function leaveStudent(removeFromLobby) {
   stopStudentTimer();
   stopStudentMiniGames();
+  stopStudentPracticeTimer();
+  S.practice = null;
   if (S.unsub) { try { S.unsub(); } catch (e) {} S.unsub = null; }
   if (removeFromLobby && S.pin && S.playerId) {
     try { adapter.remove(S.pin, 'players/' + S.playerId); } catch (e) {}
@@ -366,6 +369,8 @@ function onStudentRoom(room) {
   }
   S.room = room;
   syncRoomPinBar();
+  // v1.8.4: 🔁 반복 모드 방(mode: 'solo') — 학생마다 자기 속도로 풀고 바로 정답·해설을 보는 전용 흐름
+  if (room.meta && room.meta.state === 'practice') { handleStudentPracticeRoom(room); return; }
   const meta = room.meta || {};
   const st = meta.state;
   const qIndex = meta.qIndex || 0;
@@ -388,22 +393,19 @@ function onStudentRoom(room) {
 function renderStudentView(room, st, qIndex) {
   stopStudentTimer();
   stopStudentMiniGames();
+  stopStudentPracticeTimer();
+  if (st !== 'practice') S.practice = null;
   const root = $('#student-root');
   if (!root) return;
   syncRoomPinBar();
   const meta = room.meta || {};
+  if (st === 'practice') { handleStudentPracticeRoom(room); return; }
   const smode = normalizeTeacherMode(meta.mode);
   const q = room.quiz && room.quiz.questions && room.quiz.questions[qIndex];
 
   if (st === 'lobby' || !q) {
+    // v1.8.4: 학생 대기실에는 나가기 버튼 없음 — 학생은 입장 → 풀기 → 결과 보기만 (상단 로고도 잠금)
     root.innerHTML = studentWaitingHTML(room);
-    const leaveBtn = $('#stu-leave');
-    if (leaveBtn) leaveBtn.addEventListener('click', async function () {
-      const ok = await confirmDialog({ title: '방에서 나갈까요?', message: '대기실에서 나가면 선생님 목록에서 사라져요.', okText: '나가기', cancelText: '남기' });
-      if (!ok) return;
-      leaveStudent(true);
-      renderStudentJoin('', S.lastName || '');
-    });
     return;
   }
 
@@ -481,11 +483,7 @@ function renderStudentView(room, st, qIndex) {
       const myIdx = ranking.findIndex(function (r) { return r.id === S.playerId; });
       if (myIdx >= 0 && myIdx < 3) launchConfetti();
     }
-    const doneBtn = $('#stu-done');
-    if (doneBtn) doneBtn.addEventListener('click', function () {
-      leaveStudent(false);
-      goHome();
-    });
+    // v1.8.4: 최종 결과 화면에는 홈으로 버튼 없음 — 안내 문구만 보여 줘요
     return;
   }
 
@@ -513,6 +511,10 @@ function studentWaitingHTML(room) {
     gameNote = '<div class="wait-game" id="stu-wait-game">⚡ 팀 파워업 모드' + (t ? (' · 내 팀 ' + teamBadgeHTML(t) + ' ' + esc(t.name)) : '') + '</div>';
   } else if (mode === 'race') {
     gameNote = '<div class="wait-game" id="stu-wait-game">🤖 로봇탈출 레이스 모드 — 정답을 맞히면 코인 러너로 부스터를 모아요!</div>';
+  } else if (mode === 'speed') {
+    gameNote = '<div class="wait-game" id="stu-wait-game">🏴‍☠️ 스피드 레이스 모드 — 정답을 맞히면 보물섬 트랙을 앞으로!</div>';
+  } else if (mode === 'solo') {
+    gameNote = '<div class="wait-game" id="stu-wait-game">🔁 반복 모드 — 선생님이 시작하면 각자 자기 속도로 풀고 바로 정답·해설을 확인해요!</div>';
   }
   return '<div class="student-wrap"><div class="card waiting-card">' +
     '<div class="wait-emoji" aria-hidden="true">🎉</div>' +
@@ -523,7 +525,6 @@ function studentWaitingHTML(room) {
     '<div class="waiting-dots" aria-hidden="true"><i></i><i></i><i></i></div>' +
     '<p class="wait-msg">선생님이 시작하면 문제가 나타나요.<br>잠깐만 기다려 주세요!</p>' +
     '<div class="wait-count">🙋 함께 기다리는 친구 <b data-stu-players>' + count + '</b>명</div>' +
-    '<button type="button" class="btn ghost sm" id="stu-leave">나가기</button>' +
     '</div></div>';
 }
 
@@ -539,7 +540,7 @@ function studentIntroHTML(room, q, qIndex) {
     chip +
     '<span class="score-pill">⭐ <b data-my-score>' + fmtNum(me.score || 0) + '</b>점</span>' +
     '</div>' +
-    studentGameBarHTML(room) +
+    studentGameBarHTML(room) + studentSpeedBarHTML(room) +
     '<div class="intro-banner">' + (isPresent ? '💬 발표 · 토의 문제 · 👀 선생님 설명을 들어 보세요!' : '⏸ 설명 시간 · 👀 선생님 설명을 들어 보세요!') + '</div>' +
     questionCardHTML(q, true) +
     '<div id="answer-area" data-answer-area>' + answerAreaHTML(q, { interactive: true, disabled: true, locked: true, mode: 'student' }) + '</div>' +
@@ -582,7 +583,7 @@ function studentPresentHTML(room, q, qIndex) {
     chip +
     '<span class="score-pill">⭐ <b data-my-score>' + fmtNum(me.score || 0) + '</b>점</span>' +
     '</div>' +
-    studentGameBarHTML(room) +
+    studentGameBarHTML(room) + studentSpeedBarHTML(room) +
     questionCardHTML(q, true) +
     '<div id="answer-area" data-answer-area>' + presentBannerHTML(q, { mode: 'student' }) + '</div>' +
     '<div id="stu-status"><div class="wait-banner talk">💬 정답이나 점수가 없는 문제예요. 선생님이 다음으로 넘기면 이어져요.</div></div>' +
@@ -605,7 +606,7 @@ function studentQuestionHTML(room, q, qIndex, mine, draft) {
     chip +
     '<span class="score-pill">⭐ <b data-my-score>' + fmtNum(me.score || 0) + '</b>점</span>' +
     '</div>' +
-    studentGameBarHTML(room) +
+    studentGameBarHTML(room) + studentSpeedBarHTML(room) +
     timerHTML() +
     questionCardHTML(q, true) +
     '<div id="answer-area" data-answer-area>' + answerAreaHTML(q, studentAnswerOpts(q, mine, draft)) + '</div>' +
@@ -631,7 +632,7 @@ function studentRaceQuestionHTML(room, q, qIndex, mine, draft) {
     typePillHTML(q) + chip +
     '<span class="score-pill">⭐ <b data-my-score>' + fmtNum(me.score || 0) + '</b>점</span>' +
     '</div>' +
-    studentGameBarHTML(room) +
+    studentGameBarHTML(room) + studentSpeedBarHTML(room) +
     timerHTML() +
     questionCardHTML(q, true) +
     '<div id="answer-area" data-answer-area>' + answerAreaHTML(q, studentAnswerOpts(q, mine, draft)) + '</div>' +
@@ -732,7 +733,7 @@ function studentFeedbackHTML(room, q, qIndex, withExplanation) {
   const scorable = qs.filter(isScorable).length || room.meta.total || 0;
 
   const chip = studentRankChipHTML(room, false);
-  const topRow = (chip ? '<div class="stu-top">' + chip + '</div>' : '') + studentGameBarHTML(room);
+  const topRow = (chip ? '<div class="stu-top">' + chip + '</div>' : '') + studentGameBarHTML(room) + studentSpeedBarHTML(room);
 
   if (q.type === 'present') {
     const hero = '<div class="feedback-hero talk">' +
@@ -838,7 +839,7 @@ function studentFinalHTML(room) {
     '</div>' +
     gameResult +
     '<div class="card top3-card"><h3>🏆 오늘의 1·2·3등</h3><ol class="top3-list">' + (top3 || '<li>참가자가 없어요</li>') + '</ol></div>' +
-    '<div class="stage-actions center"><button type="button" class="btn primary" id="stu-done">확인! 홈으로</button></div>' +
+    '<div class="final-done-note" id="stu-final-note" role="status">수업이 끝났어요! 화면을 닫거나 선생님의 안내를 기다려 주세요</div>' +
     '</div>';
 }
 
@@ -847,6 +848,11 @@ function patchStudentDynamic(room) {
   if (!root || !room || !room.meta) return;
   const meta = room.meta;
   updateStudentGameBars(room); // v1.5: 팀 점수판 · 레이스 진행 바 실시간 갱신 (모든 단계)
+  // v1.8.4: 🏴‍☠️ 스피드 레이스(보물섬) 학생 스트립 실시간 갱신
+  if (normalizeTeacherMode(meta.mode) === 'speed') {
+    const spEl = root.querySelector('#stu-race-strip');
+    if (spEl) spEl.innerHTML = studentSpeedStripInnerHTML(room);
+  }
   if (meta.state === 'lobby') {
     const el = root.querySelector('[data-stu-players]');
     if (el) el.textContent = String(Object.keys(room.players || {}).length);
@@ -961,6 +967,19 @@ function handleAnswerSubmit(scope) {
     submitStudentAnswer(payload);
     return;
   }
+  if (scope === 'practice') {
+    // v1.8.4: 🔁 반복 모드 방 — 즉시 채점 피드백
+    const P = S.practice;
+    if (!P || P.phase !== 'question') return;
+    const q = practiceCurrentQuestion();
+    if (!q) return;
+    if (P.questionEndsAt - Date.now() <= 0) { answerPracticeTimeout(); return; }
+    const d = practiceDraftFor(q);
+    const payload = buildAnswerPayload(q, d, $('#student-root'));
+    if (!payload) return;
+    submitPracticePayload(payload);
+    return;
+  }
   if (scope === 'solo') {
     if (SO.phase !== 'question') return;
     const q = SO.questions[SO.idx];
@@ -986,6 +1005,15 @@ function handleAnswerAreaClick(e) {
     const item = leftEl || rightEl;
     if (item.disabled || item.getAttribute('disabled') !== null) return true;
     if (studentRoot) {
+      // v1.8.4: 🔁 반복 모드 방 — 선잇기 선택
+      if (isStudentPractice()) {
+        const P = S.practice; const q = practiceCurrentQuestion();
+        if (!P || P.phase !== 'question' || !q || q.type !== 'match') return true;
+        const d = practiceDraftFor(q);
+        applyMatchPick(d, q, leftEl ? Number(leftEl.dataset.leftIndex) : null, rightEl ? Number(rightEl.dataset.rightIndex) : null);
+        refreshPracticeAnswerArea();
+        return true;
+      }
       const room = S.room;
       if (!room || !room.meta || room.meta.state !== 'question') return true;
       const qIndex = room.meta.qIndex;
@@ -1013,6 +1041,15 @@ function handleAnswerAreaClick(e) {
     if (orderEl.disabled || orderEl.getAttribute('disabled') !== null) return true;
     const idx = Number(orderEl.dataset.itemIndex);
     if (studentRoot) {
+      // v1.8.4: 🔁 반복 모드 방 — 순서형 선택
+      if (isStudentPractice()) {
+        const P = S.practice; const q = practiceCurrentQuestion();
+        if (!P || P.phase !== 'question' || !q || q.type !== 'order') return true;
+        const d = practiceDraftFor(q);
+        d.order = toggleSequence(d.order, idx);
+        refreshPracticeAnswerArea();
+        return true;
+      }
       const room = S.room;
       if (!room || !room.meta || room.meta.state !== 'question') return true;
       const qIndex = room.meta.qIndex;
@@ -1038,7 +1075,7 @@ function handleAnswerAreaClick(e) {
 
   if (submitEl) {
     if (submitEl.disabled) return true;
-    handleAnswerSubmit(studentRoot ? 'student' : 'solo');
+    handleAnswerSubmit(studentRoot ? (isStudentPractice() ? 'practice' : 'student') : 'solo');
     return true;
   }
   return false;
@@ -1084,4 +1121,277 @@ async function submitStudentAnswer(payload) {
     if (S.room) renderStudentView(S.room, S.room.meta.state, S.room.meta.qIndex);
   }
   S.answering = false;
+}
+/* ═════════════════════════ v1.8.4: 🔁 반복 모드 방(mode: 'solo') 학생 풀이 ═════════════════════════ */
+// 교사가 수업하기 → 반복 모드로 연 방에서 학생이 자기 속도로 풀고 바로 정답·해설을 봐요.
+function isStudentPractice() {
+  return !!(S.practice && S.room && S.room.meta && S.room.meta.state === 'practice' && currentScreen === 'student');
+}
+function practiceCurrentQuestion() {
+  const P = S.practice;
+  return (P && P.questions && P.questions[P.idx]) || null;
+}
+function stopStudentPracticeTimer() {
+  const P = S.practice;
+  if (P && P.timerId) { clearInterval(P.timerId); P.timerId = null; }
+}
+function initStudentPractice(room, key) {
+  stopStudentPracticeTimer();
+  const qs = (room.quiz && room.quiz.questions) || [];
+  const me = (room.players && room.players[S.playerId]) || {};
+  const graded = me.answers || {};
+  const rawMap = room.answers || {};
+  const records = [];
+  let score = 0, correctCount = 0, combo = 0, maxCombo = 0;
+  for (let i = 0; i < qs.length; i++) {
+    let rec = graded[i] || null;
+    if (!rec) {
+      const raw = rawMap[i] && rawMap[i][S.playerId];
+      if (raw && (raw.correct === undefined || raw.correct === null)) rec = practiceGradeAnswer(qs[i], raw, records.slice());
+      else break;
+    }
+    if (!rec) break;
+    records.push(rec);
+    score += Number(rec.gained) || 0;
+    if (rec.correct) { correctCount++; combo++; maxCombo = Math.max(maxCombo, combo); } else combo = 0;
+  }
+  S.practice = {
+    key: key, questions: qs, idx: records.length, records: records,
+    score: score, correctCount: correctCount, combo: 0, maxCombo: maxCombo,
+    phase: records.length >= qs.length ? 'done' : 'question',
+    draft: null, lastAnswered: records.length ? records[records.length - 1] : null,
+    qStartedAt: 0, questionEndsAt: 0, timerId: null, lastTickSec: null,
+  };
+}
+function handleStudentPracticeRoom(room) {
+  const meta = room.meta || {};
+  const key = String(meta.practiceStartedAt || 'p');
+  if (!S.practice || S.practice.key !== key) {
+    initStudentPractice(room, key);
+    if (S.practice.phase === 'question') beginPracticeQuestion();
+    else renderStudentPractice();
+    return;
+  }
+  // 이미 다 푼 친구는 우리 반 순위만 조용히 최신으로 갱신해요 (문제 화면은 건드리지 않음)
+  if (S.practice.phase === 'done') {
+    const box = $('#practice-final-rank');
+    if (box) box.innerHTML = practiceRankListHTML(room);
+  }
+}
+function beginPracticeQuestion() {
+  const P = S.practice;
+  if (!P) return;
+  stopStudentPracticeTimer();
+  P.phase = 'question';
+  P.draft = null;
+  P.lastTickSec = null;
+  P.qStartedAt = Date.now();
+  const q = P.questions[P.idx];
+  const limitMs = ((q && q.timeLimit ? q.timeLimit : 30) * 1000);
+  P.questionEndsAt = P.qStartedAt + limitMs;
+  renderStudentPractice();
+  updateTimerUI($('#student-root'), P.questionEndsAt - Date.now(), limitMs);
+  P.timerId = setInterval(practiceTick, 100);
+}
+function practiceTick() {
+  const P = S.practice;
+  if (!P || P.phase !== 'question') { stopStudentPracticeTimer(); return; }
+  const q = P.questions[P.idx];
+  if (!q) { stopStudentPracticeTimer(); return; }
+  const limitMs = (q.timeLimit || 30) * 1000;
+  const remain = P.questionEndsAt - Date.now();
+  updateTimerUI($('#student-root'), remain, limitMs);
+  const sec = Math.ceil(Math.max(0, remain) / 1000);
+  if (sec <= 5 && sec > 0 && sec !== P.lastTickSec) { P.lastTickSec = sec; audio.sfx('tick'); }
+  if (remain <= 0) answerPracticeTimeout();
+}
+function practiceDraftFor(q) {
+  const P = S.practice;
+  if (!P.draft) P.draft = { match: null, matchActive: null, order: [], text: '' };
+  if (q && q.type === 'match') {
+    const n = (q.pairs || []).length;
+    if (!Array.isArray(P.draft.match) || P.draft.match.length !== n) {
+      P.draft.match = new Array(n).fill(null);
+      P.draft.matchActive = null;
+    }
+  }
+  return P.draft;
+}
+function refreshPracticeAnswerArea() {
+  const root = $('#student-root');
+  const P = S.practice;
+  if (!root || !P || P.phase !== 'question') return;
+  const q = P.questions[P.idx];
+  if (!q || q.type === 'choice' || q.type === 'ox') return;
+  const area = root.querySelector('#answer-area');
+  if (!area) return;
+  const d = practiceDraftFor(q);
+  area.innerHTML = answerAreaHTML(q, { interactive: true, mode: 'solo', match: d.match, matchActive: d.matchActive, order: d.order, text: d.text });
+  drawMatchLines(root);
+}
+function answerPracticeChoice(choice) { submitPracticePayload({ choice: choice }); }
+function submitPracticePayload(payload) {
+  const P = S.practice;
+  if (!P || P.phase !== 'question') return;
+  const q = P.questions[P.idx];
+  if (!q || !payload) return;
+  if (P.questionEndsAt && Date.now() > P.questionEndsAt) { answerPracticeTimeout(); return; }
+  const limitMs = (q.timeLimit || 30) * 1000;
+  const elapsed = Math.max(0, Math.min(limitMs, Date.now() - P.qStartedAt));
+  practiceFinishAnswer(q, payload, elapsed, false);
+}
+function answerPracticeTimeout() {
+  const P = S.practice;
+  if (!P || P.phase !== 'question') return;
+  const q = P.questions[P.idx];
+  if (!q) return;
+  practiceFinishAnswer(q, {}, (q.timeLimit || 30) * 1000, true);
+}
+function practiceFinishAnswer(q, payload, elapsed, timeout) {
+  const P = S.practice;
+  if (!P || P.phase !== 'question') return;
+  stopStudentPracticeTimer();
+  const qIndex = P.idx;
+  // ⚠️ 서버(Firebase) 보안 규칙: 학생은 채점 필드(correct·partial·gained·ms·pos·move·boost·matchCorrect·matchTotal)를 보낼 수 없어요.
+  //    → 채점 전 답안 + elapsed(풀이 시간)만 보내고, 채점은 학생 화면(즉시 피드백)과 교사 화면(점수·순위)이 같은 함수로 해요.
+  const raw = Object.assign({}, timeout ? {} : payload, { elapsed: elapsed, at: Date.now(), name: S.name });
+  if (timeout) raw.timeout = true;
+  const rec = practiceGradeAnswer(q, raw, P.records.slice());
+  P.records.push(rec);
+  P.lastAnswered = rec;
+  P.score += Number(rec.gained) || 0;
+  if (rec.correct) { P.correctCount += 1; P.combo = (P.combo || 0) + 1; P.maxCombo = Math.max(P.maxCombo || 0, P.combo); } else P.combo = 0;
+  P.phase = 'feedback';
+  audio.sfx(rec.partial ? 'pop' : (rec.correct ? 'correct' : 'wrong'));
+  renderStudentPractice();
+  try {
+    const pr = adapter.set(S.pin, 'answers/' + qIndex + '/' + S.playerId, raw);
+    if (pr && pr.catch) pr.catch(function (e) { console.warn('반복 모드 답안 전송 실패', e); });
+  } catch (e) { console.warn('반복 모드 답안 전송 실패', e); }
+}
+function practiceNext() {
+  const P = S.practice;
+  if (!P || P.phase !== 'feedback') return;
+  if (P.idx + 1 < P.questions.length) { P.idx += 1; beginPracticeQuestion(); }
+  else { P.phase = 'done'; stopStudentPracticeTimer(); renderStudentPractice(); }
+}
+function practiceRankListHTML(room) {
+  const ranking = computeRanking(room && room.players);
+  if (!ranking.length) return '<li class="empty-state">아직 기록이 없어요.</li>';
+  return ranking.slice(0, 10).map(function (r, i) {
+    const medal = i === 0 ? '🥇' : (i === 1 ? '🥈' : (i === 2 ? '🥉' : (i + 1)));
+    const me = r.id === S.playerId;
+    return '<li class="practice-rank-row' + (me ? ' mine' : '') + '" data-rank-pid="' + esc(r.id) + '">' +
+      '<span class="pr-rank">' + medal + '</span>' +
+      '<span class="pr-name">' + esc(r.name) + (me ? ' <small>(나)</small>' : '') + '</span>' +
+      '<span class="pr-score"><b>' + fmtNum(r.score) + '</b>점</span></li>';
+  }).join('');
+}
+function renderStudentPractice() {
+  const root = $('#student-root');
+  const P = S.practice;
+  if (!root || !P) return;
+  if (P.phase === 'question') { renderStudentPracticeQuestion(root); return; }
+  if (P.phase === 'feedback') { renderStudentPracticeFeedback(root); return; }
+  renderStudentPracticeDone(root);
+}
+function renderStudentPracticeQuestion(root) {
+  const P = S.practice;
+  const q = P.questions[P.idx];
+  const d = practiceDraftFor(q);
+  root.innerHTML = '<div class="student-stage stage-practice-student" id="student-practice">' +
+    '<div class="stu-top">' +
+    '<span class="stage-pill">🔁 반복 모드 · 문제 <b>' + (P.idx + 1) + '</b> / ' + P.questions.length + '</span>' +
+    typePillHTML(q) +
+    '<span class="score-pill">⭐ <b data-practice-score>' + fmtNum(P.score) + '</b>점</span>' +
+    '</div>' +
+    timerHTML() +
+    questionCardHTML(q, true) +
+    '<div id="answer-area" data-answer-area>' + answerAreaHTML(q, { interactive: true, mode: 'solo', match: d.match, matchActive: d.matchActive, order: d.order, text: d.text }) + '</div>' +
+    '<div id="stu-status"><div class="wait-banner">' + studentAnswerHint(q) + ' · 내 속도대로 풀어요!</div></div>' +
+    '</div>';
+  bindBrokenImages(root);
+  drawMatchLines(root);
+}
+function renderStudentPracticeFeedback(root) {
+  const P = S.practice;
+  const q = P.questions[P.idx];
+  const fb = P.lastAnswered || { correct: false, timeout: true, total: 0, base: 0, bonus: 0 };
+  const isLast = P.idx + 1 >= P.questions.length;
+  let cls = 'wrong', emoji = '😅', title = '아쉬워요!', sub = '정답은 "' + correctAnswerLabel(q) + '"';
+  let partialBadge = '';
+  const partialMatch = q.type === 'match' && !fb.timeout && isPartialRecord(q, fb);
+  if (fb.correct) {
+    cls = 'correct'; emoji = '🎉'; title = '정답! +' + fmtNum(fb.total) + '점';
+    sub = '기본 ' + fmtNum(fb.base) + '점' + (fb.bonus ? ' + 🔥 콤보 ' + fmtNum(fb.bonus) + '점' : '') + ' · 총점 ' + fmtNum(P.score) + '점';
+  } else if (fb.timeout) {
+    cls = 'timeout'; emoji = '⏰'; title = '시간 초과!';
+    sub = '정답은 "' + correctAnswerLabel(q) + '"';
+  } else if (partialMatch) {
+    const st = matchPairStats(q, fb);
+    const cp = (fb.matchCorrect != null) ? Number(fb.matchCorrect) : st.correct;
+    const tp = (fb.matchTotal != null) ? Number(fb.matchTotal) : st.total;
+    cls = 'partial'; emoji = '🔗'; title = cp + '/' + tp + '쌍 정답!';
+    sub = '총점 ' + fmtNum(P.score) + '점';
+    partialBadge = '<div class="fb-partial-badge" data-partial-badge>' + cp + '/' + tp + '쌍 정답 · +' + fmtNum(fb.total) + '점 (부분 점수)</div>';
+  } else {
+    const isChoiceType = q.type === 'choice' || q.type === 'ox';
+    sub = (isChoiceType ? '정답은 "' : '내 답: "' + formatAnswerText(q, fb) + '" · 정답은 "') + correctAnswerLabel(q) + '"';
+  }
+  const matchReview = (q.type === 'match' && !fb.timeout) ? matchReviewHTML(q, fb) : '';
+  root.innerHTML =
+    '<div class="student-stage stage-practice-feedback stage-solo-feedback">' +
+    '<div class="stage-bar">' +
+    '<div class="stage-left"><span class="stage-pill">🔁 문제 <b>' + (P.idx + 1) + '</b> / ' + P.questions.length + '</span>' + typePillHTML(q) + '</div>' +
+    '<div class="stage-left"><span class="score-pill">⭐ <b>' + fmtNum(P.score) + '</b>점</span></div>' +
+    '</div>' +
+    '<div class="feedback-hero ' + cls + '">' +
+    '<div class="fb-emoji" aria-hidden="true">' + emoji + '</div>' +
+    '<div class="fb-title">' + esc(title) + '</div>' +
+    (partialBadge || (fb.correct ? '<div class="fb-points">' + esc(sub) + '</div>' : '<div class="fb-sub">' + esc(sub) + '</div>')) +
+    (partialBadge ? '<div class="fb-sub">' + esc(sub) + '</div>' : '') +
+    '</div>' +
+    matchReview +
+    explanationCardHTML(q) +
+    '<div class="stage-actions center"><button type="button" class="btn primary xl" id="btn-practice-next">' + (isLast ? '결과 보기 🏁' : '다음 문제 →') + '</button></div>' +
+    '</div>';
+  bindBrokenImages(root);
+  const nb = $('#btn-practice-next');
+  if (nb) nb.addEventListener('click', practiceNext);
+}
+function renderStudentPracticeDone(root) {
+  const P = S.practice;
+  const total = P.questions.length;
+  const scorable = P.questions.filter(isScorable).length;
+  const accuracy = scorable ? Math.round(P.correctCount / scorable * 100) : 0;
+  root.innerHTML = '<div class="student-stage stage-practice-done">' +
+    '<div class="final-hero">' +
+    '<div class="final-emoji" aria-hidden="true">🏁</div>' +
+    '<div class="final-title">모든 문제를 풀었어요!</div>' +
+    '<div class="final-score-big">' + fmtNum(P.score) + '점</div>' +
+    '<div class="result-stats">정답 ' + P.correctCount + '/' + scorable + ' · 정답률 ' + accuracy + '% · 최고 콤보 ' + P.maxCombo + '연속</div>' +
+    '</div>' +
+    '<div class="card practice-final-rank-card"><div class="card-head-row"><h3>🏆 우리 반 순위</h3><span class="pill-soft">' + total + '문제</span></div>' +
+    '<ol class="practice-rank-list" id="practice-final-rank">' + practiceRankListHTML(S.room) + '</ol></div>' +
+    '<div class="final-done-note" id="stu-practice-note" role="status">모든 문제를 풀었어요! 선생님의 안내를 기다려 주세요</div>' +
+    '</div>';
+}
+
+
+/* ── v1.8.4: 🏴‍☠️ 스피드 레이스(보물섬) 학생 스트립 — race-mode.js의 computeRaceState를 그대로 사용 ── */
+function studentSpeedBarHTML(room) {
+  if (!room || !room.meta || normalizeTeacherMode(room.meta.mode) !== 'speed') return '';
+  if (!Object.keys(room.players || {}).length) return '';
+  return '<div class="stu-game-bar"><div class="race-strip-student speed-strip-student" id="stu-race-strip">' + studentSpeedStripInnerHTML(room) + '</div></div>';
+}
+function studentSpeedStripInnerHTML(room) {
+  const rs = computeRaceState(room);
+  const myIdx = rs.ranking.findIndex(function (r) { return r.id === S.playerId; });
+  const me = myIdx >= 0 ? rs.ranking[myIdx] : { pos: 0 };
+  const pos = clamp(me.pos || 0, 0, RACE_FINISH);
+  return '<div class="rs-head"><span class="rs-title">🏴‍☠️ 스피드 레이스</span>' +
+    '<span class="rs-pos">' + pos + '% · ' + (myIdx >= 0 ? (myIdx + 1) + '위' : '-') + '</span></div>' +
+    '<div class="rs-track"><div class="rs-fill" style="width:' + pos + '%"></div>' +
+    '<span class="race-flag" aria-hidden="true">🏴‍☠️</span>' +
+    '<span class="rs-runner" style="left:calc((100% - 34px) * ' + (pos / 100).toFixed(3) + ')">' + avatarBadgeHTML(playerAvatarOf(room, S.playerId), S.name, 30) + '</span></div>';
 }

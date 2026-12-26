@@ -121,6 +121,8 @@ const audio = (function () {
 
   let ctx = null, master = null, bgmBus = null, delay = null, noiseBuf = null;
   let level = 2, unlocked = false, bgmAllowed = true, playing = false;
+  // v1.8.4: 학생 화면(실시간 수업 · ?solo= 학생 공유)은 기기 소리를 완전히 죽여요 (교사 칠판 스피커만)
+  let silent = false;
   let timer = null, nextTime = 0, stepIdx = 0;
   let trackIdx = pickRandomTrackIndex(-1); // v1.7: 첫 화면에 보여 줄 곡 (start 때 새 랜덤 곡)
 
@@ -216,7 +218,7 @@ const audio = (function () {
     }
   }
   function start() {
-    if (playing || level === 0 || !bgmAllowed) return;
+    if (playing || level === 0 || !bgmAllowed || silent) return;
     if (!ensure()) return;
     resume();
     playing = true;
@@ -237,7 +239,7 @@ const audio = (function () {
     if (!ensure()) return;
     unlocked = true;
     resume();
-    if (level > 0 && bgmAllowed && !playing) start();
+    if (level > 0 && bgmAllowed && !playing && !silent) start();
   }
   function setLevel(lv) {
     level = clamp(Number(lv) || 0, 0, 4);
@@ -248,8 +250,15 @@ const audio = (function () {
   function setBgmAllowed(allow) {
     bgmAllowed = !!allow;
     if (!bgmAllowed) stop();
-    else if (unlocked && level > 0) start();
+    else if (unlocked && level > 0 && !silent) start();
   }
+  // v1.8.4: 학생 기기 무음 모드 — BGM·효과음 모두 재생하지 않아요
+  function setSilent(v) {
+    silent = !!v;
+    if (silent) stop();
+    else if (unlocked && level > 0 && bgmAllowed && !playing) start();
+  }
+  function isSilent() { return silent; }
   // v1.7: ⏭ 다음 곡 — 직전 곡을 피해 랜덤으로 (꺼져 있어도 곡 표시는 바뀌어요)
   function next() {
     setTrack(pickRandomTrackIndex(trackIdx), true);
@@ -266,7 +275,7 @@ const audio = (function () {
   function label() { return bgmTrackLabel(trackIdx); }
   function isEnabled() { return level > 0; }
   function sfx(kind) {
-    if (level === 0) return;
+    if (level === 0 || silent) return;
     if (!ensure()) return;
     unlocked = true;
     resume();
@@ -293,7 +302,7 @@ const audio = (function () {
     else if (kind === 'shatter') seq([[91, 0, 0.05, 'square', 0.07], [84, 0.04, 0.06, 'square', 0.07], [77, 0.09, 0.07, 'square', 0.07], [64, 0.16, 0.28, 'sawtooth', 0.09]]);
   }
   return {
-    unlock: unlock, setLevel: setLevel, setBgmAllowed: setBgmAllowed, sfx: sfx,
+    unlock: unlock, setLevel: setLevel, setBgmAllowed: setBgmAllowed, setSilent: setSilent, isSilent: isSilent, sfx: sfx,
     next: next, newRound: newRound, currentTrack: currentTrack, label: label, isEnabled: isEnabled,
   };
 })();

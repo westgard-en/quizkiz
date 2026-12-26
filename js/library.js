@@ -92,6 +92,14 @@ function syncBgmPill() {
   }
   const lab = $('#bgm-track-label');
   if (lab) lab.textContent = audio.label();
+  syncPickerBgmRow();
+}
+// v1.8.4: 수업하기 모드 선택 화면의 배경음악 ON/OFF · 곡 표시 갱신
+function syncPickerBgmRow() {
+  const btn = document.querySelector('#picker-bgm-toggle');
+  if (btn) btn.textContent = audio.isEnabled() ? '🔊 ON' : '🔇 OFF';
+  const tr = document.querySelector('#picker-bgm-track');
+  if (tr) tr.textContent = audio.label();
 }
 function toggleBgm() {
   audio.unlock();
@@ -105,7 +113,13 @@ function toggleBgm() {
   }
   syncBgmPill();
 }
-function settingsCardHTML() {
+function settingsCardHTML(opts) {
+  const o = opts || {};
+  // v1.8.4: 반복 모드 교사 미리보기에서는 「하단 실시간 1~5등 랭킹」이 실시간 수업 전용 설정임을 표시해요
+  const liveTag = o.solo ? ' <span class="setting-tag">실시간 수업 전용</span>' : '';
+  const liveDesc = o.solo
+    ? '실시간 수업 중 교사 화면 맨 아래에 실시간 1~5등을 띄워요 · 혼자 반복에는 쓰이지 않아요'
+    : '수업 중 교사 화면 맨 아래에 실시간 1~5등을 띄워요 (기본 켜짐)';
   return '<div class="card-head"><h3>⚙️ 기본 설정</h3><span class="hint">문제를 풀기 전에 적용되고 자동 저장돼요</span></div>' +
     '<div class="setting-row">' +
     '<div class="setting-text"><b>문제 순서 섞기</b><span>문제가 나오는 순서를 무작위로 바꿔요</span></div>' +
@@ -116,17 +130,28 @@ function settingsCardHTML() {
     '<label class="switch"><input type="checkbox" data-toggle="shuffleOptions" aria-label="답안지 섞기"><span class="switch-slider"></span></label>' +
     '</div>' +
     '<div class="setting-row">' +
-    '<div class="setting-text"><b>하단 실시간 1~5등 랭킹 표시</b><span>수업 중 교사 화면 맨 아래에 실시간 1~5등을 띄워요 (기본 켜짐)</span></div>' +
+    '<div class="setting-text"><b>하단 실시간 1~5등 랭킹 표시' + liveTag + '</b><span>' + liveDesc + '</span></div>' +
     '<label class="switch"><input type="checkbox" data-toggle="liveTop5" aria-label="하단 실시간 1~5등 랭킹 표시"><span class="switch-slider"></span></label>' +
     '</div>' +
+    // v1.8.4: 수업하기 모드 선택 화면 — 배경음악 ON/OFF · 곡(⏭ 다음 곡) · 볼륨
+    (o.picker
+      ? '<div class="setting-row" id="picker-bgm-row">' +
+        '<div class="setting-text"><b>배경음악</b><span>교사 칠판 스피커에서만 재생돼요 · 학생 기기에서는 소리가 나지 않아요</span></div>' +
+        '<div class="bgm-setup-row">' +
+        '<button type="button" class="btn soft sm" id="picker-bgm-toggle" aria-label="배경음악 ON/OFF">' + (audio.isEnabled() ? '🔊 ON' : '🔇 OFF') + '</button>' +
+        '<button type="button" class="btn ghost sm" id="picker-bgm-next" aria-label="다음 곡">⏭ 다음 곡</button>' +
+        '<span class="bgm-setup-track" id="picker-bgm-track">' + esc(audio.label()) + '</span>' +
+        '</div>' +
+        '</div>'
+      : '') +
     '<div class="setting-row">' +
     '<div class="setting-text"><b>배경음악 볼륨</b><span>0(끔)은 배경음악·효과음이 모두 꺼져요 · 1~4는 소리 크기 (상단 🎵에서 랜덤 10곡 · ⏭ 다음 곡)</span></div>' +
     '<div class="volume-control" data-volume-control role="group" aria-label="배경음악 볼륨"></div>' +
     '</div>';
 }
-function mountSettings(container) {
+function mountSettings(container, opts) {
   if (!container) return;
-  container.innerHTML = settingsCardHTML();
+  container.innerHTML = settingsCardHTML(opts);
   renderVolumeControls();
   syncSettingsUI();
 }

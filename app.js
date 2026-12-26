@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════════════════════════
-   Quizkiz (퀴즈키즈) · app.js  (Version 1.8.3) — 진입점(상태 · 라우터 · 전역 이벤트 · 부트 · 공개 API)
+   Quizkiz (퀴즈키즈) · app.js  (Version 1.8.4) — 진입점(상태 · 라우터 · 전역 이벤트 · 부트 · 공개 API)
    ───────────────────────────────────────────────────────────────────
    · 홈 / 수업용(교사 진행) / 학생 참가 / 반복 모드 / 문제 편집기
    · v1.1: 2단계 문제 흐름(intro 설명 시간 → question 풀이), 상단 PIN 바,
@@ -32,6 +32,9 @@
      QR 이미지 저장(CORS 실패 시 새 탭 안내) · Esc/배경 클릭 닫기 · 보관함 전용 퀴즈는 친절 안내) ·
      ?solo=<저장소 퀴즈 id> 바로 입장 — 홈을 거치지 않고 반복 모드 즉시 진입(발표형 자동 제외 ·
      보관함에 자동 저장 후 활성 퀴즈로 · 없는 id면 안내 토스트 후 홈 · TOP 10 랭킹 기존과 동일)
+   · v1.8.4: 실시간 수업 학생 화면 홈 버튼·이탈 경로 제거(입장·대기·풀이·피드백·미니게임·최종 결과 · 로고 클릭 잠금),
+     반복 모드(?solo=) 학생 전용 모드(SO.studentShareMode — 시작·진행·피드백·결과에서 관리자성 설정·QR·홈 숨김 ·
+     교사 QR 모달에 「문제 순서 섞기 &sq=1 · 답안지 섞기 &sc=1」 옵션 · 학생에게 자동 적용 · 교사 미리보기는 그대로)
    · 실시간 동기화: Firebase Realtime Database(설정 시) 또는
      로컬 데모 모드(BroadcastChannel + localStorage)
    · Web Audio 5단계 배경음악 + 효과음, CSV(UTF-8 BOM), 포디움·컨페티
@@ -56,6 +59,7 @@ const T = {
   autoRevealKey: null, busy: false, qrTimer: null, rankingOpen: false,
   gateOpen: false, authBusy: false, // v1.6: 교사 Google 로그인 게이트 상태
   gateDenied: false, // v1.8: Google 로그인은 됐지만 서버 규칙이 거절한 경우(선생님 계정 아님)
+  pickedMode: 'class', authUser: null, // v1.8.4: 수업하기 모드 선택 화면 상태
   robotFace: null, // v1.8: 교사 사진 로봇 얼굴 DataURL — 이 기기 localStorage에만 저장(서버 전송 없음)
   raceFxKey: '', raceFxTimer: null,
 };
@@ -70,6 +74,7 @@ const S = {
   avatar: null, avatarDraft: null, avatarChooseKnown: false,
   miniTimer: null, miniKey: '', miniDoneKey: '', miniLocal: null, coinGame: null, laserGame: null,
   leaderNote: '',
+  practice: null, // v1.8.4: 🔁 반복 모드 방(mode: 'solo') 학생 풀이 상태
 };
 
 // 반복 모드
@@ -80,6 +85,9 @@ const SO = {
   lastAnswered: null, draft: null,
   // v1.8: 우리 반 TOP 10 랭킹
   nickname: '', leader: { quizKey: '', rows: [], error: '', local: true, submitted: false, unsub: null, loading: false },
+  // v1.8.4: ?solo= 링크·QR로 들어온 학생 전용 모드 · 교사 QR 옵션(sq/sc)
+  studentShareMode: false, shareOpts: { shuffleQuestions: false, shuffleOptions: false },
+  qrOpts: { sq: false, sc: false }, qrDataSrc: '',
 };
 
 // 편집기
@@ -177,6 +185,8 @@ function showScreen(name) {
   currentScreen = name;
   $$('.screen').forEach(function (s) { s.classList.toggle('active', s.id === 'screen-' + name); });
   document.body.dataset.screen = name;
+  // v1.8.4: 학생 화면(실시간 수업 · ?solo= 학생 공유)에서는 상단 BGM·볼륨 컨트롤을 숨겨요 (교사 화면은 그대로)
+  document.body.classList.toggle('student-locked', name === 'student' || (name === 'solo' && SO.studentShareMode));
   window.scrollTo(0, 0);
   if (name !== 'teacher') dismissPresentOverlay();
   syncRoomPinBar();
@@ -216,6 +226,7 @@ async function leaveCurrentScreen(next) {
     flushEditorSave();
   }
   if (currentScreen === 'solo') stopSoloTimer();
+  audio.setSilent(false);
   audio.setBgmAllowed(true);
   return true;
 }
@@ -223,7 +234,9 @@ async function leaveCurrentScreen(next) {
 function goHome() {
   stopTeacherTimer();
   stopStudentTimer();
+  if (typeof stopStudentPracticeTimer === 'function') stopStudentPracticeTimer();
   stopSoloTimer();
+  audio.setSilent(false);
   audio.setBgmAllowed(true);
   showScreen('home');
   renderHome();
@@ -285,6 +298,8 @@ function bindGlobalEvents() {
     if (goBtn) { handleGo(goBtn.dataset.go); return; }
 
     if (e.target.closest('#btn-solo-reveal')) { soloRevealPresent(); return; }
+    // v1.8.4: 학생 공유 모드의 「처음부터 다시 풀기」
+    if (e.target.closest('[data-solo-restart]')) { restartSoloFromStart(); return; }
     // v1.8.3: 반복 모드 화면 상단(시작 · 진행 · 피드백 헤더)의 📲 QR 버튼
     if (e.target.closest('[data-solo-qr]')) { openSoloQrForCurrent(); return; }
 
@@ -296,6 +311,9 @@ function bindGlobalEvents() {
     // v1.7: 상단 BGM 알약 — ON/OFF 토글 · ⏭ 다음 곡
     if (e.target.closest('#bgm-toggle')) { toggleBgm(); return; }
     if (e.target.closest('#bgm-next')) { audio.unlock(); audio.next(); syncBgmPill(); return; }
+    // v1.8.4: 수업하기 모드 선택 화면 기본 설정의 배경음악 ON/OFF · ⏭ 다음 곡
+    if (e.target.closest('#picker-bgm-toggle')) { toggleBgm(); return; }
+    if (e.target.closest('#picker-bgm-next')) { audio.unlock(); audio.next(); syncBgmPill(); return; }
 
     const thumb = e.target.closest('.yt-thumb');
     if (thumb) {
@@ -315,7 +333,11 @@ function bindGlobalEvents() {
     if (tile && !tile.disabled) {
       const choice = Number(tile.dataset.choice);
       if (tile.closest('#solo-root')) { answerSolo(choice); return; }
-      if (tile.closest('#student-root')) { submitStudentAnswer({ choice: choice }); return; }
+      if (tile.closest('#student-root')) {
+        // v1.8.4: 🔁 반복 모드 방 — 즉시 채점 피드백
+        if (isStudentPractice()) { answerPracticeChoice(choice); return; }
+        submitStudentAnswer({ choice: choice }); return;
+      }
     }
 
     // v1.2: 선잇기 · 순서형 · 주관식 제출
@@ -330,6 +352,14 @@ function bindGlobalEvents() {
     const soloRoot = t.closest('#solo-root');
     const root = stuRoot || soloRoot;
     if (!root) return;
+    // v1.8.4: 🔁 반복 모드 방 — 주관식 입력은 연습 초안에 저장
+    if (stuRoot && isStudentPractice()) {
+      const pq = practiceCurrentQuestion();
+      if (pq && (pq.type === 'short' || pq.type === 'blank')) { const d = practiceDraftFor(pq); d.text = t.value; }
+      const pbtn = root.querySelector('#btn-answer-submit');
+      if (pbtn) pbtn.disabled = !t.value.trim();
+      return;
+    }
     const q = stuRoot
       ? (S.room && S.room.meta && S.room.quiz ? S.room.quiz.questions[S.room.meta.qIndex] : null)
       : SO.questions[SO.idx];
@@ -349,7 +379,7 @@ function bindGlobalEvents() {
     if (!stuRoot && !soloRoot) return;
     e.preventDefault();
     const btn = (stuRoot || soloRoot).querySelector('#btn-answer-submit');
-    if (btn && !btn.disabled) handleAnswerSubmit(soloRoot ? 'solo' : 'student');
+    if (btn && !btn.disabled) handleAnswerSubmit(soloRoot ? 'solo' : (stuRoot && isStudentPractice() ? 'practice' : 'student'));
   });
 
   document.addEventListener('change', function (e) {
@@ -357,9 +387,12 @@ function bindGlobalEvents() {
     if (tg) { setSetting(tg.dataset.toggle, tg.checked); }
   });
 
-  // 홈으로(브랜드)
+  // 홈으로(브랜드) — v1.8.4: 실시간 수업 학생 화면 · 학생 공유 반복 모드에서는 홈 이동을 막아요
   const brand = $('#brand-btn');
-  if (brand) brand.addEventListener('click', function () { handleGo('home'); });
+  if (brand) brand.addEventListener('click', function () {
+    if (isStudentLockedScreen()) { toast(studentLockedMessage()); return; }
+    handleGo('home');
+  });
 
   // 편집기 정적 요소
   const quizTitle = $('#editor-quiz-title');
@@ -440,9 +473,21 @@ function bindGlobalEvents() {
   });
 }
 
+// v1.8.4: 학생 화면 잠금 — ?join=PIN · ?pin=PIN · 홈의 「학생 참가」로 들어온 학생 모드 전체
+// (상단 Quizkiz 로고를 눌러도 홈으로 나가지 못해요 · 교사 화면은 그대로)
+function isStudentLockedScreen() {
+  if (currentScreen === 'student') return true;
+  if (currentScreen === 'solo' && SO.studentShareMode) return true;
+  return false;
+}
+function studentLockedMessage() {
+  if (currentScreen === 'solo') return '반복 학습 중에는 나갈 수 없어요.';
+  return '수업 중에는 나갈 수 없어요.';
+}
+
 function handleUrlJoin() {
   const params = new URLSearchParams(location.search);
-  const pin = String(params.get('join') || '').replace(/\D/g, '');
+  const pin = String(params.get('join') || params.get('pin') || '').replace(/\D/g, '');
   if (/^\d{4,6}$/.test(pin)) enterStudentJoin(pin);
 }
 
@@ -632,6 +677,10 @@ window.Quizkiz = {
   findRepoQuizForQuiz: findRepoQuizForQuiz,
   buildSoloDirectUrl: buildSoloDirectUrl,
   soloParamFromUrl: soloParamFromUrl,
+  // v1.8.4: 반복 모드 QR 섞기 옵션 · 학생 공유 모드
+  soloQrUrlWithOpts: soloQrUrlWithOpts,
+  soloShareParamsFromUrl: soloShareParamsFromUrl,
+  practiceGradeAnswer: practiceGradeAnswer,
   version: APP_VERSION,
 };
 

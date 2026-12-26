@@ -67,12 +67,13 @@ function top5BarHTML(room) {
 function stageBottomBarHTML(room) {
   const mode = normalizeTeacherMode(room && room.meta && room.meta.mode);
   if (mode === 'race') return raceTrackHTML(room);
+  if (mode === 'speed') return raceTrackHTML(room); // v1.8.4: 🏴‍☠️ 스피드 레이스 (보물섬 트랙)
   if (mode === 'team') return teamScoreboardHTML(room, 'teacher');
   return top5BarHTML(room);
 }
 function stageBarIdFor(room) {
   const mode = normalizeTeacherMode(room && room.meta && room.meta.mode);
-  return (mode === 'race') ? 'race-track' : ((mode === 'team') ? 'team-scoreboard' : 'top5-bar');
+  return (mode === 'race' || mode === 'speed') ? 'race-track' : ((mode === 'team') ? 'team-scoreboard' : 'top5-bar');
 }
 function ensureTop5Bar(room) {
   const root = $('#teacher-root');
@@ -150,6 +151,7 @@ async function enterTeacher() {
   await adapterReady;
   T.rankingOpen = false;
   showScreen('teacher');
+  audio.setSilent(false);
   audio.setBgmAllowed(true);
   stopTeacherTimer();
   PH.allowRepeat = true;
@@ -186,44 +188,129 @@ async function enterTeacher() {
     }
   }
 
+  // v1.8.4: 교사도 갈 수 있는 홈 버튼이 있는 모드 선택 화면을 먼저 보여 줘요 (방은 [방 열기] 때 만들어요)
+  T.authUser = authUser;
   if (!state.quiz.questions.length) {
     toast('퀴즈에 문제가 없어요. 편집기에서 문제를 추가해 주세요.');
     goHome();
     return;
   }
-  const pin = await generatePin();
-  const hostId = 'h_' + uid();
-  const room = {
-    meta: {
-      pin: pin, hostId: hostId, quizTitle: state.quiz.title || '퀴즈',
-      state: 'lobby', qIndex: 0, total: state.quiz.questions.length,
-      mode: 'class', teamSeed: 0, // v1.5: 수업용(기본) / race / team — 대기실에서 선택
-      questionStartedAt: 0, questionEndsAt: 0,
-      createdAt: Date.now(), updatedAt: Date.now(),
-    },
-    quiz: { title: state.quiz.title || '퀴즈', questions: [] },
-    players: {},
-    answers: {},
-  };
-  try {
-    await adapter.create(pin, room);
-  } catch (e) {
-    // v1.8: 서버 보안 규칙이 방 개설을 거절한 경우 → 선생님 계정 안내 (이메일은 노출하지 않아요)
-    if (adapterMode === 'firebase' && isPermissionDeniedError(e)) {
-      T.gateOpen = true;
-      T.gateDenied = true;
-      renderTeacherGate(authUser);
-      return;
-    }
-    console.error(e);
-    toast('방을 만들지 못했어요. 잠시 후 다시 시도해 주세요.');
-    goHome();
+  T.pickedMode = normalizeTeacherMode(T.pickedMode || 'class');
+  renderTeacherModePicker();
+}
+
+/* ── v1.8.4: 수업하기 ① 모드 선택 + 기본 설정 화면 → [방 열기] ── */
+const TEACHER_PICKER_MODES = [
+  { id: 'class', ico: '🏫', name: '일반 수업', sub: '설명 → 풀이 → 해설 → 시상식', note: '🏫 일반 수업 — 설명 시간 → 카운트다운 풀이 → 정답 분포 → 해설 → 시상식. 발표형 문제도 그대로 진행해요.' },
+  { id: 'race', ico: '🤖', name: '로봇탈출 레이스', sub: '로봇 추격 · 코인 러너 · 레이저', note: '🤖 로봇탈출 레이스 — 경보 → 3·2·1 → 바로 출발! 정답 보너스 🪙 코인 러너(8초) · ⚡ 3레인 레이저 피하기 · 하위 20% 역전 보상.' },
+  { id: 'speed', ico: '🏴‍☠️', name: '스피드 레이스', sub: '보물섬 트랙 · 정답 → 전진', note: '🏴‍☠️ 스피드 레이스 — 정답을 맞히면 보물섬 트랙을 앞으로! 30%·60% 부스터 타일 ×2 · 매 3문제 뒤처진 절반 자동 부스터.' },
+  { id: 'team', ico: '⚡', name: '팀 파워업', sub: '2~4팀 협동 · 2배·방어막·역전', note: '⚡ 팀 파워업 — 2~4팀으로 나눠 정답을 모아요. 연속 2문제 ⚡2배, 연속 3문제 🛡방어막, 매 3문제 뒤처진 팀 🚀역전 부스트(2×)!' },
+  { id: 'solo', ico: '🔁', name: '반복 모드', sub: '학생 개별 속도 · 즉시 정답·해설', note: '🔁 반복 모드 — 학생마다 자기 속도로 풀고 바로 정답·해설을 확인해요. 교사 화면에서 누가 몇 문제 풀었는지·점수·순위(TOP 10)를 실시간으로 봐요. (발표형 자동 제외)' },
+];
+
+function teacherPickerModeNote(mode) {
+  const info = quizModeInfo(state.quiz.questions, mode);
+  const found = TEACHER_PICKER_MODES.find(function (m) { return m.id === mode; }) || TEACHER_PICKER_MODES[0];
+  return found.note + (mode === 'class' ? '' : (info.presentCount > 0 ? (' 💬 발표형 ' + info.presentCount + '문제 자동 제외 → ' + info.actual + '문제 진행') : (' 💬 ' + info.actual + '문제 진행')));
+}
+
+function renderTeacherModePicker() {
+  const root = $('#teacher-root');
+  if (!root) return;
+  const quiz = state.quiz;
+  const mode = normalizeTeacherMode(T.pickedMode);
+  T.pickedMode = mode;
+  const qCount = quiz.questions.length;
+  const info = quizModeInfo(quiz.questions, mode);
+  const modeCards = TEACHER_PICKER_MODES.map(function (m) {
+    const on = mode === m.id;
+    return '<button type="button" class="picker-mode-card' + (on ? ' active' : '') + '" data-picker-mode="' + m.id + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
+      '<span class="pm-ico" aria-hidden="true">' + m.ico + '</span>' +
+      '<span class="pm-body"><b>' + m.name + '</b><small>' + m.sub + '</small></span>' +
+      '</button>';
+  }).join('');
+  const presentLine = (mode === 'class')
+    ? (qCount + '문제 (발표형 포함)')
+    : (info.presentCount > 0 ? (qCount + '문제 중 발표형 ' + info.presentCount + '문제 자동 제외 → ' + info.actual + '문제 진행') : (info.actual + '문제 진행'));
+  root.innerHTML =
+    '<div class="teacher-picker" id="teacher-picker">' +
+    '<div class="picker-head">' +
+    '<span class="stage-pill">🏫 수업하기 · 모드 선택 · 기본 설정</span>' +
+    '<h2>어떤 모드로 수업할까요?</h2>' +
+    '<p class="muted">현재 퀴즈 <b>' + esc(quiz.title || '제목 없음') + '</b> · ' + esc(presentLine) + '</p>' +
+    '</div>' +
+    '<div class="card picker-card">' +
+    '<div class="card-head"><h3>① 모드 선택</h3><span class="hint">방을 열기 전에 모드와 기본 설정을 정해요</span></div>' +
+    '<div class="picker-mode-grid" role="group" aria-label="수업 모드 선택">' + modeCards + '</div>' +
+    '<div class="picker-mode-note" id="picker-mode-note">' + esc(teacherPickerModeNote(mode)) + '</div>' +
+    '</div>' +
+    '<div class="picker-settings-head"><h3>② 기본 설정</h3><span class="hint">문제 순서 섞기 · 답안지 섞기 · 배경음악 · 하단 1~5등</span></div>' +
+    '<div id="picker-settings" class="settings-card"></div>' +
+    '<div class="picker-actions">' +
+    '<button type="button" class="btn ghost" data-go="home">← 홈</button>' +
+    '<button type="button" class="btn primary xl" id="btn-open-room">방 열기 →</button>' +
+    '</div>' +
+    '</div>';
+  mountSettings($('#picker-settings'), { picker: true });
+  $$('[data-picker-mode]', root).forEach(function (b) {
+    b.addEventListener('click', function () {
+      T.pickedMode = normalizeTeacherMode(b.dataset.pickerMode);
+      audio.sfx('pop');
+      renderTeacherModePicker();
+    });
+  });
+  const openBtn = $('#btn-open-room');
+  if (openBtn) openBtn.addEventListener('click', openTeacherRoom);
+}
+
+async function openTeacherRoom() {
+  if (T.busy) return;
+  if (!state.quiz.questions.length) {
+    toast('퀴즈에 문제가 없어요. 편집기에서 문제를 추가해 주세요.');
     return;
   }
-  T.pin = pin; T.hostId = hostId; T.viewKey = ''; T.processed = {}; T.inFlight = new Set();
-  T.room = room;
-  sessionStorage.setItem(TEACHER_SESSION_KEY, JSON.stringify({ pin: pin, hostId: hostId }));
-  subscribeTeacher();
+  T.busy = true;
+  const mode = normalizeTeacherMode(T.pickedMode);
+  try {
+    const pin = await generatePin();
+    const hostId = 'h_' + uid();
+    const room = {
+      meta: {
+        pin: pin, hostId: hostId, quizTitle: state.quiz.title || '퀴즈',
+        state: 'lobby', qIndex: 0, total: state.quiz.questions.length,
+        mode: mode, teamSeed: 0,
+        // v1.8.4: 교사가 고른 섞기 설정을 방 meta에 저장 → 접속한 모든 학생에게 똑같이 적용
+        shuffleQuestions: !!settings.shuffleQuestions, shuffleOptions: !!settings.shuffleOptions,
+        avatarChoose: false,
+        questionStartedAt: 0, questionEndsAt: 0,
+        createdAt: Date.now(), updatedAt: Date.now(),
+      },
+      quiz: { title: state.quiz.title || '퀴즈', questions: [] },
+      players: {},
+      answers: {},
+    };
+    try {
+      await adapter.create(pin, room);
+    } catch (e) {
+      // v1.8: 서버 보안 규칙이 방 개설을 거절한 경우 → 선생님 계정 안내 (이메일은 노출하지 않아요)
+      if (adapterMode === 'firebase' && isPermissionDeniedError(e)) {
+        T.gateOpen = true;
+        T.gateDenied = true;
+        renderTeacherGate(T.authUser || null);
+        return;
+      }
+      console.error(e);
+      toast('방을 만들지 못했어요. 잠시 후 다시 시도해 주세요.');
+      goHome();
+      return;
+    }
+    T.pin = pin; T.hostId = hostId; T.viewKey = ''; T.processed = {}; T.inFlight = new Set();
+    T.room = room;
+    sessionStorage.setItem(TEACHER_SESSION_KEY, JSON.stringify({ pin: pin, hostId: hostId }));
+    subscribeTeacher();
+  } finally {
+    T.busy = false;
+  }
 }
 
 async function generatePin() {
@@ -244,6 +331,8 @@ function subscribeTeacher() {
     T.room = room;
     // v1.8: 레이스 미니게임(코인) 중에도 채점을 이어 가요
     if (room.meta && (room.meta.state === 'question' || (room.meta.state === 'minigame' && room.meta.miniKind === 'coin'))) processNewAnswers(room);
+    // v1.8.4: 🔁 반복 모드 방 — 학생들이 제출한 답안을 교사 화면이 대신 채점해 점수·순위를 실시간 반영
+    if (room.meta && room.meta.state === 'practice' && normalizeTeacherMode(room.meta.mode) === 'solo') processPracticeAnswers(room);
     renderTeacher(room);
   });
 }
@@ -337,6 +426,11 @@ function renderTeacher(room) {
     renderTeacherRace(room);
     return;
   }
+  // v1.8.4: 🔁 반복 모드 방 — 학생 개별 속도 풀이 현황·순위 대시보드
+  if (rmodeKey === 'solo' && meta.state === 'practice') {
+    renderTeacherPractice(room);
+    return;
+  }
 
   if (meta.state === 'lobby') { renderTeacherLobby(room); }
   else if (meta.state === 'intro') {
@@ -390,6 +484,10 @@ function patchTeacherDynamic(room) {
   if (!root || !room || !room.meta) return;
   const meta = room.meta;
   const pmode = normalizeTeacherMode(meta.mode);
+  if (pmode === 'solo' && meta.state === 'practice') {
+    updateTeacherPractice(room);
+    return;
+  }
   if (pmode === 'race' && (meta.state === 'question' || meta.state === 'minigame' || meta.state === 'distribution')) {
     patchTeacherRace(room);
     return;
@@ -424,8 +522,8 @@ function renderLobbyPlayers(room) {
     return;
   }
   box.innerHTML = players.map(function (p) {
-    // v1.8: 대기실은 인형 아바타 + 전체 닉네임
-    return '<span class="player-chip">' + avatarNameHTML(p.avatar, p.name, 30) + '<span>' + esc(p.name) + '</span></span>';
+    // v1.8.4: 대기실 오른쪽 열 — 교실 맨 뒷자리에서도 보이게 닉네임을 약 200% 크게!
+    return '<span class="player-chip player-chip-big">' + avatarNameHTML(p.avatar, p.name, 64) + '<span class="player-name-big">' + esc(p.name) + '</span></span>';
   }).join('');
 }
 
@@ -439,9 +537,13 @@ function lobbyModeCardHTML(room, info) {
   }
   let note = '';
   if (mode === 'class') {
-    note = '<p class="gm-note">🏫 기본 수업 모드 — 설명 시간 → 카운트다운 풀이 → 정답 분포 → 해설 → 시상식. 발표형 문제도 그대로 진행해요.</p>';
+    note = '<p class="gm-note">🏫 일반 수업 모드 — 설명 시간 → 카운트다운 풀이 → 정답 분포 → 해설 → 시상식. 발표형 문제도 그대로 진행해요.</p>';
   } else if (mode === 'race') {
     note = '<p class="gm-note">🤖 로봇탈출 레이스 — 설명 시간 없이 경보 → 3·2·1 → 바로 출발! 교사 화면은 로봇이 왼쪽에서 추격하는 경마식 트랙, 학생 화면은 문제 풀이 → 정답 보너스 🪙 코인 러너(8초) / 오답자는 핵심 해설, 5·10번 뒤엔 전원 ⚡ 3레인 레이저 피하기! 매 라운드 하위 20%에 역전 보상(🚀 비상 로켓 · 🪙×2 · 🛡 방어막)이 자동 지급돼요.</p>';
+  } else if (mode === 'speed') {
+    note = '<p class="gm-note">🏴‍☠️ 스피드 레이스 — 정답을 맞히면 보물섬 트랙을 앞으로! 30%·60% 부스터 타일 ×2 · 매 3문제 뒤처진 절반 자동 부스터! (발표형 자동 제외)</p>';
+  } else if (mode === 'solo') {
+    note = '<p class="gm-note">🔁 반복 모드 — 학생마다 자기 속도로 풀고 바로 정답·해설을 확인해요. 교사 화면에서 진행 상황·점수·순위(TOP 10)를 실시간으로 봐요. (발표형 자동 제외)</p>';
   } else {
     note = '<p class="gm-note">⚡ 팀 파워업 — 2~4팀으로 나눠 정답을 모아요. 연속 2문제 → ⚡2배 점수, 연속 3문제 → 🛡방어막, 매 3문제 뒤처진 팀에 🚀역전 부스트(2×)!</p>';
   }
@@ -453,11 +555,13 @@ function lobbyModeCardHTML(room, info) {
     }
   }
   return '<div class="game-mode-card" id="teacher-mode-card">' +
-    '<div class="game-mode-head"><h3>🎮 게임 모드</h3><span class="hint">수업 시작 전에 고르세요 · 대기실에서 언제든 바꿀 수 있어요</span></div>' +
+    '<div class="game-mode-head"><h3>🎮 수업 모드</h3><span class="hint">대기실에서도 바꿀 수 있어요</span></div>' +
     '<div class="game-mode-options" role="group" aria-label="게임 모드 선택">' +
-    btn('class', '🏫', '수업용', '기본 · 설명 → 풀이 → 해설') +
+    btn('class', '🏫', '일반 수업', '기본 · 설명 → 풀이 → 해설') +
     btn('race', '🤖', '로봇탈출 레이스', '로봇 추격 · 코인 러너 · 레이저') +
+    btn('speed', '🏴‍☠️', '스피드 레이스', '보물섬 트랙 · 정답 → 전진') +
     btn('team', '⚡', '팀 파워업', '2~4팀 협동 · 2배·방어막·역전') +
+    btn('solo', '🔁', '반복 모드', '학생 개별 속도 · 즉시 정답·해설') +
     '</div>' +
     '<div id="lobby-mode-note">' + note + '</div>' +
     '<div id="lobby-team-preview-slot">' + (mode === 'team' ? lobbyTeamPreviewHTML(room) : '') + '</div>' +
@@ -538,24 +642,24 @@ function renderTeacherLobby(room) {
   const isFile = location.protocol === 'file:';
   const mode = normalizeTeacherMode(room.meta.mode);
   const modeInfo = quizModeInfo(state.quiz.questions, mode);
-  const pillText = mode === 'race' ? '🤖 로봇탈출 레이스 · 교사 화면' : (mode === 'team' ? '⚡ 팀 파워업 · 교사 화면' : '🏫 수업용 · 교사 화면');
+  const pillText = teacherModeLabel(mode) + ' · 교사 화면';
   const countText = (mode === 'class') ? (modeInfo.total + '문제') : (modeInfo.total + '문제 중 ' + modeInfo.actual + '문제 진행');
+  // v1.8.4: 대기실 가로 2단 — 왼쪽: 접속 현황·PIN·주소 복사·QR / 오른쪽: 200% 큰 닉네임 친구 목록
   root.innerHTML =
-    '<div class="teacher-lobby">' +
+    '<div class="teacher-lobby lobby-v184">' +
     '<div class="lobby-head">' +
     '<span class="stage-pill">' + pillText + '</span>' +
     '<h2>아이들이 입장할 방을 열었어요!</h2>' +
     '<p class="muted">방 번호(PIN)나 링크·QR로 접속해 <b>닉네임만</b> 입력하면 돼요. (' + esc(room.meta.quizTitle || state.quiz.title) + ' · ' + countText + ')</p>' +
     '</div>' +
-    lobbyModeCardHTML(room, modeInfo) +
-    lobbyV18SettingsHTML(room) +
-    '<div class="lobby-grid">' +
-    '<div class="card pin-card">' +
+    '<div class="lobby-2col" id="lobby-2col">' +
+    '<div class="card pin-card lobby-left">' +
+    '<div class="lobby-conn" id="lobby-conn"><span class="lobby-conn-label">접속 현황</span><b id="lobby-count">0</b><span class="lobby-conn-unit">명</span></div>' +
     '<div class="card-label">방 번호 (PIN)</div>' +
     '<div class="pin-digits" id="lobby-pin">' + esc(pin) + '</div>' +
     '<div class="join-url-row">' +
     '<input class="join-url-input" id="lobby-url" readonly value="' + esc(joinUrl) + '" aria-label="학생 접속 링크">' +
-    '<button type="button" class="btn primary sm" id="lobby-copy">복사</button>' +
+    '<button type="button" class="btn primary sm" id="lobby-copy">주소 복사</button>' +
     '</div>' +
     '<div class="qr-wrap">' +
     '<img class="qr-img" id="lobby-qr" src="' + esc(qrSrc) + '" alt="학생 접속 QR 코드" loading="lazy">' +
@@ -566,16 +670,23 @@ function renderTeacherLobby(room) {
     '<button type="button" class="btn soft sm" id="lobby-open-student">↗ 학생 화면 새 창으로 열기 (테스트)</button>' +
     '</div>' +
     '</div>' +
-    '<div class="card players-card">' +
-    '<div class="card-head-row"><h3>🙋 입장한 친구</h3><span class="count-badge"><b id="lobby-count">0</b>명</span></div>' +
-    '<div class="player-chips" id="lobby-players"></div>' +
-    '<div class="lobby-note">📌 앱 설치·회원가입 없이 PIN만 누르면 참여 완료!<br>친구가 입장하면 여기에 바로 나타나요.</div>' +
+    '<div class="card players-card lobby-right">' +
+    '<div class="card-head-row"><h3>🙋 입장한 친구</h3><span class="pill-soft lobby-big-tag">닉네임 200% 크게</span></div>' +
+    '<div class="player-chips lobby-players-big" id="lobby-players"></div>' +
+    '<div class="lobby-note">📌 앱 설치·회원가입 없이 PIN만 누르면 참여 완료!<br>친구가 입장하면 여기에 바로 크게 나타나요.</div>' +
     '</div>' +
     '</div>' +
-    '<div class="lobby-actions">' +
+    '<div class="lobby-actions lobby-actions-v184">' +
     '<button type="button" class="btn ghost" id="lobby-close">← 방 닫고 홈으로</button>' +
-    '<button type="button" class="btn primary xl" id="lobby-start"' + (modeInfo.actual > 0 ? '' : ' disabled') + '>수업 시작 →</button>' +
+    '<button type="button" class="btn primary xl lobby-start-big" id="lobby-start"' + (modeInfo.actual > 0 ? '' : ' disabled') + '>수업 시작!</button>' +
     '</div>' +
+    '<details class="lobby-more" id="lobby-more">' +
+    '<summary>⚙️ 추가 설정 — 게임 모드 바꾸기 · 🤖 로봇 얼굴 · 🧸 아바타 직접 고르기</summary>' +
+    '<div class="lobby-more-body">' +
+    lobbyModeCardHTML(room, modeInfo) +
+    lobbyV18SettingsHTML(room) +
+    '</div>' +
+    '</details>' +
     (adapterMode === 'firebase' ? '<p class="helper teacher-account-note" id="teacher-account-note">🔒 선생님 Google 계정 로그인으로 연 방이에요 · <button type="button" class="link-btn" id="btn-teacher-signout">교사 로그아웃</button></p>' : '') +
     '</div>';
 
@@ -620,21 +731,51 @@ async function startClass() {
   const room = T.room;
   if (!room || room.meta.state !== 'lobby') return;
   const mode = normalizeTeacherMode(room.meta.mode);
-  // v1.5: 게임 모드(스피드 레이스 · 팀 파워업)에서는 발표형(present)을 자동으로 빼고 시작해요 (혼자 반복과 같은 필터)
+  // v1.8.4: 교사가 방을 열 때 고른 섞기 설정(meta)을 모든 학생에게 똑같이 적용
+  const shufQ = (room.meta && typeof room.meta.shuffleQuestions === 'boolean') ? room.meta.shuffleQuestions : !!settings.shuffleQuestions;
+  const shufO = (room.meta && typeof room.meta.shuffleOptions === 'boolean') ? room.meta.shuffleOptions : !!settings.shuffleOptions;
+  // v1.5: 게임 모드(스피드 레이스 · 팀 파워업 · 반복 모드)에서는 발표형(present)을 자동으로 빼고 시작해요
   const active = buildModeQuestions(state.quiz.questions, mode, {
-    shuffleQuestions: settings.shuffleQuestions,
-    shuffleOptions: settings.shuffleOptions,
+    shuffleQuestions: shufQ,
+    shuffleOptions: shufO,
   });
   if (!active.length) {
-    toast(mode === 'class' ? '문제가 없어요. 편집기에서 문제를 추가해 주세요.' : '발표형 문제만 있어서 게임 모드에서 풀 문제가 없어요. 수업용 모드로 진행해 주세요.');
+    toast(mode === 'class' ? '문제가 없어요. 편집기에서 문제를 추가해 주세요.' : '발표형 문제만 있어서 이 모드에서 풀 문제가 없어요. 일반 수업 모드로 진행해 주세요.');
     return;
   }
   const now = Date.now();
   const first = active[0];
+  T.processed = {}; T.inFlight = new Set(); T.viewKey = ''; T.lastTickSec = null; T.autoRevealKey = null;
+  // v1.8.4: 🔁 반복 모드 방 — 학생마다 자기 속도로 풀고 바로 정답·해설을 보는 practice 상태로 시작
+  if (mode === 'solo') {
+    try {
+      await adapter.update(T.pin, '', {
+        quiz: { title: state.quiz.title || '퀴즈', questions: active },
+        answers: {}, mini: null,
+        'meta/state': 'practice',
+        'meta/qIndex': 0,
+        'meta/total': active.length,
+        'meta/quizTitle': state.quiz.title || '퀴즈',
+        'meta/mode': 'solo',
+        'meta/shuffleQuestions': shufQ, 'meta/shuffleOptions': shufO,
+        'meta/practiceStartedAt': now,
+        'meta/miniKind': null, 'meta/miniKey': null, 'meta/miniQ': null,
+        'meta/miniSeed': 0, 'meta/miniStartedAt': 0, 'meta/miniEndsAt': 0,
+        'meta/questionStartedAt': 0, 'meta/questionEndsAt': 0,
+        'meta/updatedAt': now,
+      });
+    } catch (e) {
+      console.error(e);
+      toast('수업을 시작하지 못했어요. 잠시 후 다시 시도해 주세요.');
+      return;
+    }
+    if (!Object.keys(room.players || {}).length) toast('입장한 친구가 없어요. 혼자서 테스트로 진행할게요.');
+    audio.newRound(); audio.sfx('pop');
+    return;
+  }
   // v1.8: 🤖 로봇탈출 레이스는 설명 시간(intro) 없이 즉시 출발 — 경보 → "로봇이 깨어났다! 탈출!" → 3·2·1 (약 3초) 뒤 1번 문제
   const isRace = mode === 'race';
   const firstStartAt = isRace ? (now + LAUNCH_MS) : 0;
-  T.processed = {}; T.inFlight = new Set(); T.viewKey = ''; T.lastTickSec = null; T.autoRevealKey = null;
   try {
     await adapter.update(T.pin, '', {
       quiz: { title: state.quiz.title || '퀴즈', questions: active },
@@ -647,6 +788,7 @@ async function startClass() {
       'meta/total': active.length,
       'meta/quizTitle': state.quiz.title || '퀴즈',
       'meta/mode': mode,
+      'meta/shuffleQuestions': shufQ, 'meta/shuffleOptions': shufO,
       'meta/miniKind': null, 'meta/miniKey': null, 'meta/miniQ': null,
       'meta/miniSeed': 0, 'meta/miniStartedAt': 0, 'meta/miniEndsAt': 0,
       'meta/questionStartedAt': firstStartAt,
@@ -822,6 +964,14 @@ function processNewAnswers(room) {
     }
     // v1.8: 레이스 이동(pos)은 저장된 답안·미니게임 기록으로 computeRaceV18이 계산해요 → 여기서는 기록만 남겨요
     if (gmode === 'race') raceInfo = null;
+    // v1.8.4: 🏴‍☠️ 스피드 레이스(보물섬) — 정답 → 이동 칸(pos)을 계산해 답안 기록에 함께 저장
+    let speedMove = null;
+    if (gmode === 'speed') {
+      const prevPos = (racePositionsBefore(room, qIndex)[pid] || 0);
+      const autoBoost = !!raceAutoBoostSet(room, qIndex)[pid];
+      speedMove = computeRaceMove({ prevPos: prevPos, gained: gained, points: q.points, autoBoost: autoBoost });
+      rec.pos = speedMove.pos; rec.move = speedMove.move; rec.boost = speedMove.boost;
+    }
 
     const patch = {};
     patch['answers/' + qIndex + '/' + pid + '/correct'] = correct;
@@ -829,6 +979,11 @@ function processNewAnswers(room) {
     patch['answers/' + qIndex + '/' + pid + '/gained'] = gained;
     patch['answers/' + qIndex + '/' + pid + '/ms'] = ms;
     if (gmode === 'team' && rec.teamId) patch['answers/' + qIndex + '/' + pid + '/teamId'] = rec.teamId;
+    if (gmode === 'speed' && speedMove) {
+      patch['answers/' + qIndex + '/' + pid + '/pos'] = speedMove.pos;
+      patch['answers/' + qIndex + '/' + pid + '/move'] = speedMove.move;
+      if (speedMove.boost) patch['answers/' + qIndex + '/' + pid + '/boost'] = speedMove.boost;
+    }
     // v1.8: 레이스 이동(pos)은 computeRaceV18이 계산 → 여기선 추가 write 없음
     if (q.type === 'match') {
       patch['answers/' + qIndex + '/' + pid + '/matchCorrect'] = detail.correctPairs;
@@ -845,6 +1000,131 @@ function processNewAnswers(room) {
       console.warn('점수 반영 실패', err);
     }).finally(function () {
       T.inFlight.delete(flightKey);
+    });
+  });
+}
+
+/* ── v1.8.4: 🔁 반복 모드 방(mode: 'solo') — 교사 화면이 대신 채점 · 실시간 대시보드 ── */
+function practicePlayerRows(room) {
+  const qs = (room && room.quiz && room.quiz.questions) || [];
+  const total = qs.length;
+  const rows = Object.values((room && room.players) || {}).map(function (p) {
+    const ans = (p && p.answers) || {};
+    let solved = 0;
+    Object.keys(ans).forEach(function (k) { if (ans[k]) solved++; });
+    return {
+      id: p.id || '', name: p.name || '이름 없음', avatar: p.avatar || null,
+      score: Number(p.score) || 0, correctCount: Number(p.correctCount) || 0,
+      solved: Math.min(total, solved), total: total,
+      done: total > 0 && solved >= total,
+    };
+  });
+  rows.sort(function (a, b) {
+    return (b.score - a.score) || (b.solved - a.solved) || (b.correctCount - a.correctCount) || String(a.name).localeCompare(String(b.name), 'ko');
+  });
+  return rows;
+}
+function practiceDashHTML(room) {
+  const rows = practicePlayerRows(room);
+  const total = ((room && room.quiz && room.quiz.questions) || []).length;
+  const n = rows.length;
+  const doneCount = rows.filter(function (r) { return r.done; }).length;
+  const solvedSum = rows.reduce(function (s, r) { return s + r.solved; }, 0);
+  const stats = '<div class="practice-stats">' +
+    '<div class="stat"><span>🙋 참여 친구</span><b>' + n + '명</b></div>' +
+    '<div class="stat"><span>✅ 완료 친구</span><b>' + doneCount + '명</b></div>' +
+    '<div class="stat"><span>📝 총 풀이</span><b>' + solvedSum + '문제</b></div>' +
+    '</div>';
+  const rowsHtml = rows.length ? rows.slice(0, 10).map(function (r, i) {
+    const medal = i === 0 ? '🥇' : (i === 1 ? '🥈' : (i === 2 ? '🥉' : (i + 1)));
+    const pct = total ? Math.round(r.solved / total * 100) : 0;
+    return '<li class="practice-row rank-' + (i + 1) + '" data-practice-pid="' + esc(r.id) + '">' +
+      '<span class="pr-rank">' + medal + '</span>' +
+      '<span class="pr-name">' + esc(r.name) + (r.done ? ' <small class="pr-done">🏁 완료</small>' : '') + '</span>' +
+      '<span class="pr-progress"><span class="pr-bar"><span class="pr-bar-fill" style="width:' + pct + '%"></span></span> <b>' + r.solved + '/' + total + '</b></span>' +
+      '<span class="pr-score"><b>' + fmtNum(r.score) + '</b>점</span>' +
+      '<span class="pr-correct">정답 ' + r.correctCount + '</span>' +
+      '</li>';
+  }).join('') : '<li class="empty-state">아직 입장한 친구가 없어요. 친구들이 반복 모드 방에 들어오면 여기에 바로 나타나요.</li>';
+  return stats +
+    '<div class="card practice-dash-card" id="practice-dash-card">' +
+    '<div class="card-head-row"><h3>🏆 실시간 현황 · TOP 10</h3><span class="pill-soft">' + total + '문제 · 높은 점수 순</span></div>' +
+    '<ol class="practice-list" id="practice-list">' + rowsHtml + '</ol>' +
+    '</div>';
+}
+function renderTeacherPractice(room) {
+  const root = $('#teacher-root');
+  if (!root) return;
+  const qs = (room.quiz && room.quiz.questions) || [];
+  root.innerHTML =
+    '<div class="stage stage-practice" id="teacher-practice">' +
+    '<div class="stage-bar">' +
+    '<div class="stage-left"><span class="stage-pill">🔁 반복 모드 · 학생 개별 속도 풀이</span>' +
+    '<span class="type-pill">문제 ' + qs.length + '문제</span></div>' +
+    '<span class="answered-pill">🙋 입장한 친구 <b data-total>0</b>명</span>' +
+    '</div>' +
+    '<h2 class="stage-title">🔁 우리 반 반복 학습 현황</h2>' +
+    '<p class="practice-sub">학생마다 자기 속도로 풀어요. 정답을 맞힐 때마다 점수와 진행률이 바로 올라오고, 다 풀면 [반복 학습 마치기]로 시상식에 갈 수 있어요.</p>' +
+    '<div id="teacher-practice-dash">' + practiceDashHTML(room) + '</div>' +
+    '<div class="stage-actions center">' +
+    '<button type="button" class="btn primary xl" id="btn-practice-finish">🏆 반복 학습 마치기 → 결과 보기</button>' +
+    '</div>' +
+    '</div>';
+  const finishBtn = $('#btn-practice-finish');
+  if (finishBtn) finishBtn.addEventListener('click', async function () {
+    try { await adapter.update(T.pin, 'meta', { state: 'podium', updatedAt: Date.now() }); } catch (e) { console.error(e); }
+  });
+  updateTeacherPractice(room);
+}
+function updateTeacherPractice(room) {
+  const dash = $('#teacher-practice-dash');
+  if (dash) dash.innerHTML = practiceDashHTML(room);
+  const n = Object.keys((room && room.players) || {}).length;
+  $$('#teacher-root [data-total]').forEach(function (el) { el.textContent = String(n); });
+}
+// 반복 모드 방에서 학생이 제출한 답안(채점 전)을 교사 화면이 대신 채점해 점수·순위에 바로 반영
+function processPracticeAnswers(room) {
+  const meta = room.meta || {};
+  if (meta.state !== 'practice' || normalizeTeacherMode(meta.mode) !== 'solo') return;
+  const qs = (room.quiz && room.quiz.questions) || [];
+  Object.keys(room.answers || {}).forEach(function (qiKey) {
+    const qIndex = Number(qiKey);
+    const q = qs[qIndex];
+    if (!q) return;
+    const answers = room.answers[qiKey] || {};
+    Object.keys(answers).forEach(function (pid) {
+      const ans = answers[pid];
+      if (!ans) return;
+      if (ans.correct !== undefined && ans.correct !== null) return;
+      const player = room.players && room.players[pid];
+      if (!player) return;
+      const pa = player.answers || {};
+      if (pa[qIndex]) return;
+      const flightKey = 'pr:' + qIndex + ':' + pid;
+      if (T.inFlight.has(flightKey)) return;
+      const prevRecs = [];
+      Object.keys(pa).map(Number).sort(function (a, b) { return a - b; }).forEach(function (k) { if (k < qIndex) prevRecs.push(pa[k]); });
+      const rec = practiceGradeAnswer(q, ans, prevRecs);
+      const newScore = (Number(player.score) || 0) + (Number(rec.gained) || 0);
+      const newCorrect = (Number(player.correctCount) || 0) + (rec.correct ? 1 : 0);
+      const patch = {};
+      patch['answers/' + qIndex + '/' + pid + '/correct'] = rec.correct;
+      patch['answers/' + qIndex + '/' + pid + '/partial'] = rec.partial;
+      patch['answers/' + qIndex + '/' + pid + '/gained'] = rec.gained;
+      patch['answers/' + qIndex + '/' + pid + '/ms'] = rec.ms;
+      if (q.type === 'match') {
+        patch['answers/' + qIndex + '/' + pid + '/matchCorrect'] = rec.matchCorrect;
+        patch['answers/' + qIndex + '/' + pid + '/matchTotal'] = rec.matchTotal;
+      }
+      patch['players/' + pid + '/score'] = newScore;
+      patch['players/' + pid + '/correctCount'] = newCorrect;
+      patch['players/' + pid + '/answers/' + qIndex] = rec;
+      T.inFlight.add(flightKey);
+      adapter.update(T.pin, '', patch).catch(function (err) {
+        console.warn('반복 모드 점수 반영 실패', err);
+      }).finally(function () {
+        T.inFlight.delete(flightKey);
+      });
     });
   });
 }
@@ -1131,7 +1411,7 @@ function teacherPodiumHTML(room) {
   }
 
   const mode = normalizeTeacherMode(room.meta.mode);
-  const modeTag = mode === 'race' ? ' · 🤖 로봇탈출 레이스' : (mode === 'team' ? ' · 팀 파워업' : '');
+  const modeTag = mode === 'race' ? ' · 🤖 로봇탈출 레이스' : (mode === 'team' ? ' · 팀 파워업' : (mode === 'speed' ? ' · 🏴‍☠️ 스피드 레이스' : (mode === 'solo' ? ' · 🔁 반복 모드' : '')));
   const extraTop = (mode === 'race') ? raceResultBlockHTML(room) : (mode === 'team' ? teamPodiumBlockHTML(room) : '');
   return '<div class="stage stage-podium">' +
     '<div class="podium-head"><span class="stage-pill">🏆 최종 결과' + modeTag + '</span>' +

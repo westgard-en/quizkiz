@@ -359,13 +359,15 @@ function computeRanking(players) {
 /* ═════════════════════════ v1.5: 게임 모드 공통 도우미 ═════════════════════════ */
 // 교사 시작 화면 모드: 'class'(수업용 · 기본) | 'race'(스피드 레이스) | 'team'(팀 파워업)
 function normalizeTeacherMode(mode) {
-  return (mode === 'race' || mode === 'team') ? mode : 'class';
+  return (mode === 'race' || mode === 'speed' || mode === 'team' || mode === 'solo') ? mode : 'class';
 }
 function teacherModeLabel(mode) {
   const m = normalizeTeacherMode(mode);
   if (m === 'race') return '🤖 로봇탈출 레이스';
-  if (m === 'team') return '팀 파워업';
-  return '수업용';
+  if (m === 'speed') return '🏴‍☠️ 스피드 레이스';
+  if (m === 'team') return '⚡ 팀 파워업';
+  if (m === 'solo') return '🔁 반복 모드';
+  return '🏫 일반 수업';
 }
 // v1.5: 게임 모드에서도 발표형(present)은 자동 제외 — 혼자 반복(buildSoloQuestions)과 같은 필터를 재사용해요.
 function buildGameQuestions(questions, opts) {
@@ -390,9 +392,18 @@ function quizModeInfo(questions, mode) {
 function savedNickname() {
   try { return String(localStorage.getItem(NICKNAME_KEY) || '').trim(); } catch (e) { return ''; }
 }
-function enterSolo() {
+function enterSolo(opts) {
+  const o = opts || {};
+  // v1.8.4: ?solo= 링크·QR로 들어온 학생 전용 모드 (교사가 홈에서 직접 누르면 false = 교사 미리보기)
+  SO.studentShareMode = !!o.studentShareMode;
+  SO.shareOpts = {
+    shuffleQuestions: SO.studentShareMode ? !!o.shuffleQuestions : false,
+    shuffleOptions: SO.studentShareMode ? !!o.shuffleOptions : false,
+  };
   showScreen('solo');
-  audio.setBgmAllowed(true);
+  // v1.8.4: ?solo= 학생 공유 모드는 BGM·효과음·상단 BGM/볼륨 컨트롤 없이 깔끔하게 (교사 미리보기는 그대로)
+  audio.setSilent(SO.studentShareMode);
+  audio.setBgmAllowed(!SO.studentShareMode);
   stopSoloTimer();
   SO.phase = 'config';
   SO.nickname = SO.nickname || savedNickname() || '';
@@ -410,36 +421,8 @@ function buildSoloQuestions(questions, opts) {
   return buildActiveQuestions(list, opts || {});
 }
 
-function renderSoloConfig() {
-  const root = $('#solo-root');
-  const best = getBest();
-  const qCount = state.quiz.questions.length;
-  const soloCount = state.quiz.questions.filter(function (q) { return q && q.type !== 'present'; }).length;
-  const presentCount = qCount - soloCount;
-  const noSolo = soloCount === 0;
-  root.innerHTML =
-    '<div class="solo-wrap"><div class="card solo-config">' +
-    // v1.8.3: 반복 모드 시작 화면 상단 — 교사가 칠판에 띄워 바로 찍게 하는 📲 QR 버튼
-    '<div class="solo-config-head">' +
-    '<span class="stage-pill">🔁 반복 모드 · 혼자 복습</span>' +
-    soloQrButtonHTML() +
-    '</div>' +
-    '<h2>혼자서 무한 반복, 최고 점수에 도전!</h2>' +
-    '<p class="muted" style="font-weight:600">문제를 풀고 바로 정답과 해설을 확인해요. 정답을 빠르게 맞힐수록 점수가 높아지고, 연속으로 맞히면 콤보 보너스까지!</p>' +
-    '<div class="solo-stats">' +
-    '<div class="solo-stat"><span>퀴즈</span><b title="' + esc(state.quiz.title || '') + '">' + esc(state.quiz.title || '제목 없음') + '</b></div>' +
-    '<div class="solo-stat"><span>문제 수</span><b data-solo-count>' + soloCount + '문제</b></div>' +
-    '<div class="solo-stat best"><span>🏆 최고 점수</span><b>' + (best && best.score > 0 ? fmtNum(best.score) + '점' : '기록 없음') + '</b></div>' +
-    '</div>' +
-    (presentCount > 0 && !noSolo ? '<p class="solo-note" id="solo-present-note">💬 발표형 ' + presentCount + '문제는 혼자 반복에서 빠져요. (전체 ' + qCount + '문제 중 ' + soloCount + '문제로 진행)</p>' : '') +
-    (noSolo ? '<p class="solo-note warn" id="solo-empty-note">💬 이 퀴즈는 발표형 문제만 있어서 혼자 반복에서 풀 문제가 없어요. 수업용 모드에서 쓰거나 편집기에서 문제를 추가해 주세요.</p>' : '') +
-    '<label class="field solo-nick-field"><span>🏆 우리 반 TOP 10에 올릴 닉네임 <small>(비워 두고 완료 후 입력해도 돼요)</small></span>' +
-    '<input class="input" id="solo-nickname" type="text" maxlength="12" autocomplete="off" placeholder="예: 지우" value="' + esc(SO.nickname || '') + '"></label>' +
-    '<div class="settings-inline" id="solo-settings"></div>' +
-    '<div class="solo-actions"><button type="button" class="btn ghost" data-go="home">← 홈</button>' +
-    '<button type="button" class="btn primary xl" id="btn-solo-start"' + (noSolo ? ' disabled' : '') + '>도전 시작! 🚀</button></div>' +
-    '</div></div>';
-  mountSettings($('#solo-settings'));
+// v1.8.4: 반복 모드 시작 화면의 닉네임 입력 · 시작 버튼 (교사 미리보기 · 학생 공유 공통)
+function bindSoloConfigInputs(noSolo) {
   const nickInput = $('#solo-nickname');
   if (nickInput) nickInput.addEventListener('input', function () {
     SO.nickname = String(nickInput.value || '').trim().slice(0, 12);
@@ -453,12 +436,72 @@ function renderSoloConfig() {
   });
 }
 
+// v1.8.4: ?solo= 링크·QR로 들어온 학생 전용 시작 화면 — 퀴즈 제목 · 문제 수 · 최고 점수 · 닉네임 · 시작하기만!
+function renderSoloShareIntro(best, soloCount, presentCount, noSolo) {
+  const countLabel = (presentCount > 0 ? '발표형 제외 ' : '') + soloCount + '문제';
+  const bestHtml = (best && best.score > 0)
+    ? '<div class="solo-share-best" id="solo-share-best">🏆 내 최고 점수 <b>' + fmtNum(best.score) + '점</b></div>'
+    : '';
+  return '<div class="solo-wrap"><div class="card solo-config solo-share-config" data-solo-share="1">' +
+    '<span class="stage-pill">🔁 반복 학습</span>' +
+    '<h2 class="solo-share-title" id="solo-share-title">' + esc(state.quiz.title || '제목 없음') + '</h2>' +
+    '<p class="solo-share-count" id="solo-share-count" data-solo-count>' + esc(countLabel) + '</p>' +
+    bestHtml +
+    (noSolo ? '<p class="solo-note warn" id="solo-empty-note">💬 이 퀴즈는 발표형 문제만 있어서 풀 문제가 없어요. 선생님께 알려 주세요.</p>' : '') +
+    '<label class="field solo-nick-field"><span>닉네임 <small>(우리 반 TOP 10에 올릴 이름 · 비워도 돼요)</small></span>' +
+    '<input class="input" id="solo-nickname" type="text" maxlength="12" autocomplete="off" placeholder="예: 지우" value="' + esc(SO.nickname || '') + '"></label>' +
+    '<div class="solo-actions solo-share-actions"><button type="button" class="btn primary xl block" id="btn-solo-start"' + (noSolo ? ' disabled' : '') + '>시작하기 →</button></div>' +
+    '</div></div>';
+}
+
+function renderSoloConfig() {
+  const root = $('#solo-root');
+  const best = getBest();
+  const qCount = state.quiz.questions.length;
+  const soloCount = state.quiz.questions.filter(function (q) { return q && q.type !== 'present'; }).length;
+  const presentCount = qCount - soloCount;
+  const noSolo = soloCount === 0;
+  // v1.8.4: 학생 공유(?solo=) 모드는 학생 전용 깔끔한 시작 화면만 — 관리자성 토글·QR·홈 전부 숨김
+  if (SO.studentShareMode) {
+    root.innerHTML = renderSoloShareIntro(best, soloCount, presentCount, noSolo);
+    bindSoloConfigInputs(noSolo);
+    return;
+  }
+  root.innerHTML =
+    '<div class="solo-wrap"><div class="card solo-config" data-solo-share="0">' +
+    // v1.8.3: 반복 모드 시작 화면 상단 — 교사가 칠판에 띄워 바로 찍게 하는 📲 QR 버튼
+    '<div class="solo-config-head">' +
+    '<span class="stage-pill">🔁 반복 모드 · 교사 미리보기</span>' +
+    soloQrButtonHTML() +
+    '</div>' +
+    '<h2>혼자 반복 미리보기 · 학생 공유 QR</h2>' +
+    '<p class="muted" style="font-weight:600">학생에게 <b>📲 QR</b>을 보여 주면 학생 전용 반복 학습 화면이 열려요. 아래 설정은 이 교사 미리보기에 적용되고, 학생에게 보낼 섞기 옵션은 <b>📲 QR</b>에서 골라요.</p>' +
+    '<div class="solo-stats">' +
+    '<div class="solo-stat"><span>퀴즈</span><b title="' + esc(state.quiz.title || '') + '">' + esc(state.quiz.title || '제목 없음') + '</b></div>' +
+    '<div class="solo-stat"><span>문제 수</span><b data-solo-count>' + soloCount + '문제</b></div>' +
+    '<div class="solo-stat best"><span>🏆 최고 점수</span><b>' + (best && best.score > 0 ? fmtNum(best.score) + '점' : '기록 없음') + '</b></div>' +
+    '</div>' +
+    (presentCount > 0 && !noSolo ? '<p class="solo-note" id="solo-present-note">💬 발표형 ' + presentCount + '문제는 혼자 반복에서 빠져요. (전체 ' + qCount + '문제 중 ' + soloCount + '문제로 진행)</p>' : '') +
+    (noSolo ? '<p class="solo-note warn" id="solo-empty-note">💬 이 퀴즈는 발표형 문제만 있어서 혼자 반복에서 풀 문제가 없어요. 수업용 모드에서 쓰거나 편집기에서 문제를 추가해 주세요.</p>' : '') +
+    '<label class="field solo-nick-field"><span>🏆 우리 반 TOP 10에 올릴 닉네임 <small>(비워 두고 완료 후 입력해도 돼요)</small></span>' +
+    '<input class="input" id="solo-nickname" type="text" maxlength="12" autocomplete="off" placeholder="예: 지우" value="' + esc(SO.nickname || '') + '"></label>' +
+    '<div class="settings-inline" id="solo-settings"></div>' +
+    '<div class="solo-actions"><button type="button" class="btn ghost" data-go="home">← 홈</button>' +
+    '<button type="button" class="btn primary xl" id="btn-solo-start"' + (noSolo ? ' disabled' : '') + '>도전 시작! 🚀</button></div>' +
+    '</div></div>';
+  mountSettings($('#solo-settings'), { solo: true });
+  bindSoloConfigInputs(noSolo);
+}
+
 function startSolo() {
   const soloList = (state.quiz.questions || []).filter(function (q) { return q && q.type !== 'present'; });
   if (!soloList.length) { toast('발표형 문제만 있어서 혼자 반복에서 풀 문제가 없어요.'); renderSoloConfig(); return; }
+  // v1.8.4: 학생 공유 모드에서는 교사가 QR에 넣은 섞기 옵션(?solo=...&sq=1&sc=1)을 자동 적용 (학생이 바꿀 수 없음)
+  const shufQ = SO.studentShareMode ? !!(SO.shareOpts && SO.shareOpts.shuffleQuestions) : !!settings.shuffleQuestions;
+  const shufO = SO.studentShareMode ? !!(SO.shareOpts && SO.shareOpts.shuffleOptions) : !!settings.shuffleOptions;
   SO.questions = buildSoloQuestions(state.quiz.questions, {
-    shuffleQuestions: settings.shuffleQuestions,
-    shuffleOptions: settings.shuffleOptions,
+    shuffleQuestions: shufQ,
+    shuffleOptions: shufO,
   });
   if (!SO.questions.length) { toast('문제가 없어요.'); return; }
   SO.idx = 0; SO.score = 0; SO.combo = 0; SO.maxCombo = 0; SO.correctCount = 0;
@@ -503,6 +546,50 @@ function soloScore(q, ms, combo) {
   const base = soloSpeedBase(q, ms);
   const bonus = combo >= 2 ? Math.min(combo, 6) * 50 : 0;
   return { base: base, bonus: bonus, total: base + bonus };
+}
+
+// v1.8.4: 반복 모드 방(mode: 'solo') — 학생 답안 채점(학생 화면 즉시 피드백 · 교사 대시보드 공용)
+// raw: { choice | text | match | order, elapsed, timeout } · prevRecs: 앞 문제들의 채점 기록(콤보 계산용)
+function practiceGradeAnswer(q, raw, prevRecs) {
+  const limitMs = Math.max(1, (Number(q.timeLimit) || 30) * 1000);
+  const r = raw || {};
+  const timeout = !!r.timeout;
+  const elapsedRaw = Number(r.elapsed);
+  const ms = Math.max(0, Math.min(limitMs, Number.isFinite(elapsedRaw) ? elapsedRaw : 0));
+  const detail = timeout ? { correct: false, partial: false, correctPairs: 0, totalPairs: (q.type === 'match' ? (q.pairs || []).length : 0) } : gradeDetail(q, r);
+  let combo = 0;
+  (prevRecs || []).forEach(function (rec) {
+    if (rec && rec.correct === true) combo += 1;
+    else combo = 0;
+  });
+  let base = 0, bonus = 0, gained = 0;
+  if (timeout) {
+    combo = 0;
+  } else if (detail.correct) {
+    combo += 1;
+    const sc = soloScore(q, ms, combo);
+    base = sc.base; bonus = sc.bonus; gained = sc.total;
+  } else if (detail.partial) {
+    combo = 0;
+    base = matchPartialPoints(soloSpeedBase(q, ms), detail);
+    gained = base;
+  } else {
+    combo = 0;
+  }
+  const rec = {
+    correct: timeout ? false : !!detail.correct,
+    partial: timeout ? false : !!detail.partial,
+    timeout: !!timeout,
+    gained: gained, base: base, bonus: bonus, total: gained, ms: ms, combo: combo,
+  };
+  if (q.type === 'choice' || q.type === 'ox') rec.choice = (r.choice == null ? null : Number(r.choice));
+  else if (q.type === 'match') {
+    rec.match = Array.isArray(r.match) ? r.match.slice() : null;
+    rec.matchCorrect = timeout ? 0 : (Number(detail.correctPairs) || 0);
+    rec.matchTotal = timeout ? (q.pairs || []).length : (detail.totalPairs != null ? Number(detail.totalPairs) : (q.pairs || []).length);
+  } else if (q.type === 'short' || q.type === 'blank') rec.text = String(r.text == null ? '' : r.text);
+  else if (q.type === 'order') rec.order = Array.isArray(r.order) ? r.order.slice() : [];
+  return rec;
 }
 
 function soloDraftFor(q) {
@@ -606,6 +693,25 @@ function soloNext() {
   } else finishSolo();
 }
 
+// v1.8.4: 학생 공유 모드의 「처음부터 다시 풀기」 — 확인 후 1번 문제부터 새로 시작
+async function restartSoloFromStart() {
+  if (currentScreen !== 'solo' || !SO.questions.length) return;
+  const ok = await confirmDialog({
+    title: '처음부터 다시 풀까요?',
+    message: '지금까지 푼 내용이 사라지고 첫 문제부터 다시 시작해요.',
+    okText: '처음부터 다시 풀기', cancelText: '계속 풀기',
+  });
+  if (!ok) return;
+  startSolo();
+}
+
+// v1.8.4: 학생 공유 모드에는 홈·그만 풀기 대신 「처음부터 다시 풀기」만 (교사 미리보기는 기존 그대로)
+function soloRestartButtonHTML(sm) {
+  return SO.studentShareMode
+    ? '<button type="button" class="btn ghost sm solo-restart-btn" id="btn-solo-restart" data-solo-restart="1">처음부터 다시 풀기</button>'
+    : '<button type="button" class="btn ghost sm" data-go="home">그만 풀기</button>';
+}
+
 function finishSolo() {
   stopSoloTimer();
   SO.phase = 'result';
@@ -659,7 +765,7 @@ function renderSoloQuestion(root) {
       questionCardHTML(q, false) +
       '<div id="answer-area" data-answer-area>' + presentBannerHTML(q, { mode: 'solo' }) + '</div>' +
       '<div class="stage-actions center">' +
-      '<button type="button" class="btn ghost sm" data-go="home">그만 풀기</button>' +
+      soloRestartButtonHTML() +
       '<button type="button" class="btn primary xl" id="btn-solo-reveal">정답/해설 보기</button>' +
       '</div>' +
       '</div>';
@@ -674,7 +780,7 @@ function renderSoloQuestion(root) {
     timerHTML() +
     questionCardHTML(q, false) +
     '<div id="answer-area" data-answer-area>' + answerAreaHTML(q, { interactive: true, mode: 'solo', match: d.match, matchActive: d.matchActive, order: d.order, text: d.text }) + '</div>' +
-    '<div class="stage-actions center"><button type="button" class="btn ghost sm" data-go="home">그만 풀기</button></div>' +
+    '<div class="stage-actions center">' + soloRestartButtonHTML() + '</div>' +
     '</div>';
   bindBrokenImages(root);
   drawMatchLines(root);
@@ -796,8 +902,10 @@ function renderSoloResult(root) {
     '<div id="solo-leader-slot">' + soloLeaderboardCardHTML() + '</div>' +
     '<div class="review-list">' + items + '</div>' +
     '<div class="stage-actions center">' +
-    '<button type="button" class="btn primary xl" id="btn-solo-again">🔁 다시 풀기</button>' +
-    '<button type="button" class="btn ghost" data-go="home">홈으로</button>' +
+    (SO.studentShareMode
+      ? '<button type="button" class="btn primary xl" id="btn-solo-again">처음부터 다시 풀기</button>'
+      : '<button type="button" class="btn primary xl" id="btn-solo-again">🔁 다시 풀기</button>' +
+        '<button type="button" class="btn ghost" data-go="home">홈으로</button>') +
     '</div>' +
     '</div>';
 
@@ -1030,12 +1138,42 @@ function openSoloFromUrl(rawId) {
     return false;
   }
   SO.repoId = repoQuizId(r);
-  enterSolo();
+  // v1.8.4: ?solo= 로 들어온 학생은 학생 전용 모드 + 교사가 QR에 넣은 섞기 옵션(sq/sc) 자동 적용
+  const share = soloShareParamsFromUrl();
+  enterSolo({ studentShareMode: true, shuffleQuestions: share.sq, shuffleOptions: share.sc });
   return true;
 }
-// 반복 모드 화면 상단(시작 · 진행 · 피드백 헤더)의 📲 QR 버튼
+// v1.8.4: ?solo=...&sq=1&sc=1 — 교사가 QR 모달에서 고른 섞기 옵션을 주소에서 읽어요
+function soloShareParamsFromUrl() {
+  try {
+    const params = new URLSearchParams(location.search);
+    return { sq: params.get('sq') === '1', sc: params.get('sc') === '1' };
+  } catch (e) { return { sq: false, sc: false }; }
+}
+// 반복 모드 화면 상단(시작 · 진행 · 피드백 헤더)의 📲 QR 버튼 — v1.8.4: 학생 공유 모드에서는 숨김
 function soloQrButtonHTML() {
+  if (SO.studentShareMode) return '';
   return '<button type="button" class="btn soft sm solo-qr-btn" id="btn-solo-qr" data-solo-qr="1" title="이 퀴즈 반복 모드 QR 코드 · 바로 입장 링크" aria-label="반복 모드 QR 코드">📲 QR</button>';
+}
+// v1.8.4: 교사 QR 모달의 학생 기본 옵션(문제 순서 섞기 sq · 답안지 섞기 sc)
+function soloQrOptsState() {
+  if (!SO.qrOpts || typeof SO.qrOpts !== 'object') SO.qrOpts = { sq: false, sc: false };
+  return SO.qrOpts;
+}
+function soloQrUrlWithOpts(repoId, opts) {
+  const o = opts || {};
+  let url = buildSoloDirectUrl(repoId);
+  if (o.sq) url += '&sq=1';
+  if (o.sc) url += '&sc=1';
+  return url;
+}
+function soloQrImageSrc(url) {
+  return 'https://api.qrserver.com/v1/create-qr-code/?size=280x280&margin=12&data=' + encodeURIComponent(url);
+}
+function currentSoloQrUrlFromModal() {
+  const modal = document.querySelector('#solo-qr-modal');
+  const repoId = modal ? (modal.dataset.soloId || '') : '';
+  return repoId ? soloQrUrlWithOpts(repoId, soloQrOptsState()) : '';
 }
 // 지금 반복 모드에 열린 퀴즈의 QR 모달 열기 — 저장소 공식 퀴즈가 아니면 친절 안내만 보여 줘요
 function openSoloQrForCurrent() {
@@ -1058,10 +1196,12 @@ function openSoloQrModal(repo) {
   if (!root) return;
   closeSoloQrModal();
   const repoId = repoQuizId(repo);
-  const url = buildSoloDirectUrl(repoId);
+  const qrOpts = soloQrOptsState();
+  const url = soloQrUrlWithOpts(repoId, qrOpts);
   const title = String(repo.title || repo.quiz.title || '제목 없음');
   // v1.8.3: js/teacher-live.js 대기실 QR과 같은 패턴(api.qrserver.com · 280×280 · margin 12)
-  const qrSrc = 'https://api.qrserver.com/v1/create-qr-code/?size=280x280&margin=12&data=' + encodeURIComponent(url);
+  const qrSrc = soloQrImageSrc(url);
+  SO.qrDataSrc = qrSrc;
   const isFile = location.protocol === 'file:';
   root.innerHTML =
     '<div class="modal-overlay qr-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="solo-qr-title">' +
@@ -1074,6 +1214,12 @@ function openSoloQrModal(repo) {
     '<div class="qr-fallback" id="solo-qr-fallback" hidden>📷 QR 코드를 불러오지 못했어요.<br>아래 [링크 복사]로 링크를 보내 주세요.</div>' +
     '</div>' +
     '<p class="qr-help">카메라로 찍으면 바로 반복 모드가 열려요 <b>(발표형 자동 제외)</b></p>' +
+    // v1.8.4: 학생에게 줄 기본 옵션 2개 — 체크하면 QR 링크에 &sq=1 / &sc=1 이 붙어요
+    '<div class="solo-qr-opts" role="group" aria-label="학생 QR 기본 옵션">' +
+    '<span class="solo-qr-opts-title">학생에게 줄 옵션 <small>(체크하면 QR 링크에 자동 적용 · 학생은 바꿀 수 없어요)</small></span>' +
+    '<label class="solo-qr-opt"><input type="checkbox" id="solo-qr-opt-sq" data-solo-qr-opt="sq"' + (qrOpts.sq ? ' checked' : '') + '><span>문제 순서 섞기</span></label>' +
+    '<label class="solo-qr-opt"><input type="checkbox" id="solo-qr-opt-sc" data-solo-qr-opt="sc"' + (qrOpts.sc ? ' checked' : '') + '><span>답안지 섞기</span></label>' +
+    '</div>' +
     '<div class="qr-url-row">' +
     '<input class="join-url-input" id="solo-qr-url" readonly value="' + esc(url) + '" aria-label="반복 모드 바로 열기 링크">' +
     '<button type="button" class="btn primary sm" id="solo-qr-copy">📋 링크 복사</button>' +
@@ -1088,23 +1234,55 @@ function openSoloQrModal(repo) {
   if (overlay) overlay.addEventListener('click', function (e) { if (e.target === overlay) closeSoloQrModal(); });
   $$('[data-qr-close]', root).forEach(function (b) { b.addEventListener('click', closeSoloQrModal); });
   document.addEventListener('keydown', soloQrModalKey);
+  // v1.8.4: 섞기 옵션 체크박스 — 바꾸면 링크 · QR 이미지가 바로 바뀌어요
+  $$('[data-solo-qr-opt]', root).forEach(function (cb) {
+    cb.addEventListener('change', function () {
+      const st = soloQrOptsState();
+      st[cb.dataset.soloQrOpt] = !!cb.checked;
+      updateSoloQrModalUrl();
+    });
+  });
   const copyBtn = $('#solo-qr-copy', root);
-  if (copyBtn) copyBtn.addEventListener('click', function () { copyText(url, '반복 모드 링크를 복사했어요!'); });
+  if (copyBtn) copyBtn.addEventListener('click', function () { copyText(currentSoloQrUrlFromModal() || url, '반복 모드 링크를 복사했어요!'); });
   const saveBtn = $('#solo-qr-save', root);
-  if (saveBtn) saveBtn.addEventListener('click', function () { saveSoloQrImage(qrSrc, 'quizkiz-solo-' + (repoId || 'quiz') + '-qr.png'); });
+  if (saveBtn) saveBtn.addEventListener('click', function () { saveSoloQrImage(SO.qrDataSrc || qrSrc, 'quizkiz-solo-' + (repoId || 'quiz') + '-qr.png'); });
+  wireSoloQrImage(root);
+}
+// v1.8.4: QR 모달 옵션 변경 → data-solo-url · 입력칸 · QR 이미지 주소를 한 번에 갱신
+function updateSoloQrModalUrl() {
+  const root = $('#modal-root');
+  const modal = root && root.querySelector('#solo-qr-modal');
+  if (!modal) return;
+  const url = currentSoloQrUrlFromModal();
+  modal.dataset.soloUrl = url;
+  const input = $('#solo-qr-url', root);
+  if (input) input.value = url;
+  const qrSrc = soloQrImageSrc(url);
+  SO.qrDataSrc = qrSrc;
+  const qrFb = $('#solo-qr-fallback', root);
+  if (qrFb) qrFb.hidden = true;
+  const qrImg = $('#solo-qr-img', root);
+  if (qrImg) {
+    if (SO.qrTimer) { clearTimeout(SO.qrTimer); SO.qrTimer = null; }
+    qrImg.classList.remove('failed');
+    qrImg.src = qrSrc;
+    wireSoloQrImage(root);
+  }
+}
+// QR 이미지 로드 실패 · 5초 타임아웃 → 링크 복사 안내로 바꿔요
+function wireSoloQrImage(root) {
   const qrImg = $('#solo-qr-img', root);
   const qrFb = $('#solo-qr-fallback', root);
-  if (qrImg) {
-    const fail = function () { qrImg.classList.add('failed'); if (qrFb) qrFb.hidden = false; };
-    qrImg.addEventListener('error', fail);
-    qrImg.addEventListener('load', function () { if (qrImg.naturalWidth === 0) fail(); });
-    if (qrImg.complete && qrImg.naturalWidth === 0) fail();
-    // 인터넷이 느리거나 막힌 곳에서는 5초 뒤 QR 대신 링크 복사 안내를 보여 줘요
-    if (SO.qrTimer) clearTimeout(SO.qrTimer);
-    SO.qrTimer = setTimeout(function () {
-      if (qrImg.isConnected && (!qrImg.complete || qrImg.naturalWidth === 0)) fail();
-    }, 5000);
-  }
+  if (!qrImg) return;
+  const fail = function () { qrImg.classList.add('failed'); if (qrFb) qrFb.hidden = false; };
+  qrImg.addEventListener('error', fail);
+  qrImg.addEventListener('load', function () { if (qrImg.naturalWidth === 0) fail(); });
+  if (qrImg.complete && qrImg.naturalWidth === 0) fail();
+  // 인터넷이 느리거나 막힌 곳에서는 5초 뒤 QR 대신 링크 복사 안내를 보여 줘요
+  if (SO.qrTimer) clearTimeout(SO.qrTimer);
+  SO.qrTimer = setTimeout(function () {
+    if (qrImg.isConnected && (!qrImg.complete || qrImg.naturalWidth === 0)) fail();
+  }, 5000);
 }
 // 저장소에 없는 내 보관함 퀴즈용 안내 (깨지는 빈 링크 QR을 만들지 않아요)
 function openSoloQrNoticeModal() {
