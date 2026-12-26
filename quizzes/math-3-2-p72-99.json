@@ -1,0 +1,344 @@
+{
+  "title": "초3 수학 3-2 — 무게와 들이 (72~99쪽)",
+  "description": "미래엔 수학 3-2 · 4. 무게와 들이 — 2~14차시 단원평가(74~99쪽) · 인쇄 72~99쪽 · 15문항(발표형 없음)",
+  "grade": "초3",
+  "subject": "수학",
+  "difficulty": "기본",
+  "questions": [
+    {
+      "type": "choice",
+      "question": "냄비의 들이로 알맞은 것은 어느 것입니까?",
+      "options": [
+        "약 3 mL",
+        "약 3 L",
+        "약 30 mL",
+        "약 30 L"
+      ],
+      "answerIndex": 1,
+      "timeLimit": 30,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanation": "들이가 적을 때는 mL, 많을 때는 L로 나타내요. 냄비에는 물을 꽤 많이 담을 수 있으므로 약 3 L가 알맞아요.\n답은 '약 3 L'입니다.\n30 L는 큰 얼음 상자(약 30 L)에 알맞은 들이이므로, mL와 L를 바꾸어 쓰지 않도록 해요.",
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0
+    },
+    {
+      "type": "choice",
+      "question": "무게가 1 kg 600 g인 고기가 있습니다. 고기의 무게는 몇 g입니까?",
+      "options": [
+        "600 g",
+        "1060 g",
+        "1600 g",
+        "16000 g"
+      ],
+      "answerIndex": 2,
+      "timeLimit": 30,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanation": "1 kg = 1000 g이므로 1 kg 600 g = 1000 g + 600 g = 1600 g이에요.\n답은 1600 g입니다.\n1 kg을 100 g으로 잘못 알고 1060 g으로 쓰지 않도록 조심해요.",
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0
+    },
+    {
+      "type": "choice",
+      "question": "저울의 작은 눈금 한 칸이 10 g을 나타냅니다. 바늘이 500 g에서 작은 눈금 여덟 칸 지난 곳을 가리킬 때, 저울에 올린 물건의 무게는 몇 g입니까?",
+      "options": [
+        "508 g",
+        "550 g",
+        "580 g",
+        "600 g",
+        "680 g"
+      ],
+      "answerIndex": 2,
+      "timeLimit": 30,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanation": "작은 눈금 한 칸이 10 g이므로 8칸은 10 g × 8 = 80 g이고, 500 g + 80 g = 580 g이에요.\n답은 580 g입니다.\n500 g 다음 눈금이 600 g이므로, 8칸을 600 g으로 착각하지 말고 한 칸씩 세어 보세요.",
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0
+    },
+    {
+      "type": "choice",
+      "question": "초록색 찰흙 1 kg 300 g 중에서 700 g을 사용했습니다. 남은 찰흙의 무게는 몇 g입니까?",
+      "options": [
+        "300 g",
+        "600 g",
+        "700 g",
+        "1300 g"
+      ],
+      "answerIndex": 1,
+      "timeLimit": 60,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanation": "1 kg 300 g = 1300 g이므로 1300 g - 700 g = 600 g이에요.\n답은 600 g입니다.\n300 g에서 700 g을 뺄 수 없을 때는 1 kg을 1000 g으로 바꾸어 1300 g으로 만든 뒤 빼요.",
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0
+    },
+    {
+      "type": "choice",
+      "question": "비커에 담긴 물의 높이가 80 mL 눈금과 100 mL 눈금의 한가운데에 있습니다. 비커에 담긴 물의 양은 몇 mL입니까?",
+      "options": [
+        "80 mL",
+        "90 mL",
+        "100 mL",
+        "180 mL"
+      ],
+      "answerIndex": 1,
+      "timeLimit": 30,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanation": "80 mL와 100 mL 사이의 한가운데이므로 두 눈금의 중간값인 90 mL예요.\n답은 90 mL입니다.\n눈금 사이에 있을 때 80 mL나 100 mL로 읽지 말고, 한가운데이면 90 mL로 읽어요.",
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0
+    },
+    {
+      "type": "choice",
+      "question": "매실액 1 L 100 mL와 물 2 L 500 mL를 섞어 매실주스를 만들었습니다. 매실주스는 모두 몇 L 몇 mL입니까?",
+      "options": [
+        "2 L 600 mL",
+        "3 L 60 mL",
+        "3 L 500 mL",
+        "3 L 600 mL",
+        "4 L 600 mL"
+      ],
+      "answerIndex": 3,
+      "timeLimit": 60,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanation": "L끼리 1 L + 2 L = 3 L, mL끼리 100 mL + 500 mL = 600 mL이므로 3 L 600 mL예요.\n답은 3 L 600 mL입니다.\nL는 L끼리, mL는 mL끼리 같은 단위끼리 더해야 해요.",
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0
+    },
+    {
+      "type": "ox",
+      "question": "들이를 비교할 때에는 서로 다른 크기의 컵을 사용하여 재어도 정확하게 비교할 수 있습니다.",
+      "options": [
+        "O",
+        "X"
+      ],
+      "answerIndex": 1,
+      "timeLimit": 30,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanation": "들이를 비교할 때에는 똑같은 컵을 사용하여 재어야 해요.\n답은 X입니다.\n컵의 크기가 다르면 컵 수가 많아도 들이가 더 많다고 할 수 없어요.",
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0
+    },
+    {
+      "type": "ox",
+      "question": "1 t은 100 kg과 같습니다.",
+      "options": [
+        "O",
+        "X"
+      ],
+      "answerIndex": 1,
+      "timeLimit": 30,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanation": "1 t은 1000 kg과 같아요.\n답은 X입니다.\nkg보다 큰 무게의 단위가 t이고, 1000 kg을 1 t이라고 해요.",
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0
+    },
+    {
+      "type": "ox",
+      "question": "무게가 200 g인 토마토 2개의 무게와 비슷한 사과 1개의 무게는 약 400 g이라고 어림할 수 있습니다.",
+      "options": [
+        "O",
+        "X"
+      ],
+      "answerIndex": 0,
+      "timeLimit": 30,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanation": "200 g인 토마토 2개의 무게는 200 g + 200 g = 400 g이에요.\n사과 1개의 무게가 그와 비슷하므로 약 400 g이라고 어림할 수 있어 답은 O입니다.\n어림한 무게는 저울로 직접 재어 보면 조금 다를 수 있어요.",
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0
+    },
+    {
+      "type": "blank",
+      "question": "1 kg은 **** g과 같습니다.",
+      "acceptedAnswers": [
+        "1000",
+        "1000 g",
+        "1000g"
+      ],
+      "timeLimit": 30,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanation": "1 kg = 1000 g이에요.\n답은 1000입니다.\n1 kg을 100 g으로 쓰지 않도록 조심해요.",
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0
+    },
+    {
+      "type": "blank",
+      "question": "나는 감을 2 kg 400 g 땄고, 동생은 1 kg 200 g 땄습니다. 나와 동생이 딴 감의 무게는 모두 **** g입니다.",
+      "acceptedAnswers": [
+        "3600",
+        "3600 g",
+        "3600g",
+        "3,600"
+      ],
+      "timeLimit": 60,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanation": "2 kg 400 g = 2400 g, 1 kg 200 g = 1200 g이므로 2400 g + 1200 g = 3600 g이에요.\n답은 3600입니다.\n2 kg 400 g + 1 kg 200 g = 3 kg 600 g이므로, 3 kg을 300 g으로 착각하지 말고 3000 g으로 바꾸어 더해요.",
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0
+    },
+    {
+      "type": "blank",
+      "question": "주전자에 물이 1 L 300 mL 들어 있습니다. 그중에서 900 mL를 사용했습니다. 남은 물은 *** mL입니다.",
+      "acceptedAnswers": [
+        "400",
+        "400 mL",
+        "400mL"
+      ],
+      "timeLimit": 60,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanation": "1 L 300 mL = 1300 mL이므로 1300 mL - 900 mL = 400 mL예요.\n답은 400입니다.\n300 mL에서 900 mL를 뺄 수 없을 때는 1 L를 1000 mL로 바꾸어 1300 mL로 만든 뒤 빼요.",
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0
+    },
+    {
+      "type": "order",
+      "question": "무게가 가벼운 것부터 차례대로 나열하세요.",
+      "items": [
+        "890 g",
+        "1 kg",
+        "1 kg 100 g",
+        "950 g"
+      ],
+      "answerOrder": [
+        0,
+        3,
+        1,
+        2
+      ],
+      "timeLimit": 60,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanation": "1 kg = 1000 g, 1 kg 100 g = 1100 g이므로 890 g < 950 g < 1000 g < 1100 g이에요.\n답은 890 g → 950 g → 1 kg → 1 kg 100 g 순서입니다.\n1 kg을 100 g으로 생각하면 순서가 바뀌므로 1000 g으로 바꾸어 비교해요.",
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0
+    },
+    {
+      "type": "match",
+      "question": "단위 사이의 관계를 알맞게 이어 보세요.",
+      "pairs": [
+        {
+          "left": "1 kg",
+          "right": "1000 g"
+        },
+        {
+          "left": "1 t",
+          "right": "1000 kg"
+        },
+        {
+          "left": "1 L",
+          "right": "1000 mL"
+        },
+        {
+          "left": "3 L 400 mL",
+          "right": "3400 mL"
+        }
+      ],
+      "timeLimit": 60,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanation": "1 kg = 1000 g, 1 t = 1000 kg, 1 L = 1000 mL예요.\n답은 1 kg-1000 g, 1 t-1000 kg, 1 L-1000 mL, 3 L 400 mL-3400 mL로 이어요.\nkg에는 g, t에는 kg, L에는 mL가 붙는다는 것을 기억해요.",
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0
+    },
+    {
+      "type": "short",
+      "question": "일주일 동안 100 L보다 많은 물을 아끼려고 합니다. 월요일부터 목요일까지 11 L, 17 L, 18 L, 16 L의 물을 아꼈습니다. 목표를 이루려면 금요일부터 일요일까지 몇 L보다 많은 물을 아껴야 합니까? (숫자만 쓰세요)",
+      "acceptedAnswers": [
+        "38",
+        "38 L",
+        "38L"
+      ],
+      "timeLimit": 60,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanation": "11 L + 17 L + 18 L + 16 L = 62 L이고, 100 L - 62 L = 38 L예요.\n답은 38입니다.\n월요일부터 목요일까지 아낀 물을 먼저 모두 더한 뒤 100 L에서 빼야 해요.",
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0
+    }
+  ]
+}
