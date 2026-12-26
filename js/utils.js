@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════════════════════════
-   Quizkiz (퀴즈키즈) · js/utils.js  (v1.8.2 모듈 분리 · app.js에서 그대로 옮김)
+   Quizkiz (퀴즈키즈) · js/utils.js  (v1.8.2 모듈 분리 · app.js에서 그대로 옮김 · v1.8.3 버전 표시)
    ───────────────────────────────────────────────────────────────────
    · 공통 상수 · 유틸 · 채점 · 아바타 도우미 · YouTube/미디어
    · APP_VERSION·저장 키·기본 설정·학년/난이도·문제 유형 라벨·게임 모드 상수·샘플 퀴즈 폴백
@@ -14,7 +14,7 @@
 
 
 /* ───────────────────────── 상수 & 유틸 ───────────────────────── */
-const APP_VERSION = '1.8.2'; // Quizkiz v1.8.2 (v1.8.2: app.js → js/*.js 모듈 분리 · 동작 변경 없음)
+const APP_VERSION = '1.8.3'; // Quizkiz v1.8.3 (v1.8.3: 반복 모드 전용 📲 QR 코드 · ?solo= 바로 입장)
 const QUIZ_KEY = 'quizkiz.quiz.v1';
 const LIBRARY_KEY = 'quizkiz.library.v1';
 const LIBRARY_FAV_KEY = 'quizkiz.library.favorites.v1'; // v1.5: ★ 즐겨찾기 (퀴즈 ID 목록)

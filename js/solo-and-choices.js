@@ -419,7 +419,11 @@ function renderSoloConfig() {
   const noSolo = soloCount === 0;
   root.innerHTML =
     '<div class="solo-wrap"><div class="card solo-config">' +
-    '<span class="stage-pill" style="align-self:flex-start">🔁 반복 모드 · 혼자 복습</span>' +
+    // v1.8.3: 반복 모드 시작 화면 상단 — 교사가 칠판에 띄워 바로 찍게 하는 📲 QR 버튼
+    '<div class="solo-config-head">' +
+    '<span class="stage-pill">🔁 반복 모드 · 혼자 복습</span>' +
+    soloQrButtonHTML() +
+    '</div>' +
     '<h2>혼자서 무한 반복, 최고 점수에 도전!</h2>' +
     '<p class="muted" style="font-weight:600">문제를 풀고 바로 정답과 해설을 확인해요. 정답을 빠르게 맞힐수록 점수가 높아지고, 연속으로 맞히면 콤보 보너스까지!</p>' +
     '<div class="solo-stats">' +
@@ -645,6 +649,7 @@ function renderSoloQuestion(root) {
     '<div class="stage-left">' +
     (SO.combo >= 2 ? '<span class="combo-pill active">🔥 ' + SO.combo + '연속</span>' : '') +
     '<span class="score-pill">⭐ <b>' + fmtNum(SO.score) + '</b>점</span>' +
+    soloQrButtonHTML() +
     '</div></div>';
 
   if (isPresent) {
@@ -683,7 +688,10 @@ function renderSoloFeedback(root) {
     '<div class="stage-bar">' +
     '<div class="stage-left"><span class="stage-pill">문제 <b>' + (SO.idx + 1) + '</b> / ' + SO.questions.length + '</span>' +
     typePillHTML(q) + '</div>' +
+    '<div class="stage-left">' +
     '<span class="score-pill">⭐ <b>' + fmtNum(SO.score) + '</b>점</span>' +
+    soloQrButtonHTML() +
+    '</div>' +
     '</div>';
 
   if (q.type === 'present') {
@@ -891,4 +899,255 @@ function submitSoloScore() {
       refreshSoloLeaderboard();
     }
   });
+}
+
+/* ═════════════════════════ v1.8.3: 반복 모드 전용 QR 코드 · ?solo= 바로 입장 ═════════════════════════ */
+// 저장소 퀴즈(quizzes/index.json)는 파일명(확장자 제외)을 기본 id로 써요. 예: social-5-2-p134-139.json → social-5-2-p134-139
+// ?solo= 값은 파일명(+경로) · 확장자 뺀 이름 · 퀴즈 JSON의 id 중 아무거나와 정확히 매칭돼요.
+function repoQuizFileBase(file) {
+  const clean = String(file || '').trim().split('#')[0].split('?')[0];
+  const parts = clean.split('/');
+  return parts[parts.length - 1] || '';
+}
+function repoQuizId(r) {
+  if (!r) return '';
+  const base = repoQuizFileBase(r.file);
+  return base.replace(/\.json$/i, '') || String(r.id || '').trim() || String(r.key || '');
+}
+function repoQuizMatchesId(r, rawId) {
+  let want = String(rawId == null ? '' : rawId).trim();
+  if (!want) return false;
+  try { want = decodeURIComponent(want).trim(); } catch (e) { /* 그대로 사용 */ }
+  if (!want) return false;
+  const base = repoQuizFileBase(r && r.file);
+  const candidates = [repoQuizId(r), base, String((r && r.file) || ''), String((r && r.id) || ''), String((r && r.key) || '')];
+  const low = want.toLowerCase();
+  for (let i = 0; i < candidates.length; i++) {
+    const c = String(candidates[i] || '').trim();
+    if (c && (c === want || c.toLowerCase() === low)) return true;
+  }
+  return false;
+}
+function findRepoQuizById(rawId) {
+  const id = String(rawId == null ? '' : rawId).trim();
+  if (!id) return null;
+  for (let i = 0; i < repoQuizzes.length; i++) {
+    if (repoQuizMatchesId(repoQuizzes[i], id)) return repoQuizzes[i];
+  }
+  return null;
+}
+// 같은 퀴즈인지: 제목 · 문제 수 · 첫/마지막 문제 지문이 모두 같아야 같은 퀴즈로 봐요 (편집본과 공식본을 구분)
+function sameQuizContents(a, b) {
+  if (!a || !b) return false;
+  const qa = Array.isArray(a.questions) ? a.questions : [];
+  const qb = Array.isArray(b.questions) ? b.questions : [];
+  if (qa.length !== qb.length) return false;
+  if (String(a.title || '').trim() !== String(b.title || '').trim()) return false;
+  if (!qa.length) return true;
+  return String(qa[0].prompt || '') === String(qb[0].prompt || '') &&
+    String(qa[qa.length - 1].prompt || '') === String(qb[qb.length - 1].prompt || '');
+}
+// 지금 반복 모드에 올라온 퀴즈가 저장소 공식 퀴즈와 같으면 그 저장소 항목을 돌려줘요 (없으면 null = 내 보관함 전용 퀴즈)
+function findRepoQuizForQuiz(quiz) {
+  if (!quiz) return null;
+  if (SO.repoId) {
+    const byId = findRepoQuizById(SO.repoId);
+    if (byId && byId.quiz && sameQuizContents(byId.quiz, quiz)) return byId;
+  }
+  for (let i = 0; i < repoQuizzes.length; i++) {
+    const r = repoQuizzes[i];
+    if (r && r.quiz && sameQuizContents(r.quiz, quiz)) return r;
+  }
+  return null;
+}
+// 바로 열기 링크: 현재 사이트 주소 + ?solo=<저장소 퀴즈 id> (index.html 로 열었으면 폴더 주소로 정리)
+function buildSoloDirectUrl(repoId) {
+  const id = String(repoId || '').trim();
+  try {
+    const url = new URL(location.href);
+    url.search = '';
+    url.hash = '';
+    url.pathname = url.pathname.replace(/\/index\.html?$/i, '/');
+    url.searchParams.set('solo', id);
+    return url.toString();
+  } catch (e) {
+    const base = String(location.origin + location.pathname).replace(/\/index\.html?$/i, '/');
+    return base + '?solo=' + encodeURIComponent(id);
+  }
+}
+// 현재 주소에 ?solo= 파라미터가 있으면 그 값(비어 있으면 ''), 없으면 null
+function soloParamFromUrl() {
+  try {
+    const params = new URLSearchParams(location.search);
+    if (!params.has('solo')) return null;
+    return String(params.get('solo') || '').trim();
+  } catch (e) { return null; }
+}
+// 저장소 퀴즈를 보관함(없으면 자동 저장)에 올리고 현재 퀴즈로 만들어요 — 이미 같은 퀴즈가 있으면 중복 저장하지 않아요
+function applyRepoQuizForSolo(repo) {
+  if (!repo || !repo.quiz) return false;
+  try {
+    const quiz = repo.quiz;
+    let item = null;
+    for (let i = 0; i < library.quizzes.length; i++) {
+      if (sameQuizContents(library.quizzes[i], quiz)) { item = library.quizzes[i]; break; }
+    }
+    if (!item) {
+      item = makeQuizItem({
+        title: quiz.title, description: quiz.description || '',
+        grade: quiz.grade || '', difficulty: quiz.difficulty || '', subject: quiz.subject || '',
+        questions: clone(quiz.questions || []),
+      });
+      item.questions.forEach(function (q) { q.id = 'q_' + uid(); });
+      library.quizzes.push(item);
+      saveLibrary();
+    }
+    library.activeId = item.id;
+    state.quiz = quizFromItem(item);
+    writeActiveQuizKey();
+    saveLibrary();
+    return true;
+  } catch (e) {
+    console.warn('저장소 퀴즈를 반복 모드로 열지 못했어요', e);
+    return false;
+  }
+}
+// ?solo=<id> 부트 처리 — 있으면 바로 반복 모드 화면으로! (없는 id면 안내 토스트 후 false → 홈으로)
+function openSoloFromUrl(rawId) {
+  const id = String(rawId == null ? '' : rawId).trim();
+  if (!id) {
+    toast('반복 모드 퀴즈 주소가 비어 있어요. 홈에서 퀴즈를 골라 주세요.', 4200);
+    return false;
+  }
+  const r = findRepoQuizById(id);
+  if (!r || !r.quiz) {
+    const shown = id.length > 40 ? (id.slice(0, 40) + '…') : id;
+    toast('‘' + shown + '’ 반복 모드 퀴즈를 찾지 못했어요. 홈에서 퀴즈를 골라 주세요.', 4200);
+    return false;
+  }
+  if (!applyRepoQuizForSolo(r)) {
+    toast('‘' + (r.title || '퀴즈') + '’을(를) 반복 모드로 열지 못했어요.', 3600);
+    return false;
+  }
+  SO.repoId = repoQuizId(r);
+  enterSolo();
+  return true;
+}
+// 반복 모드 화면 상단(시작 · 진행 · 피드백 헤더)의 📲 QR 버튼
+function soloQrButtonHTML() {
+  return '<button type="button" class="btn soft sm solo-qr-btn" id="btn-solo-qr" data-solo-qr="1" title="이 퀴즈 반복 모드 QR 코드 · 바로 입장 링크" aria-label="반복 모드 QR 코드">📲 QR</button>';
+}
+// 지금 반복 모드에 열린 퀴즈의 QR 모달 열기 — 저장소 공식 퀴즈가 아니면 친절 안내만 보여 줘요
+function openSoloQrForCurrent() {
+  const repo = findRepoQuizForQuiz(state.quiz);
+  if (repo) openSoloQrModal(repo);
+  else openSoloQrNoticeModal();
+}
+function soloQrModalKey(e) {
+  if (e.key === 'Escape') { e.preventDefault(); closeSoloQrModal(); }
+}
+function closeSoloQrModal() {
+  const root = $('#modal-root');
+  if (root && root.querySelector('.qr-modal-overlay')) root.innerHTML = '';
+  document.removeEventListener('keydown', soloQrModalKey);
+  if (SO.qrTimer) { clearTimeout(SO.qrTimer); SO.qrTimer = null; }
+}
+function openSoloQrModal(repo) {
+  if (!repo || !repo.quiz) { openSoloQrNoticeModal(); return; }
+  const root = $('#modal-root');
+  if (!root) return;
+  closeSoloQrModal();
+  const repoId = repoQuizId(repo);
+  const url = buildSoloDirectUrl(repoId);
+  const title = String(repo.title || repo.quiz.title || '제목 없음');
+  // v1.8.3: js/teacher-live.js 대기실 QR과 같은 패턴(api.qrserver.com · 280×280 · margin 12)
+  const qrSrc = 'https://api.qrserver.com/v1/create-qr-code/?size=280x280&margin=12&data=' + encodeURIComponent(url);
+  const isFile = location.protocol === 'file:';
+  root.innerHTML =
+    '<div class="modal-overlay qr-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="solo-qr-title">' +
+    '<div class="modal-card qr-modal" id="solo-qr-modal" data-solo-id="' + esc(repoId) + '" data-solo-url="' + esc(url) + '">' +
+    '<div class="qr-modal-head"><h3 id="solo-qr-title">📲 반복 모드 QR 코드</h3>' +
+    '<button type="button" class="qr-x" data-qr-close aria-label="닫기">✕</button></div>' +
+    '<p class="qr-quiz-title" id="solo-qr-quiz-title">' + esc(title) + '</p>' +
+    '<div class="qr-wrap qr-solo-wrap">' +
+    '<img class="qr-img qr-solo-img" id="solo-qr-img" src="' + esc(qrSrc) + '" alt="' + esc(title) + ' 반복 모드 QR 코드" width="280" height="280">' +
+    '<div class="qr-fallback" id="solo-qr-fallback" hidden>📷 QR 코드를 불러오지 못했어요.<br>아래 [링크 복사]로 링크를 보내 주세요.</div>' +
+    '</div>' +
+    '<p class="qr-help">카메라로 찍으면 바로 반복 모드가 열려요 <b>(발표형 자동 제외)</b></p>' +
+    '<div class="qr-url-row">' +
+    '<input class="join-url-input" id="solo-qr-url" readonly value="' + esc(url) + '" aria-label="반복 모드 바로 열기 링크">' +
+    '<button type="button" class="btn primary sm" id="solo-qr-copy">📋 링크 복사</button>' +
+    '</div>' +
+    (isFile ? '<p class="qr-helper">💡 지금은 파일로 열어서 QR이 다른 기기에서 열리지 않아요. GitHub Pages에 배포한 주소에서 열어 주세요.</p>' : '') +
+    '<div class="qr-modal-actions">' +
+    '<button type="button" class="btn soft sm" id="solo-qr-save">💾 QR 이미지 저장</button>' +
+    '<button type="button" class="btn ghost sm" data-qr-close>닫기</button>' +
+    '</div>' +
+    '</div></div>';
+  const overlay = root.querySelector('.qr-modal-overlay');
+  if (overlay) overlay.addEventListener('click', function (e) { if (e.target === overlay) closeSoloQrModal(); });
+  $$('[data-qr-close]', root).forEach(function (b) { b.addEventListener('click', closeSoloQrModal); });
+  document.addEventListener('keydown', soloQrModalKey);
+  const copyBtn = $('#solo-qr-copy', root);
+  if (copyBtn) copyBtn.addEventListener('click', function () { copyText(url, '반복 모드 링크를 복사했어요!'); });
+  const saveBtn = $('#solo-qr-save', root);
+  if (saveBtn) saveBtn.addEventListener('click', function () { saveSoloQrImage(qrSrc, 'quizkiz-solo-' + (repoId || 'quiz') + '-qr.png'); });
+  const qrImg = $('#solo-qr-img', root);
+  const qrFb = $('#solo-qr-fallback', root);
+  if (qrImg) {
+    const fail = function () { qrImg.classList.add('failed'); if (qrFb) qrFb.hidden = false; };
+    qrImg.addEventListener('error', fail);
+    qrImg.addEventListener('load', function () { if (qrImg.naturalWidth === 0) fail(); });
+    if (qrImg.complete && qrImg.naturalWidth === 0) fail();
+    // 인터넷이 느리거나 막힌 곳에서는 5초 뒤 QR 대신 링크 복사 안내를 보여 줘요
+    if (SO.qrTimer) clearTimeout(SO.qrTimer);
+    SO.qrTimer = setTimeout(function () {
+      if (qrImg.isConnected && (!qrImg.complete || qrImg.naturalWidth === 0)) fail();
+    }, 5000);
+  }
+}
+// 저장소에 없는 내 보관함 퀴즈용 안내 (깨지는 빈 링크 QR을 만들지 않아요)
+function openSoloQrNoticeModal() {
+  const root = $('#modal-root');
+  if (!root) return;
+  closeSoloQrModal();
+  root.innerHTML =
+    '<div class="modal-overlay qr-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="solo-qr-title">' +
+    '<div class="modal-card qr-modal" id="solo-qr-notice">' +
+    '<div class="qr-modal-head"><h3 id="solo-qr-title">📲 반복 모드 QR 코드</h3>' +
+    '<button type="button" class="qr-x" data-qr-close aria-label="닫기">✕</button></div>' +
+    '<p class="qr-notice">저장소에 올라간 <b>공식 퀴즈</b>만 다른 기기 QR로 바로 열려요.<br>내 보관함 퀴즈는 <b>JSON 내보내기</b>나 <b>실시간 방 PIN</b>을 이용해 주세요.</p>' +
+    '<div class="modal-actions"><button type="button" class="btn ghost sm" data-qr-close>닫기</button></div>' +
+    '</div></div>';
+  const overlay = root.querySelector('.qr-modal-overlay');
+  if (overlay) overlay.addEventListener('click', function (e) { if (e.target === overlay) closeSoloQrModal(); });
+  $$('[data-qr-close]', root).forEach(function (b) { b.addEventListener('click', closeSoloQrModal); });
+  document.addEventListener('keydown', soloQrModalKey);
+  const closeBtn = root.querySelector('.modal-actions [data-qr-close]');
+  if (closeBtn) { try { closeBtn.focus(); } catch (e) {} }
+}
+// QR 이미지 저장 — 가능하면 blob 으로 받아 a[download], CORS 로 막히면 새 탭으로 열어 안내해요
+function saveSoloQrImage(qrSrc, filename) {
+  function fallback() {
+    try {
+      const w = window.open(qrSrc, '_blank', 'noopener');
+      if (w) toast('새 탭에서 QR 이미지를 길게 눌러 저장해 주세요.', 3600);
+      else toast('QR 이미지를 새 탭으로 열지 못했어요. QR을 길게 눌러 저장해 주세요.', 3600);
+    } catch (e) { toast('QR 이미지를 저장하지 못했어요. QR을 길게 눌러 저장해 주세요.', 3600); }
+  }
+  if (typeof fetch !== 'function') { fallback(); return; }
+  fetch(qrSrc, { mode: 'cors' }).then(function (res) {
+    if (!res.ok) throw new Error('QR 이미지를 받지 못했어요');
+    return res.blob();
+  }).then(function (blob) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename || 'quizkiz-solo-qr.png';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+    toast('QR 이미지를 저장했어요! 📲', 2600);
+  }).catch(fallback);
 }

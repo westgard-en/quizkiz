@@ -465,6 +465,7 @@ function repoItemHTML(r, entry, expanded) {
     '<div class="repo-actions">' +
     '<button type="button" class="btn ghost sm" data-repo-action="archive" data-repo-key="' + key + '">' + (entry.archived ? '↩ 꺼내기' : '🗂 숨기기') + '</button>' +
     '<button type="button" class="btn soft sm" data-repo-action="import" data-repo-key="' + key + '">📥 보관함에 저장</button>' +
+    '<button type="button" class="btn soft sm repo-qr-btn" data-repo-action="qr" data-repo-key="' + key + '" aria-label="' + esc(r.title) + ' 반복 모드 QR 코드" title="반복 모드 QR 코드 · 바로 입장 링크">📲 QR</button>' + // v1.8.3
     '</div>' +
     '</div>' +
     '</div>';
@@ -619,20 +620,29 @@ async function loadRepoQuizzes() {
     const out = [];
     for (let i = 0; i < list.length; i++) {
       const ent = list[i];
-      let file = '', titleHint = '', descHint = '';
+      let file = '', titleHint = '', descHint = '', idHint = ''; // v1.8.3: ?solo=<id> 매칭용
       if (typeof ent === 'string') file = ent;
       else if (ent && typeof ent === 'object') {
         file = String(ent.file || ent.path || ent.url || '');
         titleHint = String(ent.title || '');
         descHint = String(ent.description || '');
+        idHint = String(ent.id || '');
       }
       if (!file) continue;
       const url = (/^(https?:)?\/\//i.test(file) || file.charAt(0) === '/') ? file : ('quizzes/' + file.replace(/^\.\//, ''));
       try {
         const r = await fetch(url, { cache: 'no-store' });
         if (!r.ok) continue;
-        const quiz = parseAndValidateQuizText(await r.text());
-        out.push({ key: 'repo_' + i, file: file, url: url, title: titleHint || quiz.title, description: descHint || quiz.description, quiz: quiz, questions: quiz.questions.length });
+        const text = await r.text();
+        const quiz = parseAndValidateQuizText(text);
+        // v1.8.3: 퀴즈 JSON에 적힌 id(있으면)도 ?solo= 매칭 후보로 보관해요
+        let rawId = '';
+        try {
+          const rawObj = JSON.parse(extractJsonText(text));
+          const src = (rawObj && !Array.isArray(rawObj) && rawObj.quiz && typeof rawObj.quiz === 'object') ? rawObj.quiz : rawObj;
+          rawId = String((src && src.id) || '').trim();
+        } catch (e) { /* id 없음 */ }
+        out.push({ key: 'repo_' + i, file: file, url: url, id: rawId || idHint, title: titleHint || quiz.title, description: descHint || quiz.description, quiz: quiz, questions: quiz.questions.length });
       } catch (e) { console.warn('저장소 퀴즈를 불러오지 못했어요:', file, e); }
     }
     repoQuizzes = out;
@@ -814,6 +824,7 @@ function renderLibraryPanel() {
       if (!r) return;
       const favId = 'repo:' + r.file;
       if (action === 'import') { importRepoQuiz(key); return; }
+      if (action === 'qr') { openSoloQrModal(r); return; } // v1.8.3: 반복 모드 전용 QR 모달
       if (action === 'fav') {
         const on = toggleFavoriteId(favId);
         toast(on ? '★ 즐겨찾기에 추가했어요 — 맨 위에 고정돼요.' : '즐겨찾기에서 뺐어요.');

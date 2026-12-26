@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════════════════════════
-   Quizkiz (퀴즈키즈) · app.js  (Version 1.8.2) — 진입점(상태 · 라우터 · 전역 이벤트 · 부트 · 공개 API)
+   Quizkiz (퀴즈키즈) · app.js  (Version 1.8.3) — 진입점(상태 · 라우터 · 전역 이벤트 · 부트 · 공개 API)
    ───────────────────────────────────────────────────────────────────
    · 홈 / 수업용(교사 진행) / 학생 참가 / 반복 모드 / 문제 편집기
    · v1.1: 2단계 문제 흐름(intro 설명 시간 → question 풀이), 상단 PIN 바,
@@ -28,6 +28,10 @@
    · v1.8.2: 단일 파일(9,503줄)을 기능별 모듈 js/*.js 로 분리(순수 리팩토링 · 동작·UI·CSS·데이터 변경 0) —
      js/utils · audio · quiz-data · firebase-sync · library · solo-and-choices · teacher-live ·
      race-mode · coin-runner · student · editor (이 파일은 상태·라우터·전역 이벤트·부트·window.Quizkiz)
+   · v1.8.3: 반복 모드 전용 📲 QR 코드(저장소 공식 퀴즈만 · api.qrserver.com 280×280 · 퀴즈 제목 · 링크 복사 ·
+     QR 이미지 저장(CORS 실패 시 새 탭 안내) · Esc/배경 클릭 닫기 · 보관함 전용 퀴즈는 친절 안내) ·
+     ?solo=<저장소 퀴즈 id> 바로 입장 — 홈을 거치지 않고 반복 모드 즉시 진입(발표형 자동 제외 ·
+     보관함에 자동 저장 후 활성 퀴즈로 · 없는 id면 안내 토스트 후 홈 · TOP 10 랭킹 기존과 동일)
    · 실시간 동기화: Firebase Realtime Database(설정 시) 또는
      로컬 데모 모드(BroadcastChannel + localStorage)
    · Web Audio 5단계 배경음악 + 효과음, CSV(UTF-8 BOM), 포디움·컨페티
@@ -281,6 +285,8 @@ function bindGlobalEvents() {
     if (goBtn) { handleGo(goBtn.dataset.go); return; }
 
     if (e.target.closest('#btn-solo-reveal')) { soloRevealPresent(); return; }
+    // v1.8.3: 반복 모드 화면 상단(시작 · 진행 · 피드백 헤더)의 📲 QR 버튼
+    if (e.target.closest('[data-solo-qr]')) { openSoloQrForCurrent(); return; }
 
     if (e.target.closest('#present-helper')) return; // v1.8: 추첨은 #present-helper 자체 click 리스너가 처리해요
 
@@ -466,6 +472,9 @@ async function boot() {
   loadLibraryUIState(); // v1.5: ★ 즐겨찾기 · 🗂 아카이브 목록 불러오기
   await initLibrary();
   await loadRepoQuizzes();
+  // v1.8.3: ?solo=<저장소 퀴즈 id> 로 열면 홈을 거치지 않고 바로 반복 모드로 들어가요 (없는 id면 안내 토스트 후 홈)
+  const soloId = soloParamFromUrl();
+  if (soloId !== null && openSoloFromUrl(soloId)) return;
   renderHome();
   showScreen('home');
   handleUrlJoin();
@@ -617,6 +626,12 @@ window.Quizkiz = {
   pickRandomTrackIndex: pickRandomTrackIndex,
   repoAccordionToggle: repoAccordionToggle,
   isRepoExpanded: isRepoExpanded,
+  // v1.8.3: 반복 모드 QR · ?solo= 바로 입장
+  repoQuizId: repoQuizId,
+  findRepoQuizById: findRepoQuizById,
+  findRepoQuizForQuiz: findRepoQuizForQuiz,
+  buildSoloDirectUrl: buildSoloDirectUrl,
+  soloParamFromUrl: soloParamFromUrl,
   version: APP_VERSION,
 };
 
