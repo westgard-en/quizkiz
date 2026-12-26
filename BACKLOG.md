@@ -1,5 +1,29 @@
 # Quizkiz 업데이트 메모
 
+## 반영 완료 (v1.8.2, 2026-12-26) — 순수 리팩토링(동작·UI·CSS·데이터 변경 0)
+- **🧹 `app.js` 단일 파일(9,503줄) → 기능별 모듈 `js/*.js` 11개 + 얇은 `app.js` 진입점** ✅
+  - 빌드 도구 없이 일반 `<script defer>` 12개를 순서대로 로드 (`index.html`) — GitHub Pages 정적 배포 그대로, `file://` 더블클릭도 OK. 모든 모듈이 같은 전역 스코프를 공유해 서로 함수 이름으로 바로 호출(import/export 없음)
+  - 원본 코드는 줄 내용 그대로 옮김(2칸 들여쓰기만 제거 · `APP_VERSION`·버전 표시·머리말 주석 외 변경 없음)
+  - 파일별 줄 수 (전 → 후):
+    | 파일 | 역할 | 줄 수 |
+    |---|---|---|
+    | `app.js` | 진입점 — 상태 · 화면 전환(라우터) · 전역 이벤트 · `boot` · `window.Quizkiz` | 9,503 → 623 |
+    | `js/utils.js` | 공통 상수(버전·키·기본 설정·학년/유형) · `$`/`esc`/포맷/seed · 문제 유형·채점 · 아바타 도우미 · YouTube/미디어 | 517 |
+    | `js/audio.js` | 효과음 + Web Audio 10곡 BGM 엔진 (`QUIZ_BGM_TRACKS`) | 298 |
+    | `js/quiz-data.js` | 퀴즈 정규화(`normalizeQuiz`·`buildActiveQuestions`) · AI 출제 프롬프트/검증 · 붙여넣기·가져오기 | 790 |
+    | `js/firebase-sync.js` | 로컬 데모 어댑터 · Firebase RTDB 어댑터 · 우리 반 TOP 10 리더보드 · 교사 Google 로그인 게이트 | 499 |
+    | `js/library.js` | 홈 · 설정 카드 · 내 퀴즈 보관함 · 저장소 퀴즈 정리(필터/검색/정렬/★즐겨찾기/🗂아카이브/아코디언) | 933 |
+    | `js/solo-and-choices.js` | 문제 렌더 조각(타이머·`choicesHTML`·답안 영역·문제/해설 카드·`computeRanking`) · 혼자 반복 모드 · TOP 10 | 893 |
+    | `js/teacher-live.js` | 교사 대기실 · 실시간 진행(문제·분포·해설) · 시상식 · PIN 바/1~5등 바/순위 모달 · 발표 도우미 · CSV | 1,359 |
+    | `js/race-mode.js` | 로봇탈출 레이스(경마 트랙·하위 20% 역전 보상·황금 스프링) · 스피드 레이스 · 팀 파워업 · 3레인 레이저 · 교사 사진 로봇 얼굴(로컬) | 1,060 |
+    | `js/coin-runner.js` | 「가시를 피해서」 8초 코인 러너 엔진(물리·레벨·파편·드로잉) | 895 |
+    | `js/student.js` | 학생 입장 · 아바타 빌더 · 문제 풀이 · 답안 초안/제출 · 피드백/최종 · 미니게임 셸 | 1,086 |
+    | `js/editor.js` | 퀴즈 편집기(문제 추가·유형 전환·자동 저장·미리보기) · JSON 내보내기/가져오기 · 샘플 복원 | 683 |
+  - `index.html`: 모듈 `<script defer>` 목록 추가 · `data-app-version="1.8.2"` · `quizkiz-version 1.8.2`
+  - `style.css` · `quizzes/*.json` · `assets/avatars/*` · `database.rules.example.json` · `firebase-config.js` · `avatars.js` 변경 없음 · 공개 API(`window.Quizkiz`, `QuizkizAvatars`) 그대로
+  - 검증: 모든 JS `node --check` OK · 단위 286/286 · E2E 109+42+6+102 전부 통과 · 라이브 스모크(HTTP 200·콘솔 에러 0) 통과
+- 앱 버전 **`1.8.2`** (`APP_VERSION`, `data-app-version`, `quizkiz-version`)
+
 ## 반영 완료 (v1.8.1, 2026-12-26)
 - **🐰 귀여운 2D 캐릭터 아바타 12종 × 배경 링 10색 = 120가지** ✅
   - `assets/avatars/*.webp` — 토끼·고양이·시바견·곰·오리·펭귄·공룡·여우·판다·개구리·병아리·우주인 (144×144 투명 배경, 12장 합계 약 55KB) + 거대 로봇 일러스트 `robot-default.webp`(약 33KB)

@@ -1,6 +1,6 @@
 # 🎯 Quizkiz (퀴즈키즈)
 
-교실에서 바로 쓰는 **실시간 퀴즈 플랫폼** (카훗 · 띵커벨 스타일) — **v1.8.1**이에요.
+교실에서 바로 쓰는 **실시간 퀴즈 플랫폼** (카훗 · 띵커벨 스타일) — **v1.8.2**이에요.
 선생님이 문제를 내고 진행하면, 학생들은 **앱 설치·회원가입 없이** 방 번호(PIN)나 링크·QR로 들어와 함께 풀어요.
 
 - 문제 유형 **7종**: **선택형(4지 또는 5지) · OX · 선잇기형 · 서술형 · 빈칸형 · 발표형 · 순서형**
@@ -24,6 +24,36 @@
 - **🤖 AI 출제 통로**: 교과서 PDF·자료를 **어느 AI(ChatGPT·Claude·Gemini·Groq·캔디스 등)**에든 올려 만든 JSON을 붙여넣기만 하면 문제집으로! (새 퀴즈로 보관함에 저장 · 현재 퀴즈에 추가 · 덮어쓰기, 코드 블록 자동 정리, 한국어 오류 안내)
 - **비용 0원**: GitHub Pages(화면) + Firebase Realtime Database 무료(Spark) 요금제로 동시 접속 100명까지 무료
 - Firebase 설정을 비워 두면 **로컬 데모 모드**로 자동 실행 → 같은 브라우저의 탭 2개(교사 창 + 학생 창)로 100% 그대로 테스트할 수 있어요.
+
+### ✨ v1.8.2 업데이트 요약 (순수 리팩토링 — 동작·UI 변경 0)
+| 항목 | 내용 |
+|---|---|
+| 🧹 **`app.js` (9,503줄 단일 파일) → 기능별 모듈 `js/*.js` 11개 + `app.js` 진입점** | 빌드 도구 없이 일반 `<script defer>`로 순서대로 불러요 (`file://`로 index.html을 더블클릭해도 그대로 열림). 모든 코드는 원래 줄 그대로 옮겼고, 바뀐 것은 `APP_VERSION`·버전 표시·모듈 머리말 주석 뿐이에요 |
+| 📁 **v1.9 기능 추가가 쉬운 구조** | 수학 문제 유형은 `quiz-data.js`(스키마) · `utils.js`(채점) · `editor.js`(편집 폼) · `solo-and-choices.js`(화면), 수업 모드는 `teacher-live.js` / `student.js`, 미니게임은 `coin-runner.js` / `race-mode.js`만 고치면 돼요 |
+| 🔒 **변경 없음** | 동작·UI·`style.css`·`firebase` 보안 규칙(예시)·`quizzes/*.json`·`assets/avatars/*`·공개 API(`window.Quizkiz`) 모두 그대로 |
+
+```
+quizkiz/
+├─ index.html            화면 뼈대 + 모듈 로드 순서 (<script defer>)
+├─ app.js                진입점 — 상태 · 화면 전환(라우터) · 전역 이벤트 · boot · window.Quizkiz  (~620줄)
+├─ style.css
+├─ avatars.js            window.QuizkizAvatars (2D 캐릭터 12종 × 링 10색)
+├─ firebase-config.js
+└─ js/
+   ├─ utils.js           공통 상수(버전·저장 키) · $/esc/포맷·seed · 문제 유형/채점 · 아바타 도우미 · YouTube/미디어
+   ├─ audio.js           효과음 + Web Audio 10곡 BGM 엔진
+   ├─ quiz-data.js       퀴즈 정규화(normalizeQuiz) · AI 출제 프롬프트/검증 · 붙여넣기·가져오기
+   ├─ firebase-sync.js   로컬 데모 어댑터 · Firebase RTDB 어댑터 · 우리 반 TOP 10 리더보드 · 교사 Google 로그인 게이트
+   ├─ library.js         홈 · 설정 카드 · 내 퀴즈 보관함 · 저장소 퀴즈 정리(필터/검색/정렬/즐겨찾기/아카이브/아코디언)
+   ├─ solo-and-choices.js 문제 렌더 조각(choicesHTML 등) · 혼자 반복 모드 · 우리 반 TOP 10
+   ├─ teacher-live.js    교사 대기실 · 실시간 진행(문제/분포/해설) · 시상식 · PIN/순위 바 · 발표 도우미 · CSV
+   ├─ race-mode.js       로봇탈출 레이스(경마 트랙·역전 보상) · 스피드 레이스 · 팀 파워업 · 3레인 레이저 · 로봇 얼굴(로컬)
+   ├─ coin-runner.js     「가시를 피해서」 8초 코인 러너 엔진(물리·레벨·파편·드로잉)
+   ├─ student.js         학생 입장 · 아바타 빌더 · 문제 풀이 · 답안 초안/제출 · 피드백/최종 · 미니게임 셸
+   └─ editor.js          퀴즈 편집기 · 문제 추가/유형 전환 · 자동 저장 · JSON 가져오기/내보내기
+```
+
+> 모듈은 **같은 전역 스코프를 공유**해요(함수끼리 이름만으로 호출 · import/export 보일러플레이트 없음). 새 함수는 역할에 맞는 `js/*.js` 파일에 추가하면 인덱스·로드 순서를 바꿀 필요가 없어요. 버전을 올릴 때는 `js/utils.js`의 `APP_VERSION`, `index.html`의 `data-app-version` · `quizkiz-version`, `README.md` · `BACKLOG.md`만 바꾸면 돼요.
 
 ### ✨ v1.8.1 업데이트 요약
 | 기능 | 내용 |
@@ -114,7 +144,18 @@
 |---|---|
 | `index.html` | Quizkiz 화면의 뼈대 (홈·교사·학생·반복·편집기·상단 PIN 바) |
 | `style.css` | 밝은 교실용 디자인, 큰 버튼(≥48px), 포디움·컨페티·하단 랭킹 바·보관함·선잇기 선·캡슐 머신 애니메이션 |
-| `app.js` | 전체 기능(진행·채점·동기화·사운드·편집기·보관함·CSV 등) |
+| `app.js` | **v1.8.2** 진입점 — 공용 상태 · 화면 전환(라우터) · 전역 이벤트 · `boot` · `window.Quizkiz` 공개 API (~620줄) |
+| `js/utils.js` | **v1.8.2** 공통 상수(`APP_VERSION`·저장 키·기본 설정·학년/유형) · `$`/`esc`/포맷/seed · 문제 유형·채점(빈칸·선잇기·순서·서술·OX) · 아바타 도우미 · YouTube 파서·미디어 HTML |
+| `js/audio.js` | **v1.8.2** 효과음 + Web Audio 10곡 BGM 엔진 (`QUIZ_BGM_TRACKS`) |
+| `js/quiz-data.js` | **v1.8.2** 퀴즈 데이터 정규화(`normalizeQuiz`·`buildActiveQuestions`) · AI 출제 프롬프트/검증(`parseAndValidateQuizText`) · 붙여넣기·가져오기 |
+| `js/firebase-sync.js` | **v1.8.2** 로컬 데모 어댑터 + Firebase RTDB 어댑터 · 우리 반 TOP 10 리더보드 · 교사 Google 로그인 게이트 |
+| `js/library.js` | **v1.8.2** 홈 · 설정 카드 · 내 퀴즈 보관함 · 저장소 퀴즈 정리 UX(필터/검색/정렬/★즐겨찾기/🗂아카이브/아코디언) |
+| `js/solo-and-choices.js` | **v1.8.2** 문제 렌더 조각(`choicesHTML`·`answerAreaHTML`·`questionCardHTML`·`explanationCardHTML`·`computeRanking`) · 혼자 반복 모드 · TOP 10 |
+| `js/teacher-live.js` | **v1.8.2** 교사 대기실 · 실시간 진행(문제·분포·해설) · 시상식 · 상단 PIN 바/하단 1~5등 바/순위 모달 · 발표 도우미 · CSV |
+| `js/race-mode.js` | **v1.8.2** 🤖 로봇탈출 레이스(경마식 트랙·하위 20% 역전 보상·황금 스프링) · 스피드 레이스 · 팀 파워업 · 3레인 레이저 · 교사 사진 로봇 얼굴(기기 로컬) |
+| `js/coin-runner.js` | **v1.8.2** 「가시를 피해서」 이식 — 8초 코인 러너 엔진(코요테 타임·입력 버퍼·가시/벽/발판/구슬·쨍그랑 파편·캔버스 드로잉) |
+| `js/student.js` | **v1.8.2** 학생 입장(PIN+닉네임) · 캐릭터 아바타 빌더 · 문제 풀이/답안 초안/제출 · 피드백/최종 · 미니게임 셸 |
+| `js/editor.js` | **v1.8.2** 퀴즈 편집기(문제 추가·유형 전환·자동 저장·미리보기) · JSON 내보내기/가져오기 · 샘플 복원 |
 | `sample-quiz.json` | 기본 탑재 샘플 퀴즈 (기존 v1.0 4지선다 3 + OX 1 · 하위 호환 유지) |
 | `quizzes/index.json` | **저장소 퀴즈 목록** — 여기에 퀴즈 파일을 등록하면 보관함의 '저장소 퀴즈'에 자동으로 나타나요 |
 | `firebase-config.js` | Firebase 설정 — `quizkiz-class` 프로젝트 실시간 연결(공개 식별자). 값을 `null`로 두면 로컬 데모 모드. **v1.8부터 이메일은 소스에 두지 않아요** |
@@ -203,7 +244,7 @@ Firebase는 구글이 운영하는 무료 실시간 중계소예요. **카드 �
 
 1. GitHub에서 새 저장소를 만듭니다. (예정 이름: `quizkiz` — 공개(Public) 저장소)
 2. 이 폴더(`work/class-quiz`) **안의 파일들**을 `quizkiz` 저장소 최상위에 올립니다.
-   - 웹에서: 저장소 → **[Add file] → [Upload files]** 로 `index.html`, `style.css`, `app.js`, `sample-quiz.json`, `firebase-config.js`, `firebase-config.example.js`, `README.md`, `images/` 폴더를 드래그
+   - 웹에서: 저장소 → **[Add file] → [Upload files]** 로 `index.html`, `style.css`, `app.js`, `js/` 폴더, `sample-quiz.json`, `firebase-config.js`, `firebase-config.example.js`, `avatars.js`, `assets/avatars/`, `quizzes/`, `README.md`, `images/` 폴더를 드래그
    - 또는 터미널에서:
      ```bash
      git init
