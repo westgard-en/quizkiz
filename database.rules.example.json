@@ -1,0 +1,37 @@
+{
+  "rules": {
+    "rooms": {
+      "$pin": {
+        ".read": true,
+        ".write": "auth != null && auth.token.email == 'teacher@example.com' && auth.token.email_verified == true",
+        "players": {
+          "$pid": {
+            ".write": "root.child('rooms').child($pin).child('meta').exists() && ((!data.exists() && newData.exists() && newData.child('id').val() == $pid && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 20 && newData.child('joinedAt').isNumber() && newData.child('score').val() == 0 && newData.child('correctCount').val() == 0 && (!newData.child('avatar').exists() || (newData.child('avatar').child('f').isNumber() && newData.child('avatar').child('f').val() >= 0 && newData.child('avatar').child('f').val() <= 19 && newData.child('avatar').child('h').isNumber() && newData.child('avatar').child('h').val() >= 0 && newData.child('avatar').child('h').val() <= 19 && newData.child('avatar').child('o').isNumber() && newData.child('avatar').child('o').val() >= 0 && newData.child('avatar').child('o').val() <= 19 && newData.child('avatar').child('c').isNumber() && newData.child('avatar').child('c').val() >= 0 && newData.child('avatar').child('c').val() <= 9))) || (data.exists() && (!newData.exists() || (newData.child('id').val() == data.child('id').val() && newData.child('joinedAt').val() == data.child('joinedAt').val() && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 20 && newData.child('score').val() == data.child('score').val() && newData.child('correctCount').val() == data.child('correctCount').val() && newData.child('answers').val() == data.child('answers').val() && (!newData.child('avatar').exists() || (newData.child('avatar').child('f').isNumber() && newData.child('avatar').child('f').val() >= 0 && newData.child('avatar').child('f').val() <= 19 && newData.child('avatar').child('h').isNumber() && newData.child('avatar').child('h').val() >= 0 && newData.child('avatar').child('h').val() <= 19 && newData.child('avatar').child('o').isNumber() && newData.child('avatar').child('o').val() >= 0 && newData.child('avatar').child('o').val() <= 19 && newData.child('avatar').child('c').isNumber() && newData.child('avatar').child('c').val() >= 0 && newData.child('avatar').child('c').val() <= 9))))))"
+          }
+        },
+        "answers": {
+          "$qIndex": {
+            "$pid": {
+              ".write": "root.child('rooms').child($pin).child('meta').exists() && root.child('rooms').child($pin).child('players').child($pid).exists() && (!data.exists() || data.child('correct').val() == null) && (!newData.exists() || (newData.child('at').isNumber() && newData.child('name').isString() && newData.child('correct').val() == null && newData.child('partial').val() == null && newData.child('gained').val() == null && newData.child('ms').val() == null && newData.child('pos').val() == null && newData.child('move').val() == null && newData.child('boost').val() == null && newData.child('matchCorrect').val() == null && newData.child('matchTotal').val() == null))"
+            }
+          }
+        },
+        "mini": {
+          "$key": {
+            "$pid": {
+              ".write": "root.child('rooms').child($pin).child('meta').exists() && root.child('rooms').child($pin).child('players').child($pid).exists() && !data.exists() && newData.exists() && newData.isString() && newData.val().matches(/^(c\\|(0|[1-9]|[1-5][0-9]|60)\\|[01]\\|[01]\\|1[7-9][0-9]{11}\\|[^|]{1,20}|l\\|[0-3]\\|[0-3]\\|[01]\\|1[7-9][0-9]{11}\\|[^|]{1,20})$/)"
+            }
+          }
+        }
+      }
+    },
+    "leaderboard": {
+      ".read": true,
+      "$quizKey": {
+        "$nameKey": {
+          ".write": "newData.exists() && newData.isString() && newData.val().matches(/^n\\|[^|]{1,20}\\|(0|[1-9][0-9]{0,5}|1000000)\\|(0|[1-9][0-9]?|100)\\|(0|[1-9][0-9]?|100)\\|1[7-9][0-9]{11}$/)"
+        }
+      }
+    }
+  }
+}

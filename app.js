@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════════════════════════
-   Quizkiz (퀴즈키즈) · app.js  (Version 1.7)
+   Quizkiz (퀴즈키즈) · app.js  (Version 1.8)
    ───────────────────────────────────────────────────────────────────
    · 홈 / 수업용(교사 진행) / 학생 참가 / 반복 모드 / 문제 편집기
    · v1.1: 2단계 문제 흐름(intro 설명 시간 → question 풀이), 상단 PIN 바,
@@ -12,12 +12,16 @@
      표준 YouTube 임베드(www.youtube.com/embed) + 직접 보기 링크,
      이미지 오류 처리 개선(빈 주소·지연 로드 오탐 방지), 혼자 반복에서 발표형 제외
    · v1.5: 보관함·저장소 퀴즈 정리 UX(학년·과목 칩, 검색·정렬, ★즐겨찾기, 아카이브),
-     게임 모드 2종(🏴‍☠️ 스피드 레이스 · ⚡ 팀 파워업, 학생 답안당 1 write),
+     게임 모드 2종(스피드 레이스 · ⚡ 팀 파워업, 학생 답안당 1 write),
      게임 모드에서도 발표형(present) 자동 제외
    · v1.6: Firebase Realtime Database 실연결 + 교사 잠금 — 방 개설·진행은
-     선생님 Google 계정(QUIZKIZ_TEACHER_EMAIL) 로그인 시에만, 학생은 PIN+닉네임만으로 참가
+     선생님 Google 계정 로그인 시에만(서버 규칙 검증), 학생은 PIN+닉네임만으로 참가
    · v1.7: 선택형 보기 1열(가로형 한 줄씩) 배치, 배경음악 랜덤 10곡(Web Audio 신디사이저 ·
      상단 ON/OFF · ⏭ 다음 곡 · 곡 이름 표시), 저장소 퀴즈 목록 제목만 표시(아코디언 펼치기)
+   · v1.8: 반복 모드 🏆 우리 반 TOP 10 랭킹 · OX 버튼 O/X 단순화 · 교사 잠금 이메일 숨김(서버 규칙만),
+     발표 도우미 click 버그 수정 · 🤖 로봇탈출 레이스(설명 없이 3·2·1 출발 · 교사 사진 로봇 얼굴 로컬 저장 ·
+     경마식 추격 트랙 · ① 코인 러너 8초(바닥+공중 코인·가시 스턴) · ② 3레인 레이저 피하기(결과 1회 write) ·
+     하위 20% 역전 보상/황금 스프링 · 레이스 순위·MVP 분리 시상식) · 조합형 인형 아바타(avatars.js 20×20×20+색 10)
    · 실시간 동기화: Firebase Realtime Database(설정 시) 또는
      로컬 데모 모드(BroadcastChannel + localStorage)
    · Web Audio 5단계 배경음악 + 효과음, CSV(UTF-8 BOM), 포디움·컨페티
@@ -26,7 +30,7 @@
   'use strict';
 
   /* ───────────────────────── 상수 & 유틸 ───────────────────────── */
-  const APP_VERSION = '1.7.0'; // Quizkiz v1.7
+  const APP_VERSION = '1.8.0'; // Quizkiz v1.8
   const QUIZ_KEY = 'quizkiz.quiz.v1';
   const LIBRARY_KEY = 'quizkiz.library.v1';
   const LIBRARY_FAV_KEY = 'quizkiz.library.favorites.v1'; // v1.5: ★ 즐겨찾기 (퀴즈 ID 목록)
@@ -37,8 +41,36 @@
   const STUDENT_SESSION_KEY = 'quizkiz.student.v1';
   const APP_NAME = 'Quizkiz';
   const FIREBASE_SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
-  // v1.6: 방 개설(교사 화면) 잠금 — 이 Google 계정만 방을 열 수 있어요 (Firebase 보안 규칙과 같은 값)
-  const TEACHER_EMAIL = String(window.QUIZKIZ_TEACHER_EMAIL || 'westgadn@gmail.com').trim().toLowerCase();
+  // v1.8: 교사 잠금 이메일은 공개 소스에 두지 않아요. 실제 권한 통제는 Firebase 보안 규칙(auth.token.email)과
+  //      Firebase Auth 상태가 서버 쪽에서 담당하고, 화면에는 "선생님 계정으로 로그인해 주세요."만 안내해요.
+  // v1.8: 반복 모드 TOP 10 랭킹 · 로봇 얼굴(교사 기기 로컬 전용) · 아바타
+  const LEADERBOARD_KEY = 'quizkiz.leaderboard.v1';
+  const LEADER_FALLBACK_KEY = 'quizkiz.leaderboard.fallback.v1';
+  const LEADER_MAX = 10;
+  const LEADER_MAX_SCORE = 1000000;
+  const NICKNAME_KEY = 'quizkiz.nickname.v1';
+  const AVATAR_STORE_KEY = 'quizkiz.avatar.v1';
+  const ROBOT_FACE_KEY = 'quizkiz.robotface.v1';
+  const ROBOT_FACE_SIZE = 200; // px · 원형 크롭 DataURL (160~240 권장)
+  // v1.8: 로봇탈출 레이스 상수
+  const LAUNCH_MS = 3200; // 경보 → "로봇이 깨어났다! 탈출!" → 3·2·1
+  const COIN_RUNNER_MS = 8000; // 정답 보너스 코인 러너 8초
+  const LASER_LEAD_MS = 500;
+  const LASER_WARN_MS = 800; // 빨간 예고선 0.8초
+  const LASER_FIRE_MS = 500;
+  const LASER_GAP_MS = 300;
+  const LASER_SHOTS = 3;
+  const LASER_CYCLE_MS = LASER_WARN_MS + LASER_FIRE_MS + LASER_GAP_MS;
+  const LASER_TOTAL_MS = LASER_LEAD_MS + LASER_CYCLE_MS * LASER_SHOTS; // 5.3초
+  const LASER_LANES = 3;
+  const COIN_BOOST_PER = 1; // 코인 1개 = 부스터 +1%
+  const COIN_MAX_BOOST = 20;
+  const LASER_BOOST_PER = 3; // 레이저 1번 회피 = +3%
+  const ROCKET_BOOST = 12; // 하위 20% 비상 로켓 부스터 (+12%)
+  const GOLDEN_JUMP = 20; // 황금 스프링 대점프 (+20%)
+  const BOTTOM_RATIO = 0.2; // 하위 20% (최소 1명)
+  const RACE_V18_ROBOT_SPAN = 62; // 로봇이 0 → 62%까지 추격
+  const RACE_V18_SPURT = 14; // 마지막 문제 스퍼트 추가
 
   const DEFAULT_SETTINGS = { shuffleQuestions: false, shuffleOptions: false, bgmLevel: 2, bgmLastLevel: 2, liveTop5: true }; // v1.7: bgmLastLevel = ON/OFF 토글 때 되살릴 볼륨
 
@@ -475,6 +507,262 @@
   }
   function initialOf(name) { return Array.from(String(name || '').trim())[0] || '?'; }
 
+  /* ───────────────────────── v1.8: 조합형 인형 아바타 도우미 ───────────────────────── */
+  function AV() { return window.QuizkizAvatars || null; }
+  function avatarShort(name) {
+    const mod = AV();
+    if (mod && mod.shortName) return mod.shortName(name);
+    return Array.from(String(name || '').trim()).slice(0, 2).join('') || '?';
+  }
+  function normalizePlayerAvatar(av) {
+    const mod = AV();
+    if (!av) return null;
+    if (mod) return mod.normalizeAvatar(av);
+    return av;
+  }
+  function randomPlayerAvatar() {
+    const mod = AV();
+    return mod ? mod.randomAvatar() : null;
+  }
+  // 아바타 + 머리 위 2글자 배지 (레이스 트랙용). 아바타가 없으면 동그라미로 폴백
+  function avatarBadgeHTML(avatar, name, size) {
+    const mod = AV();
+    const sz = Number(size) || 40;
+    if (mod && avatar) return mod.html(avatar, { size: sz, badge: avatarShort(name) });
+    return '<span class="avatar-fallback" style="width:' + sz + 'px;height:' + sz + 'px;background:' + avatarColor(name) + '">' + esc(avatarShort(name)) + '</span>';
+  }
+  // 아바타 + 전체 닉네임 (대기실·순위표·시상식용)
+  function avatarNameHTML(avatar, name, size) {
+    const mod = AV();
+    const sz = Number(size) || 26;
+    if (mod && avatar) return mod.html(avatar, { size: sz, cls: 'qa-inline' });
+    return '<i class="avatar sm" style="background:' + avatarColor(name) + '" aria-hidden="true">' + esc(initialOf(name)) + '</i>';
+  }
+  function playerAvatarOf(room, pid) {
+    const p = room && room.players && room.players[pid];
+    return p && p.avatar ? p.avatar : null;
+  }
+
+  /* ───────────────────────── v1.8: 우리 반 TOP 10 랭킹 도우미 ───────────────────────── */
+  function leaderboardQuizKey(quiz) {
+    const q = quiz || state.quiz || {};
+    const raw = String(q.title || 'quiz').trim() + '|' + ((q.questions && q.questions.length) || 0);
+    return 'q' + hashStr(raw).toString(36) + '-' + ((q.questions && q.questions.length) || 0);
+  }
+  function leaderNameKey(name) {
+    return 'n' + hashStr(normName(name)).toString(36);
+  }
+  function sanitizeLeaderEntry(entry) {
+    const name = String((entry && entry.name) || '').trim().replace(/\s+/g, ' ').slice(0, 12);
+    const score = Math.round(clamp(Number(entry && entry.score) || 0, 0, LEADER_MAX_SCORE));
+    const accuracy = Math.round(clamp(Number(entry && entry.accuracy) || 0, 0, 100));
+    const combo = Math.round(clamp(Number(entry && entry.combo) || 0, 0, 100));
+    const at = Math.round(Number(entry && entry.at) || Date.now());
+    return { name: name, score: score, accuracy: accuracy, combo: combo, at: at };
+  }
+  // v1.8: RTDB 규칙에서 스키마 외 필드를 막기 위해 랭킹·미니게임 기록은 '한 줄 문자열'로 저장해요
+  // 랭킹: n|이름|점수|정답률|콤보|at   ·   코인: c|개수|스턴|2배|at|이름   ·   레이저: l|회피|감전|방어막|at|이름
+  function safeRecordName(name) { return String(name == null ? '' : name).replace(/\|/g, ' ').replace(/[\r\n]/g, ' ').trim().slice(0, 20) || '친구'; }
+  function leaderEntryString(rawEntry) {
+    const e = sanitizeLeaderEntry(rawEntry);
+    return ['n', safeRecordName(e.name), e.score, e.accuracy, e.combo, e.at].join('|');
+  }
+  function parseLeaderEntry(raw) {
+    if (raw && typeof raw === 'object') {
+      return { name: String(raw.name || '친구'), score: Number(raw.score) || 0, accuracy: Number(raw.accuracy) || 0, combo: Number(raw.combo) || 0, at: Number(raw.at) || 0 };
+    }
+    const parts = String(raw == null ? '' : raw).split('|');
+    if (parts.length < 6 || parts[0] !== 'n') return null;
+    return { name: String(parts[1] || '친구'), score: Number(parts[2]) || 0, accuracy: Number(parts[3]) || 0, combo: Number(parts[4]) || 0, at: Number(parts[5]) || 0 };
+  }
+  function coinResultString(r) {
+    const c = clamp(Math.round(Number(r && r.coins) || 0), 0, 60);
+    return ['c', c, (r && r.stunned) ? 1 : 0, (r && r.doubled) ? 1 : 0, Math.round(Number(r && r.at) || Date.now()), safeRecordName(r && r.name)].join('|');
+  }
+  function laserResultString(r) {
+    const d = clamp(Math.round(Number(r && r.dodged) || 0), 0, 3);
+    const h = clamp(Math.round(Number(r && r.hit) || 0), 0, 3);
+    return ['l', d, h, (r && r.shield) ? 1 : 0, Math.round(Number(r && r.at) || Date.now()), safeRecordName(r && r.name)].join('|');
+  }
+  function parseMiniResult(raw) {
+    if (!raw) return null;
+    if (typeof raw === 'object') {
+      if (raw.coins != null) return { kind: 'coin', coins: Number(raw.coins) || 0, stunned: !!raw.stunned, doubled: !!raw.doubled, at: Number(raw.at) || 0, name: raw.name || '' };
+      if (raw.dodged != null) return { kind: 'laser', dodged: Number(raw.dodged) || 0, hit: Number(raw.hit) || 0, shield: !!raw.shield, at: Number(raw.at) || 0, name: raw.name || '' };
+      return null;
+    }
+    const parts = String(raw).split('|');
+    if (parts[0] === 'c' && parts.length >= 6) return { kind: 'coin', coins: clamp(Number(parts[1]) || 0, 0, 60), stunned: parts[2] === '1', doubled: parts[3] === '1', at: Number(parts[4]) || 0, name: parts[5] || '' };
+    if (parts[0] === 'l' && parts.length >= 6) return { kind: 'laser', dodged: clamp(Number(parts[1]) || 0, 0, 3), hit: clamp(Number(parts[2]) || 0, 0, 3), shield: parts[3] === '1', at: Number(parts[4]) || 0, name: parts[5] || '' };
+    return null;
+  }
+  function leaderboardRowsFromMap(map) {
+    const list = [];
+    Object.keys(map || {}).forEach(function (k) {
+      const e = parseLeaderEntry(map[k]);
+      if (e) { e.key = k; list.push(e); }
+    });
+    list.sort(function (a, b) { return (b.score - a.score) || (b.accuracy - a.accuracy) || (a.at - b.at) || a.name.localeCompare(b.name, 'ko'); });
+    return list.slice(0, LEADER_MAX);
+  }
+  function leaderboardLocalRead(quizKey) {
+    const all = readJson(localStorage.getItem(LEADERBOARD_KEY)) || {};
+    const fb = readJson(localStorage.getItem(LEADER_FALLBACK_KEY)) || {};
+    const merged = Object.assign({}, all[quizKey] || {});
+    Object.keys(fb[quizKey] || {}).forEach(function (k) {
+      const a = parseLeaderEntry(merged[k]), b = parseLeaderEntry(fb[quizKey][k]);
+      if (!a || (b && b.score > a.score)) merged[k] = fb[quizKey][k];
+    });
+    return merged;
+  }
+  function leaderboardLocalWrite(quizKey, nameKey, entry, fallback) {
+    const storeKey = fallback ? LEADER_FALLBACK_KEY : LEADERBOARD_KEY;
+    let all = readJson(localStorage.getItem(storeKey));
+    if (!all || typeof all !== 'object') all = {};
+    if (!all[quizKey] || typeof all[quizKey] !== 'object') all[quizKey] = {};
+    const prev = parseLeaderEntry(all[quizKey][nameKey]);
+    if (!prev || entry.score >= (Number(prev.score) || 0)) all[quizKey][nameKey] = leaderEntryString(entry);
+    try { localStorage.setItem(storeKey, JSON.stringify(all)); } catch (e) {}
+  }
+  function leaderboardLocalMerge(quizKey, name, entry) {
+    const nameKey = leaderNameKey(name);
+    leaderboardLocalWrite(quizKey, nameKey, entry, false);
+    return leaderboardLocalRead(quizKey);
+  }
+  // 랭킹 구독: Firebase 연결 시 leaderboard/{quizKey} 실시간, 아니면/실패 시 localStorage
+  function leaderboardSubscribe(quizKey, cb) {
+    let active = true;
+    let unsub = null;
+    let usedLocal = false;
+    const emitLocal = function (note) {
+      if (!active) return;
+      usedLocal = true;
+      const rows = leaderboardRowsFromMap(leaderboardLocalRead(quizKey));
+      cb({ rows: rows, local: true, note: note || '' });
+    };
+    if (adapterMode === 'firebase' && adapter && adapter.leaderSubscribe) {
+      try {
+        unsub = adapter.leaderSubscribe(quizKey, function (map, err) {
+          if (!active) return;
+          if (err) { emitLocal('실시간 랭킹을 불러오지 못해 이 기기 기록을 보여 줘요.'); return; }
+          usedLocal = false;
+          cb({ rows: leaderboardRowsFromMap(map), local: false, note: '' });
+        });
+      } catch (e) { emitLocal(''); }
+    } else {
+      emitLocal('');
+    }
+    return function () {
+      active = false;
+      if (typeof unsub === 'function') { try { unsub(); } catch (e) {} }
+      unsub = null;
+    };
+  }
+  // 랭킹 점수 올리기(닉네임별 최고 점수 1개). Firebase 실패(규칙 미반영 등) 시 로컬로 폴백
+  function leaderboardSubmit(quizKey, rawEntry) {
+    const entry = sanitizeLeaderEntry(rawEntry);
+    if (!entry.name || entry.score <= 0) return Promise.resolve({ ok: false, local: true, reason: 'no-name-or-score' });
+    const nameKey = leaderNameKey(entry.name);
+    leaderboardLocalWrite(quizKey, nameKey, entry, false);
+    if (adapterMode === 'firebase' && adapter && adapter.leaderSet) {
+      return adapter.leaderSet(quizKey, nameKey, leaderEntryString(entry)).then(function () {
+        return { ok: true, local: false };
+      }).catch(function (err) {
+        console.warn('랭킹 올리기 실패 → 이 기기에 저장', err);
+        leaderboardLocalWrite(quizKey, nameKey, entry, true);
+        return { ok: true, local: true, fallback: true };
+      });
+    }
+    return Promise.resolve({ ok: true, local: true });
+  }
+
+  /* ───────────────────────── v1.8: 교사 사진 로봇 얼굴 (이 기기 로컬 전용) ───────────────────────── */
+  function loadRobotFace() {
+    try { T.robotFace = localStorage.getItem(ROBOT_FACE_KEY) || null; } catch (e) { T.robotFace = null; }
+    return T.robotFace;
+  }
+  function saveRobotFaceDataUrl(dataUrl) {
+    if (!dataUrl) return;
+    T.robotFace = dataUrl;
+    try { localStorage.setItem(ROBOT_FACE_KEY, dataUrl); } catch (e) { console.warn('로봇 얼굴 저장 실패(용량)', e); toast('사진을 저장하지 못했어요. 더 작은 사진으로 다시 시도해 주세요.'); }
+  }
+  function clearRobotFace() {
+    T.robotFace = null;
+    try { localStorage.removeItem(ROBOT_FACE_KEY); } catch (e) {}
+    refreshRobotFaceUI();
+    toast('기본 로봇 얼굴로 바꿨어요.');
+  }
+  // 기본 로봇 얼굴 SVG (아무 사진도 없을 때)
+  function defaultRobotHeadSVG(size) {
+    const s = Number(size) || 64;
+    return '<svg class="robot-svg" width="' + s + '" height="' + s + '" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="기본 로봇 얼굴">' +
+      '<rect x="10" y="6" width="80" height="90" rx="22" fill="#94a3b8"/>' +
+      '<rect x="18" y="16" width="64" height="58" rx="18" fill="#e2e8f0"/>' +
+      '<circle cx="36" cy="42" r="9" fill="#e11d48"/><circle cx="64" cy="42" r="9" fill="#e11d48"/>' +
+      '<circle cx="39" cy="39" r="3" fill="#fff"/><circle cx="67" cy="39" r="3" fill="#fff"/>' +
+      '<rect x="32" y="58" width="36" height="9" rx="4.5" fill="#334155"/>' +
+      '<path d="M36 60 V66 M46 60 V66 M56 60 V66 M64 60 V66" stroke="#94a3b8" stroke-width="2"/>' +
+      '<path d="M50 6 V1" stroke="#94a3b8" stroke-width="5" stroke-linecap="round"/><circle cx="50" cy="2" r="5" fill="#f43f5e"/>' +
+      '<rect x="4" y="36" width="8" height="20" rx="4" fill="#64748b"/><rect x="88" y="36" width="8" height="20" rx="4" fill="#64748b"/>' +
+      '</svg>';
+  }
+  // 로봇 머리 (교사 사진이 있으면 원형 크롭 사진, 없으면 기본 로봇). 서버에는 절대 올리지 않아요.
+  function robotHeadHTML(size) {
+    const s = Number(size) || 64;
+    if (T.robotFace) {
+      return '<span class="robot-photo" style="width:' + s + 'px;height:' + s + 'px"><img src="' + esc(T.robotFace) + '" alt="선생님 사진 로봇 얼굴"></span>';
+    }
+    return defaultRobotHeadSVG(s);
+  }
+  function refreshRobotFaceUI() {
+    const box = $('#robot-face-preview');
+    if (box) box.innerHTML = robotHeadHTML(56);
+    const st = $('#robot-face-status');
+    if (st) st.textContent = T.robotFace ? '📷 내 사진 로봇 얼굴 사용 중 (이 기기 전용)' : '기본 로봇 얼굴';
+    const resetBtn = $('#robot-face-reset');
+    if (resetBtn) resetBtn.disabled = !T.robotFace;
+    const boardRobot = $('#rv-robot-head');
+    if (boardRobot) boardRobot.innerHTML = robotHeadHTML(Number(boardRobot.dataset.size) || 120);
+  }
+  // 업로드한 이미지 → 정사각형 중앙 크롭 → 200px → JPEG DataURL (서버 전송 0)
+  function onRobotFaceFile(ev) {
+    const input = ev && ev.target;
+    const file = input && input.files && input.files[0];
+    if (!file) return;
+    if (!/^image\//.test(file.type || '')) { toast('이미지 파일(png · jpg)을 올려 주세요.'); input.value = ''; return; }
+    const reader = new FileReader();
+    reader.onload = function () {
+      const img = new Image();
+      img.onload = function () {
+        try {
+          const size = ROBOT_FACE_SIZE;
+          const cv = document.createElement('canvas');
+          cv.width = size; cv.height = size;
+          const ctx = cv.getContext('2d');
+          const side = Math.min(img.naturalWidth || img.width, img.naturalHeight || img.height);
+          const sx = ((img.naturalWidth || img.width) - side) / 2;
+          const sy = ((img.naturalHeight || img.height) - side) / 2;
+          ctx.save();
+          ctx.beginPath(); ctx.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2); ctx.closePath(); ctx.clip();
+          ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+          ctx.restore();
+          const dataUrl = cv.toDataURL('image/jpeg', 0.82);
+          saveRobotFaceDataUrl(dataUrl);
+          refreshRobotFaceUI();
+          toast('선생님 사진을 로봇 얼굴로 저장했어요! (이 기기에만 저장)');
+        } catch (e) {
+          console.warn('로봇 얼굴 변환 실패', e);
+          toast('사진을 처리하지 못했어요. 다른 사진으로 시도해 주세요.');
+        }
+      };
+      img.onerror = function () { toast('사진을 불러오지 못했어요. 다른 사진으로 시도해 주세요.'); };
+      img.src = String(reader.result || '');
+    };
+    reader.onerror = function () { toast('사진을 읽지 못했어요.'); };
+    reader.readAsDataURL(file);
+    input.value = '';
+  }
+
   /* ───────────────────────── YouTube 파서 ───────────────────────── */
   function parseYoutubeTime(str) {
     if (str == null) return null;
@@ -752,6 +1040,8 @@
       else if (kind === 'pop') seq([[79, 0, 0.08, 'sine', 0.14]]);
       else if (kind === 'drawRoll') seq([[64, 0, 0.06, 'square', 0.07], [67, 0.08, 0.06, 'square', 0.07], [69, 0.16, 0.06, 'square', 0.07], [72, 0.24, 0.06, 'square', 0.07], [74, 0.32, 0.07, 'square', 0.08], [76, 0.42, 0.07, 'square', 0.08], [79, 0.52, 0.09, 'square', 0.08], [83, 0.64, 0.12, 'triangle', 0.16]]);
       else if (kind === 'chime') seq([[84, 0, 0.18, 'sine', 0.2], [88, 0.12, 0.2, 'sine', 0.18], [91, 0.24, 0.42, 'sine', 0.16], [96, 0.24, 0.5, 'triangle', 0.12]]);
+      // v1.8: 🤖 로봇탈출 레이스 출발 경보음
+      else if (kind === 'alarm') seq([[69, 0, 0.16, 'square', 0.13], [76, 0.18, 0.16, 'square', 0.13], [69, 0.36, 0.16, 'square', 0.13], [76, 0.54, 0.24, 'square', 0.13], [81, 0.84, 0.3, 'square', 0.12]]);
     }
     return {
       unlock: unlock, setLevel: setLevel, setBgmAllowed: setBgmAllowed, sfx: sfx,
@@ -775,6 +1065,9 @@
     processed: {}, inFlight: new Set(), timerId: null, lastTickSec: null,
     autoRevealKey: null, busy: false, qrTimer: null, rankingOpen: false,
     gateOpen: false, authBusy: false, // v1.6: 교사 Google 로그인 게이트 상태
+    gateDenied: false, // v1.8: Google 로그인은 됐지만 서버 규칙이 거절한 경우(선생님 계정 아님)
+    robotFace: null, // v1.8: 교사 사진 로봇 얼굴 DataURL — 이 기기 localStorage에만 저장(서버 전송 없음)
+    raceFxKey: '', raceFxTimer: null,
   };
 
   // 학생
@@ -783,6 +1076,10 @@
     room: null, unsub: null, viewKey: '', timerId: null, answering: false,
     timeUpShown: false, lastSfxKey: null, podiumFxDone: false, roomClosedShown: false,
     sawPodium: false, draft: null, draftKey: '',
+    // v1.8: 아바타 · 미니게임 상태
+    avatar: null, avatarDraft: null, avatarChooseKnown: false,
+    miniTimer: null, miniKey: '', miniDoneKey: '', miniLocal: null, coinGame: null, laserGame: null,
+    leaderNote: '',
   };
 
   // 반복 모드
@@ -791,6 +1088,8 @@
     correctCount: 0, answers: [], prevBest: null, newBest: false,
     timerId: null, questionStartedAt: 0, questionEndsAt: 0, lastTickSec: null,
     lastAnswered: null, draft: null,
+    // v1.8: 우리 반 TOP 10 랭킹
+    nickname: '', leader: { quizKey: '', rows: [], error: '', local: true, submitted: false, unsub: null, loading: false },
   };
 
   // 편집기
@@ -1197,7 +1496,7 @@
 
   function choiceLabel(q, idx) {
     if (!q) return '';
-    if (q.type === 'ox') return idx === 0 ? 'O (맞다)' : 'X (아니다)';
+    if (q.type === 'ox') return idx === 0 ? 'O' : 'X'; // v1.8: O / X 만 표시
     if (q.type === 'choice') return (q.options && q.options[idx]) || ('보기 ' + (idx + 1));
     return correctAnswerLabel(q);
   }
@@ -2561,16 +2860,19 @@
     this.name = 'local';
     this.prefix = 'quizkiz.room.';
     this.subs = new Map();
+    this.leaderSubs = new Map(); // v1.8: 우리 반 TOP 10 랭킹 구독
     this.channel = null;
     const self = this;
     try {
       this.channel = new BroadcastChannel('quizkiz-local-v1');
       this.channel.onmessage = function (ev) {
         if (ev.data && ev.data.pin) self.emit(ev.data.pin);
+        if (ev.data && ev.data.leader) self.emitLeader(ev.data.leader); // v1.8
       };
     } catch (e) { this.channel = null; }
     window.addEventListener('storage', function (ev) {
       if (ev.key && ev.key.indexOf(self.prefix) === 0) self.emit(ev.key.slice(self.prefix.length));
+      if (ev.key && ev.key === LEADERBOARD_KEY) self.leaderSubs.forEach(function (set, k) { self.emitLeader(k); }); // v1.8
     });
   }
   LocalAdapter.prototype.key = function (pin) { return this.prefix + pin; };
@@ -2597,25 +2899,39 @@
     const room = this._read(pin);
     return Promise.resolve(room ? clone(room) : null);
   };
+  // v1.8: 로컬 데모 모드에서 여러 탭이 동시에 쓰면 서로의 기록을 덮어쓰는 문제가 있어
+  // Web Locks(있으면)로 같은 방의 쓰기를 탭끼리 차례로 실행해요. (Firebase 모드는 경로 단위 쓰기라 해당 없음)
+  LocalAdapter.prototype._locked = function (pin, fn) {
+    try {
+      if (navigator.locks && navigator.locks.request) {
+        return navigator.locks.request('quizkiz-local-' + pin, function () { return fn(); }).catch(function () { return fn(); });
+      }
+    } catch (e) {}
+    return Promise.resolve().then(fn);
+  };
   LocalAdapter.prototype.create = function (pin, room) {
-    this._write(pin, clone(room));
-    return Promise.resolve();
+    const self = this;
+    return this._locked(pin, function () { self._write(pin, clone(room)); });
   };
   LocalAdapter.prototype.set = function (pin, path, value) {
-    let room = this._read(pin);
-    if (!path) room = clone(value);
-    else { room = room || {}; setAtPath(room, path, clone(value)); }
-    this._write(pin, room);
-    return Promise.resolve();
+    const self = this;
+    return this._locked(pin, function () {
+      let room = self._read(pin);
+      if (!path) room = clone(value);
+      else { room = room || {}; setAtPath(room, path, clone(value)); }
+      self._write(pin, room);
+    });
   };
   LocalAdapter.prototype.update = function (pin, path, patch) {
-    const room = this._read(pin) || {};
-    Object.keys(patch || {}).forEach(function (k) {
-      const v = patch[k];
-      setAtPath(room, joinPath(path, k), v === null ? null : clone(v));
+    const self = this;
+    return this._locked(pin, function () {
+      const room = self._read(pin) || {};
+      Object.keys(patch || {}).forEach(function (k) {
+        const v = patch[k];
+        setAtPath(room, joinPath(path, k), v === null ? null : clone(v));
+      });
+      self._write(pin, room);
     });
-    this._write(pin, room);
-    return Promise.resolve();
   };
   LocalAdapter.prototype.push = function (pin, path, value) {
     const id = 'k_' + uid();
@@ -2623,12 +2939,14 @@
     return this.update(pin, path, patch).then(function () { return id; });
   };
   LocalAdapter.prototype.remove = function (pin, path) {
-    const room = this._read(pin);
-    if (!room) return Promise.resolve();
-    if (!path) return this.deleteRoom(pin);
-    setAtPath(room, path, null);
-    this._write(pin, room);
-    return Promise.resolve();
+    const self = this;
+    return this._locked(pin, function () {
+      const room = self._read(pin);
+      if (!room) return;
+      if (!path) { self.deleteRoom(pin); return; }
+      setAtPath(room, path, null);
+      self._write(pin, room);
+    });
   };
   LocalAdapter.prototype.deleteRoom = function (pin) {
     try { localStorage.removeItem(this.key(pin)); } catch (e) {}
@@ -2650,6 +2968,34 @@
       set.delete(cb);
       if (!set.size) self.subs.delete(pin);
     };
+  };
+  // v1.8: 로컬 데모 모드의 우리 반 TOP 10 랭킹 (localStorage + BroadcastChannel)
+  LocalAdapter.prototype.leaderSubscribe = function (quizKey, cb) {
+    if (!this.leaderSubs.has(quizKey)) this.leaderSubs.set(quizKey, new Set());
+    const set = this.leaderSubs.get(quizKey);
+    set.add(cb);
+    const self = this;
+    setTimeout(function () {
+      if (!set.has(cb)) return;
+      try { cb(leaderboardLocalRead(quizKey)); } catch (e) { console.error(e); }
+    }, 0);
+    return function () {
+      set.delete(cb);
+      if (!set.size) self.leaderSubs.delete(quizKey);
+    };
+  };
+  LocalAdapter.prototype.emitLeader = function (quizKey) {
+    const set = this.leaderSubs.get(quizKey);
+    if (!set) return;
+    const map = leaderboardLocalRead(quizKey);
+    set.forEach(function (cb) { try { cb(map); } catch (e) { console.error(e); } });
+  };
+  LocalAdapter.prototype.leaderSet = function (quizKey, nameKey, entry) {
+    const parsed = (typeof entry === 'string') ? parseLeaderEntry(entry) : entry;
+    if (parsed) leaderboardLocalWrite(quizKey, nameKey, parsed, false);
+    this.emitLeader(quizKey);
+    try { if (this.channel) this.channel.postMessage({ leader: quizKey }); } catch (e) {}
+    return Promise.resolve();
   };
 
   // Firebase Realtime Database + Auth 어댑터 (설정이 있을 때만 동적 로드)
@@ -2726,6 +3072,15 @@
         return dbMod.onValue(roomRef(pin), function (snap) {
           cb(snap.exists() ? snap.val() : null);
         }, function (err) { console.warn('실시간 수신 오류', err); });
+      },
+      // v1.8: 반복 모드 우리 반 TOP 10 랭킹 — leaderboard/{quizKey}/{nameKey}
+      leaderSubscribe: function (quizKey, cb) {
+        return dbMod.onValue(dbMod.ref(db, 'leaderboard/' + quizKey), function (snap) {
+          cb(snap.exists() ? snap.val() : null);
+        }, function (err) { console.warn('랭킹 수신 오류', err); cb(null, err); });
+      },
+      leaderSet: function (quizKey, nameKey, entry) {
+        return dbMod.set(dbMod.ref(db, 'leaderboard/' + quizKey + '/' + nameKey), entry);
       },
     };
   }
@@ -2886,7 +3241,7 @@
     let html = '';
     for (let i = 0; i < n; i++) {
       const st = styles[i];
-      const text = isOx ? (i === 0 ? 'O (맞다)' : 'X (아니다)') : ((q.options && q.options[i]) || '');
+      const text = isOx ? (i === 0 ? 'O' : 'X') : ((q.options && q.options[i]) || '');
       const cls = ['answer-tile', st.cls];
       if (isOx) cls.push('ox-tile');
       if (selected === i) cls.push('selected');
@@ -2896,9 +3251,12 @@
       if (!interactive) cls.push('static');
       let attrs = '';
       if (interactive) attrs = ' type="button" data-choice="' + i + '"' + ((answered || disabled || locked) ? ' disabled' : '');
-      html += '<' + tag + ' class="' + cls.join(' ') + '"' + attrs + '>' +
-        '<span class="shape" aria-hidden="true">' + st.shape + '</span>' +
-        '<span class="opt-text">' + esc(text) + '</span></' + tag + '>';
+      // v1.8: OX형은 중복 괄호 표기를 없애고 큰 O / X 한 글자만 크게 보여 줘요
+      html += '<' + tag + ' class="' + cls.join(' ') + '"' + attrs + (isOx ? ' aria-label="' + (i === 0 ? 'O 맞다' : 'X 아니다') + '"' : '') + '>' +
+        (isOx
+          ? '<span class="ox-mark" aria-hidden="true">' + st.shape + '</span>'
+          : '<span class="shape" aria-hidden="true">' + st.shape + '</span><span class="opt-text">' + esc(text) + '</span>') +
+        '</' + tag + '>';
     }
     return '<div class="answers ' + (isOx ? 'ox-grid' : ('choice-grid' + (n === 5 ? ' five' : ''))) + '">' + html + '</div>';
   }
@@ -3198,7 +3556,7 @@
   }
   function teacherModeLabel(mode) {
     const m = normalizeTeacherMode(mode);
-    if (m === 'race') return '스피드 레이스';
+    if (m === 'race') return '🤖 로봇탈출 레이스';
     if (m === 'team') return '팀 파워업';
     return '수업용';
   }
@@ -3361,6 +3719,462 @@
   function raceTrackHTML(room) {
     if (!Object.keys((room && room.players) || {}).length) return '';
     return '<div class="race-track" id="race-track" role="status" aria-label="보물섬 스피드 레이스 트랙">' + raceTrackInnerHTML(room) + '</div>';
+  }
+
+  /* ═════════════════════════ v1.8: 🤖 로봇탈출 레이스 ═════════════════════════ */
+  // 5문항 이하 → 없음 · 10문항 미만 → 중간 1회 · 10문항 이상 → 5·10·15번 문제 직후(최대 3회)
+  function raceV18LaserAfter(total) {
+    const n = Number(total) || 0;
+    if (n <= 5) return [];
+    if (n < 10) return [Math.floor(n / 2)];
+    const out = [];
+    for (let k = 5; k <= n; k += 5) { out.push(k); if (out.length >= 3) break; }
+    return out;
+  }
+  function raceV18MiniKey(kind, qIndex) { return (kind === 'laser' ? 'l' : 'c') + (Number(qIndex) || 0); }
+  // 레이저 계획(발사 3회): 각 발사마다 안전한 레인 하나 — 나머지 두 레인에 빨간 예고선 → 레이저 발사
+  function raceV18LaserPlan(seed) {
+    const rnd = mulberry32(hashStr('laser|' + (Number(seed) || 0)));
+    const shots = [];
+    let prevSafe = -1;
+    for (let i = 0; i < LASER_SHOTS; i++) {
+      let safe = Math.floor(rnd() * LASER_LANES) % LASER_LANES;
+      if (safe === prevSafe) safe = (safe + 1 + Math.floor(rnd() * (LASER_LANES - 1))) % LASER_LANES;
+      prevSafe = safe;
+      const base = LASER_LEAD_MS + i * LASER_CYCLE_MS;
+      shots.push({ safe: safe, warnStart: base, fireStart: base + LASER_WARN_MS, fireEnd: base + LASER_WARN_MS + LASER_FIRE_MS });
+    }
+    return shots;
+  }
+  // 현재 위치 기준 하위 20% (최소 1명) — 결정적(같은 데이터 → 같은 결과)
+  function raceV18BottomSet(posMap, playersObj) {
+    const ids = Object.keys(playersObj || {});
+    const n = ids.length;
+    const out = {};
+    if (!n) return out;
+    const sorted = ids.slice().sort(function (a, b) {
+      return ((Number(posMap[a]) || 0) - (Number(posMap[b]) || 0)) || ((Number(playersObj[a] && playersObj[a].score) || 0) - (Number(playersObj[b] && playersObj[b].score) || 0)) || String(a).localeCompare(String(b));
+    });
+    const k = Math.max(1, Math.floor(n * BOTTOM_RATIO));
+    sorted.slice(0, k).forEach(function (pid) { out[pid] = true; });
+    return out;
+  }
+  function raceV18RobotPos(meta) {
+    const total = Math.max(1, Number(meta && meta.total) || 1);
+    const q = clamp(Number(meta && meta.qIndex) || 0, 0, total - 1);
+    let p = Math.round(((q + 0.35) / total) * RACE_V18_ROBOT_SPAN);
+    if (q >= total - 1) p += Math.round(RACE_V18_SPURT * 0.6);
+    if (meta && meta.state === 'minigame' && Number(meta.miniQ) >= total - 1) p += Math.round(RACE_V18_SPURT * 0.4);
+    return clamp(p, 0, 92);
+  }
+  // 레이스 전체 현황 — 정답 기록 + 미니게임 기록(코인·레이저)만으로 계산 (추가 write 없음)
+  function computeRaceV18(room) {
+    const playersObj = (room && room.players) || {};
+    const meta = (room && room.meta) || {};
+    const qs = (room && room.quiz && room.quiz.questions) || [];
+    const total = Number(meta.total) || qs.length || 0;
+    const ids = Object.keys(playersObj);
+    const pos = {}, info = {};
+    ids.forEach(function (pid) {
+      pos[pid] = 0;
+      info[pid] = { coins: 0, doubled: false, laserDodged: 0, laserHit: 0, shieldUsed: false, rocketCount: 0, goldenCount: 0, coinBoost: 0, laserBoost: 0 };
+    });
+    const mini = (room && room.mini) || {};
+    const answerAt = function (pid, q) { const p = playersObj[pid] || {}; return (p.answers && p.answers[q]) || null; };
+    let lastGradedQ = -1;
+    ids.forEach(function (pid) {
+      const ans = (playersObj[pid] && playersObj[pid].answers) || {};
+      Object.keys(ans).forEach(function (qi) {
+        const rec = ans[qi];
+        if (rec && rec.correct !== undefined && rec.correct !== null) { const n = Number(qi); if (n > lastGradedQ) lastGradedQ = n; }
+      });
+    });
+    const rounds = [];
+    // v1.8: 역전 보상은 '예약(pending)' 방식 — 하위 20%(최소 1명)가 된 학생이
+    //  다음 번 정답(🚀 로켓 +12%) · 다음 코인 러너(🪙 코인 2배) · 다음 레이저(🛡 방어막 1회) 때
+    //  실제로 받을 수 있게 보관해요. 오답으로 끝난 라운드의 코인 2배가 그냥 사라지지 않아요.
+    //  (정답 채점 직후 순위로 정하고, 답안이 들어오는 순서에 따라 흔들리지 않아요. 1번 문제 전에는 보상 없음)
+    const scoreBefore = {};
+    const pend = {};
+    ids.forEach(function (pid) { scoreBefore[pid] = 0; pend[pid] = { rocket: false, golden: false, coin2x: false, shield: false }; });
+    const scoreSnapshot = function () {
+      const fake = {};
+      ids.forEach(function (pid) { fake[pid] = { score: scoreBefore[pid] }; });
+      return fake;
+    };
+    for (let q = 0; q < total; q++) {
+      const detail = { q: q, moves: {}, coins: {}, laser: {}, bottomAfter: {}, rewards: {}, pending: {}, coinPending: {}, shieldPending: {} };
+      const qq = qs[q] || {};
+      ids.forEach(function (pid) {
+        const rec = answerAt(pid, q);
+        if (!rec || rec.correct === undefined || rec.correct === null) return;
+        const correct = rec.correct === true;
+        const gained = Number(rec.gained) || 0;
+        const base = correct ? raceBaseMove(gained, qq.points) : 0;
+        let extra = 0;
+        const tags = [];
+        if (correct) {
+          if (pend[pid].rocket) { extra += ROCKET_BOOST; tags.push('rocket'); info[pid].rocketCount++; }
+          if (pend[pid].golden) { extra += GOLDEN_JUMP; tags.push('golden'); info[pid].goldenCount++; }
+          pend[pid].rocket = false; pend[pid].golden = false;
+        }
+        const before = pos[pid];
+        pos[pid] = Math.min(RACE_FINISH, before + base + extra);
+        scoreBefore[pid] += gained;
+        detail.moves[pid] = { base: base, extra: extra, tags: tags, before: before, after: pos[pid], correct: correct, gained: gained };
+      });
+      // 황금 스프링은 '다음 문제'까지만 유효 (못 쓰면 만료)
+      ids.forEach(function (pid) { pend[pid].golden = false; });
+      // 정답 채점 직후 순위 → 하위 20%에게 다음 라운드 역전 보상 예약
+      detail.bottomAfter = raceV18BottomSet(pos, scoreSnapshot());
+      Object.keys(detail.bottomAfter).forEach(function (pid) {
+        pend[pid].rocket = true; pend[pid].coin2x = true; pend[pid].shield = true;
+        const rec = answerAt(pid, q);
+        if (!rec || rec.correct !== true) pend[pid].golden = true;
+      });
+      detail.rewards = detail.bottomAfter;
+      ids.forEach(function (pid) {
+        detail.pending[pid] = { rocket: pend[pid].rocket, golden: pend[pid].golden, coin2x: pend[pid].coin2x, shield: pend[pid].shield };
+        if (pend[pid].coin2x) detail.coinPending[pid] = true;
+        if (pend[pid].shield) detail.shieldPending[pid] = true;
+      });
+      // ① 코인 러너 결과 — 코인 2배 예약이 있으면 이번 러너에서 ×2 (쓰면 소진)
+      const coinMap = mini['c' + q] || {};
+      ids.forEach(function (pid) {
+        const m = parseMiniResult(coinMap[pid]);
+        if (!m || m.kind !== 'coin') return;
+        const coins = clamp(Math.round(Number(m.coins) || 0), 0, 60);
+        const doubled = !!detail.coinPending[pid];
+        if (doubled) pend[pid].coin2x = false;
+        const boost = Math.min(COIN_MAX_BOOST, coins * (doubled ? 2 : 1) * COIN_BOOST_PER);
+        pos[pid] = Math.min(RACE_FINISH, pos[pid] + boost);
+        info[pid].coins += coins; info[pid].doubled = info[pid].doubled || doubled; info[pid].coinBoost += boost;
+        detail.coins[pid] = { coins: coins, doubled: doubled, boost: boost, stunned: !!m.stunned };
+      });
+      // ② 3레인 레이저 피하기 결과 — 방어막 예약이 있으면 감전 1회 무효 (쓰면 소진)
+      const laserMap = mini['l' + q] || {};
+      ids.forEach(function (pid) {
+        const m = parseMiniResult(laserMap[pid]);
+        if (!m || m.kind !== 'laser') return;
+        const dodged = clamp(Math.round(Number(m.dodged) || 0), 0, 3);
+        const rawHit = clamp(Math.round(Number(m.hit) || 0), 0, 3);
+        const shieldUsed = !!detail.shieldPending[pid] && rawHit > 0;
+        if (shieldUsed) pend[pid].shield = false;
+        const hit = shieldUsed ? rawHit - 1 : rawHit;
+        const boost = dodged * LASER_BOOST_PER - hit * LASER_BOOST_PER;
+        pos[pid] = Math.max(0, Math.min(RACE_FINISH, pos[pid] + boost));
+        info[pid].laserDodged += dodged; info[pid].laserHit += hit; info[pid].shieldUsed = info[pid].shieldUsed || shieldUsed; info[pid].laserBoost += boost;
+        detail.laser[pid] = { dodged: dodged, hit: hit, rawHit: rawHit, boost: boost, shield: shieldUsed };
+      });
+      rounds.push(detail);
+    }
+    const rewardDetail = lastGradedQ >= 0 ? rounds[lastGradedQ] : null;
+    const rewards = rewardDetail ? rewardDetail.rewards : {};
+    const players = ids.map(function (pid) {
+      const p = playersObj[pid] || {};
+      const ppos = clamp(Math.round(pos[pid]), 0, RACE_FINISH);
+      return {
+        id: pid, name: p.name || '친구', avatar: p.avatar || null, pos: ppos, finished: ppos >= RACE_FINISH,
+        score: Number(p.score) || 0, correctCount: Number(p.correctCount) || 0,
+        rocketNext: pend[pid].rocket, coin2x: pend[pid].coin2x, laserShield: pend[pid].shield, goldenNext: pend[pid].golden,
+        coins: info[pid].coins, doubled: info[pid].doubled, laserDodged: info[pid].laserDodged, laserHit: info[pid].laserHit,
+        rocketCount: info[pid].rocketCount, goldenCount: info[pid].goldenCount,
+      };
+    });
+    const ranking = players.slice().sort(function (a, b) {
+      return (b.pos - a.pos) || (b.score - a.score) || a.name.localeCompare(b.name, 'ko');
+    });
+    ranking.forEach(function (r, i) { r.rank = i + 1; });
+    return { players: players, ranking: ranking, total: total, robotPos: raceV18RobotPos(meta), rewards: rewards, rounds: rounds, lastGradedQ: lastGradedQ };
+  }
+  // 현재 진행 중인 미니게임 라운드의 보상(코인 2배·레이저 방어막) — 정답 채점 직후 순위의 하위 20%
+  function raceV18RoundReward(room, qIndex, kind) {
+    const rv = computeRaceV18(room);
+    const d = rv.rounds[Number(qIndex)];
+    if (!d) return {};
+    return kind === 'shield' ? (d.shieldPending || {}) : (d.coinPending || {});
+  }
+
+  /* ── 🤖 로봇탈출 레이스 · 교사 칠판(경마식 트랙 보드) ── */
+  function raceLanesInnerHTML(rv) {
+    if (!rv.ranking.length) return '<div class="rv-empty">아직 입장한 친구가 없어요. 친구들이 입장하면 트랙에 아바타가 나타나요.</div>';
+    const size = rv.ranking.length > 16 ? 28 : (rv.ranking.length > 10 ? 32 : 38);
+    return rv.ranking.map(function (r, i) {
+      const pos = clamp(r.pos, 0, 100);
+      const danger = pos <= rv.robotPos;
+      return '<div class="rv-lane' + (danger ? ' danger' : '') + (r.finished ? ' finished' : '') + '" data-rv-pid="' + esc(r.id) + '" data-rv-pos="' + pos + '" data-rv-rank="' + (i + 1) + '" title="' + esc(r.name) + '">' +
+        '<span class="rv-rank">' + (i + 1) + '</span>' +
+        '<div class="rv-road">' +
+        '<div class="rv-fill" style="width:' + pos + '%"></div>' +
+        '<div class="rv-runner" style="left:calc((100% - ' + (size + 6) + 'px) * ' + (pos / 100).toFixed(3) + ')">' + avatarBadgeHTML(r.avatar, r.name, size) + '</div>' +
+        '</div>' +
+        '<div class="rv-tags">' +
+        (r.rocketNext ? '<span class="rv-tag rocket" title="다음 정답에 비상 로켓 부스터 +12%">🚀</span>' : '') +
+        (r.goldenNext ? '<span class="rv-tag golden" title="로봇 근처 오답자 → 다음 정답 시 황금 스프링 대점프 +20%">🌟</span>' : '') +
+        (r.coin2x ? '<span class="rv-tag coin" title="이번 코인 러너 코인 2배">🪙×2</span>' : '') +
+        (r.laserShield ? '<span class="rv-tag shield" title="레이저 방어막 1회">🛡</span>' : '') +
+        (r.finished ? '<span class="rv-finish-tag">🏁 탈출</span>' : '') +
+        '<span class="rv-posnum">' + pos + '%</span>' +
+        '</div></div>';
+    }).join('');
+  }
+  function raceCoinListHTML(room, rv) {
+    const meta = room.meta || {};
+    const qIndex = Number(meta.miniQ != null ? meta.miniQ : meta.qIndex) || 0;
+    const coinMap = (room.mini && room.mini['c' + qIndex]) || {};
+    const answers = (room.answers && room.answers[qIndex]) || {};
+    const rows = rv.ranking.map(function (r) {
+      const rec = (room.players && room.players[r.id] && room.players[r.id].answers && room.players[r.id].answers[qIndex]) || null;
+      const correct = rec && rec.correct === true;
+      const wrong = rec && rec.correct === false || (!rec && (Number(meta.miniEndsAt) || 0) < Date.now() && answers[r.id] === undefined ? false : false);
+      if (correct) {
+        const m = parseMiniResult(coinMap[r.id]);
+        const doubled = !!rv.rounds[qIndex] && !!rv.rounds[qIndex].coinPending[r.id];
+        const coins = m ? clamp(Math.round(Number(m.coins) || 0), 0, 60) : null;
+        return '<li class="rv-coin-row ok' + (m ? ' done' : '') + '" data-coin-pid="' + esc(r.id) + '"><span class="rc-name">' + avatarNameHTML(r.avatar, r.name, 24) + ' ' + esc(r.name) + '</span>' +
+          (doubled ? '<span class="rv-tag coin">🪙×2</span>' : '') +
+          (m ? ('<b class="rc-coins">🪙 ' + coins + (doubled ? ' → ' + Math.min(COIN_MAX_BOOST, coins * 2) : '') + '</b>' + (m.stunned ? ' <span class="rc-stun">💫 스턴</span>' : '')) : '<span class="rc-wait">달리는 중…</span>') + '</li>';
+      }
+      return '';
+    }).join('');
+    return rows || '<li class="rv-coin-empty">정답 친구가 없어요.</li>';
+  }
+  function teacherLaserArenaHTML(room, rv) {
+    const meta = room.meta || {};
+    const plan = raceV18LaserPlan(meta.miniSeed);
+    const miniMap = (room.mini && room.mini[meta.miniKey]) || {};
+    const lastSafe = plan[plan.length - 1].safe;
+    const cols = [];
+    for (let lane = 0; lane < LASER_LANES; lane++) {
+      const markers = rv.ranking.map(function (p) {
+        const res = parseMiniResult(miniMap[p.id]);
+        let show = false, cls = '', resHtml = '';
+        if (res) {
+          const lq = parseInt(String(meta.miniKey || '').replace(/^l/, ''), 10);
+          const lr = rv.rounds[lq] && rv.rounds[lq].laser && rv.rounds[lq].laser[p.id];
+          const hit = clamp(Math.round(Number(lr ? lr.hit : (Number(res.hit) || 0)) || 0), 0, 3);
+          const dodged = clamp(Math.round(Number(res.dodged) || 0), 0, 3);
+          show = (lane === lastSafe);
+          cls = hit > 0 ? ' zapped' : ' survived';
+          resHtml = '<span class="lm-res">' + (hit > 0 ? ('⚡' + hit) : (lr && lr.shield ? '🛡' : '🌟')) + ' · ' + dodged + '/3</span>';
+        } else {
+          show = (lane === 1);
+        }
+        if (!show) return '';
+        return '<span class="laser-marker' + cls + '" data-laser-pid="' + esc(p.id) + '" title="' + esc(p.name) + '">' + avatarBadgeHTML(p.avatar, p.name, 34) + resHtml + '</span>';
+      }).join('');
+      cols.push('<div class="laser-lane" data-lane="' + lane + '">' +
+        '<span class="laser-lane-num">' + (lane === 0 ? '◀ 왼쪽' : (lane === 1 ? '가운데' : '오른쪽 ▶')) + '</span>' +
+        '<div class="laser-beam" data-laser-beam="' + lane + '"></div>' +
+        '<div class="laser-markers" data-laser-markers="' + lane + '">' + markers + '</div>' +
+        '</div>');
+    }
+    return '<div class="laser-grid">' + cols.join('') + '</div>';
+  }
+  function teacherRaceBoardInnerHTML(room) {
+    const meta = room.meta || {};
+    const qs = (room.quiz && room.quiz.questions) || [];
+    const total = Number(meta.total) || qs.length || 0;
+    const qIndex = clamp(Number(meta.qIndex) || 0, 0, Math.max(0, qs.length - 1));
+    const q = qs[qIndex] || {};
+    const rv = computeRaceV18(room);
+    const state = meta.state;
+    const isMini = state === 'minigame' || state === 'distribution';
+    const isLast = qIndex >= total - 1;
+    const launchPending = state === 'question' && (Number(meta.questionStartedAt) || 0) - Date.now() > 0;
+    const topbar = '<div class="rv-topbar">' +
+      '<span class="stage-pill rv-qpill">Q <b>' + (qIndex + 1) + '</b> / ' + total + '</span>' +
+      '<div class="rv-progress"><div class="rv-progress-fill" id="rv-progress-fill" style="width:' + Math.round(((isMini ? qIndex + 1 : qIndex) / Math.max(1, total)) * 100) + '%"></div></div>' +
+      '<div class="rv-timer"><div class="rv-timer-track"><div class="rv-timer-fill" id="rv-timer-fill"></div></div><span class="rv-timer-num">⏱ <b data-rv-timer>' + (isMini ? Math.max(0, Math.ceil(((Number(meta.miniEndsAt) || 0) - Date.now()) / 1000)) : (q.timeLimit || 0)) + '</b></span></div>' +
+      '</div>';
+    const arena = '<div class="rv-arena' + (isLast ? ' spurt' : '') + '">' +
+      '<div class="rv-robot" id="rv-robot" style="left:' + rv.robotPos + '%">' +
+      '<div class="rv-robot-head" id="rv-robot-head" data-size="104">' + robotHeadHTML(104) + '</div>' +
+      '<span class="rv-robot-label">🤖 로봇 추격 ' + rv.robotPos + '%</span></div>' +
+      '<div class="rv-lanes" id="rv-lanes">' + raceLanesInnerHTML(rv) + '</div>' +
+      '</div>';
+    const launch = '<div class="rv-launch" id="rv-launch"' + (launchPending ? '' : ' hidden') + '>' +
+      '<div class="rv-launch-alarm">🚨 경보! 🚨</div>' +
+      '<div class="rv-launch-title">로봇이 깨어났다! 탈출!</div>' +
+      '<div class="rv-launch-num" data-launch-num>3</div>' +
+      '<div class="rv-launch-sub">설명 시간 없이 바로 1번 문제 시작!</div>' +
+      '</div>';
+    let footer = '';
+    if (!isMini) {
+      footer = '<div class="rv-qline">' +
+        '<span class="type-pill">' + esc(TYPE_LABELS[q.type] || '문제') + '</span>' +
+        '<b class="rv-qtext">' + esc(q.type === 'blank' ? transformBlankPrompt(q.prompt) : (q.prompt || '')) + '</b>' +
+        '<span class="answered-pill">🙋 답한 친구 <b data-answered>0</b> / <span data-total>0</span>명</span>' +
+        '</div>' +
+        '<div class="rv-actions"><button type="button" class="btn soft" id="btn-end-early">⏭ 바로 다음(미니게임)</button></div>';
+    } else if (meta.miniKind === 'laser') {
+      footer = '<div class="rv-mini rv-mini-laser" id="rv-mini">' +
+        '<div class="rv-mini-head"><span class="rv-mini-title">⚡ 3레인 레이저 피하기</span><span class="rv-mini-sub">빨간 예고선 0.8초 → 레이저 발사 × 3회! 친구들은 ◀ ▶ 로 빈 칸으로 피해요</span></div>' +
+        '<div class="laser-arena" id="teacher-laser-arena">' + teacherLaserArenaHTML(room, rv) + '</div>' +
+        '<div class="rv-mini-actions"><button type="button" class="btn primary xl" id="btn-next-after-mini" disabled>다음 문제 →</button></div>' +
+        '</div>';
+    } else {
+      const expText = q.explanation ? esc(q.explanation).slice(0, 220) + (String(q.explanation).length > 220 ? '…' : '') : '해설이 없어요.';
+      footer = '<div class="rv-mini rv-mini-coin" id="rv-mini">' +
+        '<div class="rv-mini-head"><span class="rv-mini-title">🪙 코인 러너 — 8초</span><span class="rv-mini-sub">정답 친구는 코인을 먹고, 오답 친구는 핵심 해설을 읽어요</span></div>' +
+        '<div class="rv-mini-cols">' +
+        '<div class="rv-mini-col"><b>🪙 코인 획득 현황</b><ul class="rv-coin-list" id="rv-coin-list">' + raceCoinListHTML(room, rv) + '</ul></div>' +
+        '<div class="rv-mini-col"><b>📖 오답 친구 핵심 해설</b><div class="rv-explain-mini"><span class="answer-chip">정답: ' + esc(correctAnswerLabel(q)) + '</span><p>' + expText + '</p></div></div>' +
+        '</div>' +
+        '<div class="rv-mini-actions"><button type="button" class="btn primary xl" id="btn-next-after-mini" disabled>다음 문제 →</button></div>' +
+        '</div>';
+    }
+    return topbar + arena + launch + '<div class="rv-footer" id="rv-footer">' + footer + '</div>';
+  }
+  function renderTeacherRace(room) {
+    const root = $('#teacher-root');
+    if (!root) return;
+    root.classList.add('has-race-v18');
+    root.innerHTML = '<div class="stage stage-race-v18" id="race-v18">' + teacherRaceBoardInnerHTML(room) + '</div>';
+    const endBtn = $('#btn-end-early');
+    if (endBtn) endBtn.addEventListener('click', revealCurrent);
+    const nextBtn = $('#btn-next-after-mini');
+    if (nextBtn) nextBtn.addEventListener('click', nextAfterMini);
+    patchTeacherRace(room);
+    ensureTeacherTimer();
+  }
+  function patchTeacherRace(room) {
+    const meta = room.meta || {};
+    const isMini = meta.state === 'minigame' || meta.state === 'distribution';
+    const rv = computeRaceV18(room);
+    const lanes = $('#rv-lanes');
+    if (lanes) lanes.innerHTML = raceLanesInnerHTML(rv);
+    const robot = $('#rv-robot');
+    if (robot) {
+      robot.style.left = rv.robotPos + '%';
+      const lbl = robot.querySelector('.rv-robot-label');
+      if (lbl) lbl.textContent = '🤖 로봇 추격 ' + rv.robotPos + '%';
+    }
+    const total = Object.keys(room.players || {}).length;
+    const answered = Object.keys((room.answers && room.answers[meta.qIndex]) || {}).length;
+    $$('[data-answered]').forEach(function (el) { el.textContent = String(answered); });
+    $$('[data-total]').forEach(function (el) { el.textContent = String(total); });
+    if (isMini) {
+      const list = $('#rv-coin-list');
+      if (list) list.innerHTML = raceCoinListHTML(room, rv);
+      const arena = $('#teacher-laser-arena');
+      if (arena) arena.innerHTML = teacherLaserArenaHTML(room, rv);
+      const btn = $('#btn-next-after-mini');
+      if (btn) btn.disabled = ((Number(meta.miniEndsAt) || 0) - Date.now()) > 0;
+    }
+  }
+  function tickTeacherLaser(room, now) {
+    const meta = room.meta || {};
+    const arena = $('#teacher-laser-arena');
+    if (!arena) return;
+    const plan = raceV18LaserPlan(meta.miniSeed);
+    const t = now - (Number(meta.miniStartedAt) || 0);
+    for (let lane = 0; lane < LASER_LANES; lane++) {
+      const beam = arena.querySelector('[data-laser-beam="' + lane + '"]');
+      let cls = 'laser-beam';
+      let warn = false, fire = false;
+      if (t >= 0) {
+        for (let i = 0; i < plan.length; i++) {
+          const s = plan[i];
+          if (lane === s.safe) continue;
+          if (t >= s.warnStart && t < s.fireStart) warn = true;
+          else if (t >= s.fireStart && t < s.fireEnd) fire = true;
+        }
+      }
+      if (fire) cls += ' fire'; else if (warn) cls += ' warn';
+      if (beam) beam.className = cls;
+    }
+    arena.classList.toggle('fire-phase', plan.some(function (s) { return t >= s.fireStart && t < s.fireEnd; }));
+  }
+  function raceTeacherQuestionTick(room) {
+    const meta = room.meta || {};
+    const q = room.quiz && room.quiz.questions && room.quiz.questions[meta.qIndex];
+    if (!q || q.type === 'present') { stopTeacherTimer(); return; }
+    const now = Date.now();
+    const startAt = Number(meta.questionStartedAt) || 0;
+    const launchRemain = startAt - now;
+    const overlay = $('#rv-launch');
+    if (overlay) {
+      if (launchRemain > 0) {
+        overlay.hidden = false;
+        const numEl = overlay.querySelector('[data-launch-num]');
+        if (numEl) numEl.textContent = String(clamp(Math.ceil(launchRemain / 1000), 1, 3));
+        overlay.classList.toggle('go', launchRemain < 600);
+      } else overlay.hidden = true;
+    }
+    const limitMs = (q.timeLimit || 30) * 1000;
+    const remain = (Number(meta.questionEndsAt) || 0) - now;
+    const shown = launchRemain > 0 ? limitMs : remain;
+    const tEl = document.querySelector('#race-v18 [data-rv-timer]');
+    if (tEl) tEl.textContent = String(Math.max(0, Math.ceil(shown / 1000)));
+    const bar = $('#rv-timer-fill');
+    if (bar) bar.style.transform = 'scaleX(' + clamp(shown / limitMs, 0, 1).toFixed(3) + ')';
+    if (launchRemain > 0) return;
+    const sec = Math.ceil(Math.max(0, remain) / 1000);
+    if (sec <= 5 && sec > 0 && sec !== T.lastTickSec) { T.lastTickSec = sec; audio.sfx('tick'); }
+    if (remain <= 0) { revealCurrent(); return; }
+    const total = Object.keys(room.players || {}).length;
+    const answered = Object.keys((room.answers && room.answers[meta.qIndex]) || {}).length;
+    if (total > 0 && answered >= total && T.autoRevealKey !== meta.qIndex) {
+      T.autoRevealKey = meta.qIndex;
+      const qIdx = meta.qIndex;
+      setTimeout(function () {
+        const r = T.room;
+        if (!r || !r.meta || r.meta.state !== 'question' || r.meta.qIndex !== qIdx || r.meta.questionEndsAt <= Date.now()) return;
+        const t2 = Object.keys(r.players || {}).length;
+        const a2 = Object.keys((r.answers && r.answers[qIdx]) || {}).length;
+        if (t2 > 0 && a2 >= t2) revealCurrent(); else T.autoRevealKey = null;
+      }, 900);
+    }
+  }
+  function raceTeacherMiniTick(room) {
+    const meta = room.meta || {};
+    const now = Date.now();
+    const remain = (Number(meta.miniEndsAt) || 0) - now;
+    const tEl = document.querySelector('#race-v18 [data-rv-timer]');
+    if (tEl) tEl.textContent = String(Math.max(0, Math.ceil(remain / 1000)));
+    const dur = meta.miniKind === 'laser' ? LASER_TOTAL_MS : COIN_RUNNER_MS;
+    const bar = $('#rv-timer-fill');
+    if (bar) bar.style.transform = 'scaleX(' + clamp(remain / dur, 0, 1).toFixed(3) + ')';
+    const btn = $('#btn-next-after-mini');
+    if (btn) btn.disabled = remain > 0;
+    if (meta.miniKind === 'laser') tickTeacherLaser(room, now);
+    const sec = Math.ceil(Math.max(0, remain) / 1000);
+    if (sec <= 3 && sec > 0 && sec !== T.lastTickSec) { T.lastTickSec = sec; audio.sfx('tick'); }
+  }
+  async function nextAfterMini() {
+    const room = T.room;
+    if (!room || !room.meta || room.meta.state !== 'minigame') return;
+    if (T.busy) return;
+    if (((Number(room.meta.miniEndsAt) || 0) - Date.now()) > 0) return;
+    const meta = room.meta;
+    const total = Number(meta.total) || ((room.quiz && room.quiz.questions) || []).length;
+    const afterQ = Number(meta.miniQ != null ? meta.miniQ : meta.qIndex) || 0;
+    const kind = meta.miniKind === 'laser' ? 'laser' : 'coin';
+    const needLaser = kind === 'coin' && raceV18LaserAfter(total).indexOf(afterQ + 1) >= 0;
+    T.busy = true;
+    try {
+      if (needLaser) {
+        const now = Date.now();
+        await adapter.update(T.pin, 'meta', {
+          state: 'minigame', miniKind: 'laser', miniKey: raceV18MiniKey('laser', afterQ), miniQ: afterQ,
+          miniSeed: Math.floor(Math.random() * 1e9), miniStartedAt: now + 400, miniEndsAt: now + 400 + LASER_TOTAL_MS, updatedAt: now,
+        });
+      } else {
+        const nextIdx = afterQ + 1;
+        if (nextIdx < total) {
+          const nq = (room.quiz && room.quiz.questions && room.quiz.questions[nextIdx]) || {};
+          const now = Date.now();
+          await adapter.update(T.pin, 'meta', {
+            state: 'question', qIndex: nextIdx, miniKind: null, miniKey: null, miniQ: null,
+            questionStartedAt: now, questionEndsAt: now + (nq.timeLimit || 30) * 1000, updatedAt: now,
+          });
+        } else {
+          await adapter.update(T.pin, 'meta', { state: 'podium', miniKind: null, miniKey: null, updatedAt: Date.now() });
+        }
+      }
+    } catch (e) { console.error(e); toast('다음 단계로 넘기지 못했어요. 다시 눌러 주세요.'); }
+    T.busy = false;
   }
 
   /* ── ② 팀 파워업 모드 ── */
@@ -3527,19 +4341,23 @@
     return '<span class="my-team-chip ' + t.cls + '" data-my-team="' + t.id + '">' + teamBadgeHTML(t) + ' ' + esc(t.name) + '</span>';
   }
   function studentRaceStripInnerHTML(room) {
-    const rs = computeRaceState(room);
-    const myIdx = rs.ranking.findIndex(function (r) { return r.id === S.playerId; });
-    const me = myIdx >= 0 ? rs.ranking[myIdx] : { pos: 0, autoBoost: false };
+    // v1.8: 🤖 로봇탈출 레이스 — 내 위치·순위·로봇 근처 위험·역전 보상 배지
+    const rv = computeRaceV18(room);
+    const myIdx = rv.ranking.findIndex(function (r) { return r.id === S.playerId; });
+    const me = myIdx >= 0 ? rv.ranking[myIdx] : { pos: 0, rocketNext: false, coin2x: false, laserShield: false, goldenNext: false };
     const pos = clamp(me.pos || 0, 0, RACE_FINISH);
-    return '<div class="rs-head"><span class="rs-title">🏴‍☠️ 스피드 레이스</span>' +
-      (me.autoBoost ? '<span class="race-badge auto">🚀 자동 부스터! 다음 정답은 2배 이동</span>' : '') +
-      (rs.winner ? '<span class="rs-winner">🏆 ' + esc(rs.winner.name) + ' 첫 도착!</span>' : '') +
+    const danger = pos <= rv.robotPos;
+    return '<div class="rs-head"><span class="rs-title">🤖 로봇탈출 레이스</span>' +
+      (me.rocketNext ? '<span class="race-badge auto">🚀 비상 로켓!</span>' : '') +
+      (me.goldenNext ? '<span class="race-badge golden">🌟 황금 스프링!</span>' : '') +
+      (me.coin2x ? '<span class="race-badge coin">🪙 코인 2배!</span>' : '') +
+      (me.laserShield ? '<span class="race-badge shield">🛡 방어막!</span>' : '') +
+      (danger ? '<span class="race-badge danger">🤖 로봇 근처!</span>' : '') +
       '<span class="rs-pos">' + pos + '% · ' + (myIdx >= 0 ? (myIdx + 1) + '위' : '-') + '</span></div>' +
       '<div class="rs-track"><div class="rs-fill" style="width:' + pos + '%"></div>' +
-      '<span class="race-tile" style="left:30%" title="부스터 타일 30%">⚡</span>' +
-      '<span class="race-tile" style="left:60%" title="부스터 타일 60%">⚡</span>' +
-      '<span class="race-flag" aria-hidden="true">🏴‍☠️</span>' +
-      '<span class="rs-runner" style="left:calc((100% - 30px) * ' + (pos / 100).toFixed(3) + ')"><i class="avatar sm" style="background:' + avatarColor(S.name) + '">' + esc(initialOf(S.name)) + '</i></span></div>';
+      '<span class="rs-robot" style="left:' + rv.robotPos + '%" title="로봇 추격 ' + rv.robotPos + '%" aria-hidden="true">🤖</span>' +
+      '<span class="race-flag" aria-hidden="true">🚪</span>' +
+      '<span class="rs-runner" style="left:calc((100% - 34px) * ' + (pos / 100).toFixed(3) + ')">' + avatarBadgeHTML(playerAvatarOf(room, S.playerId), S.name, 30) + '</span></div>';
   }
   function studentGameBarHTML(room) {
     const mode = normalizeTeacherMode(room && room.meta && room.meta.mode);
@@ -3694,7 +4512,7 @@
         ranking.map(function (r, i) {
           return '<tr>' +
             '<td><span class="rank-num rank-' + (i + 1) + '">' + (i + 1) + '</span></td>' +
-            '<td class="td-name"><i class="avatar sm" style="background:' + avatarColor(r.name) + '" aria-hidden="true">' + esc(initialOf(r.name)) + '</i>' + esc(r.name) + '</td>' +
+            '<td class="td-name">' + avatarNameHTML(playerAvatarOf(room, r.id), r.name, 26) + esc(r.name) + '</td>' +
             '<td><b>' + fmtNum(r.score) + '</b>점</td>' +
             '<td>' + r.correctCount + '개</td>' +
             '</tr>';
@@ -3729,38 +4547,40 @@
     if (root && root.querySelector('#ranking-modal')) root.innerHTML = '';
   }
 
-  /* ── v1.6: 교사 Google 로그인 게이트 (방 개설 잠금) ── */
+  /* ── v1.6: 교사 Google 로그인 게이트 (방 개설 잠금) · v1.8: 이메일 문자열 미노출 ── */
+  // v1.8: 공개 소스에는 선생님 이메일을 두지 않아요. 화면·클라이언트는 "Google 로그인 여부"만 보고,
+  //      정말 방을 열 수 있는지는 Firebase 보안 규칙(auth.token.email)이 서버에서 판정해요.
   function isTeacherUser(user) {
-    return !!(user && user.email && String(user.email).toLowerCase() === TEACHER_EMAIL && user.emailVerified !== false);
+    return !!(user && user.email && user.emailVerified !== false);
+  }
+  function isPermissionDeniedError(err) {
+    if (!err) return false;
+    const code = String(err.code || '');
+    const msg = String(err.message || err || '');
+    return code === 'PERMISSION_DENIED' || /PERMISSION_DENIED|permission_denied|Permission denied/i.test(code + ' ' + msg);
   }
   function renderTeacherGate(user) {
     const root = $('#teacher-root');
     if (!root) return;
-    const wrong = !!(user && user.email);
+    const signedIn = !!(user && user.email);
+    const denied = !!T.gateDenied;
     const msgId = 'teacher-gate-msg';
-    root.innerHTML = wrong
-      ? '<div class="card teacher-gate" id="teacher-gate">' +
-        '<span class="stage-pill">🔒 교사 확인</span>' +
-        '<h2>선생님 계정이 아니에요</h2>' +
-        '<p class="muted">지금 <b>' + esc(user.email) + '</b> 계정으로 로그인되어 있어요.<br>방을 열 수 있는 건 <b>' + esc(TEACHER_EMAIL) + '</b> 계정뿐이에요.</p>' +
-        '<div class="teacher-gate-actions">' +
-        '<button type="button" class="btn primary" id="btn-teacher-google">다른 Google 계정으로 로그인</button>' +
-        '<button type="button" class="btn ghost" id="btn-teacher-signout">로그아웃</button>' +
-        '<button type="button" class="btn ghost" data-go="home">← 홈으로</button>' +
-        '</div>' +
-        '<p class="helper" id="' + msgId + '" aria-live="polite"></p>' +
-        '</div>'
-      : '<div class="card teacher-gate" id="teacher-gate">' +
-        '<span class="stage-pill">🔒 교사 확인</span>' +
-        '<h2>선생님 Google 계정으로 로그인해 주세요</h2>' +
-        '<p class="muted">방을 열 수 있는 건 <b>' + esc(TEACHER_EMAIL) + '</b> 계정뿐이에요.<br>다른 사람이 마음대로 방을 만들지 못하게 막아 두었어요.</p>' +
-        '<p class="helper">🙋 학생들은 로그인 없이 <b>방 번호(PIN) + 닉네임</b>만으로 그대로 참가해요.</p>' +
-        '<div class="teacher-gate-actions">' +
-        '<button type="button" class="btn primary" id="btn-teacher-google">Google로 교사 로그인</button>' +
-        '<button type="button" class="btn ghost" data-go="home">← 홈으로</button>' +
-        '</div>' +
-        '<p class="helper" id="' + msgId + '" aria-live="polite"></p>' +
-        '</div>';
+    root.innerHTML = '<div class="card teacher-gate" id="teacher-gate">' +
+      '<span class="stage-pill">🔒 교사 확인</span>' +
+      '<h2>' + (denied ? '선생님 계정으로 로그인해 주세요' : '선생님 계정으로 로그인해 주세요') + '</h2>' +
+      '<p class="muted">' +
+      (denied ? '지금 로그인한 Google 계정으로는 방을 열 수 없어요.<br>' : '') +
+      '방을 열 수 있는 건 <b>선생님 계정</b>뿐이에요.<br>다른 사람이 마음대로 방을 만들지 못하게 서버에서 막아 두었어요.</p>' +
+      '<p class="helper">🙋 학생들은 로그인 없이 <b>방 번호(PIN) + 닉네임</b>만으로 그대로 참가해요.</p>' +
+      '<div class="teacher-gate-actions">' +
+      (signedIn
+        ? '<button type="button" class="btn primary" id="btn-teacher-google">다른 Google 계정으로 로그인</button>' +
+          '<button type="button" class="btn ghost" id="btn-teacher-signout">로그아웃</button>'
+        : '<button type="button" class="btn primary" id="btn-teacher-google">Google로 교사 로그인</button>') +
+      '<button type="button" class="btn ghost" data-go="home">← 홈으로</button>' +
+      '</div>' +
+      '<p class="helper" id="' + msgId + '" aria-live="polite"></p>' +
+      '</div>';
   }
 
   async function teacherGoogleSignIn() {
@@ -3775,7 +4595,7 @@
       const user = await adapter.teacherAuth.signIn();
       if (!user) return; // 리디렉션으로 넘어간 경우 — 돌아오면 onAuthChange가 이어 받아요
       T.authBusy = false;
-      if (!isTeacherUser(user)) { renderTeacherGate(user); return; }
+      T.gateDenied = false;
       T.gateOpen = false;
       await enterTeacher();
     } catch (e) {
@@ -3814,13 +4634,16 @@
     T.gateOpen = false;
 
     // v1.6: Firebase 실시간 모드에서는 선생님 Google 계정으로만 방을 열 수 있어요
-    // (외부인의 방 생성으로 무료 한도(Spark)가 소모되는 것을 서버 보안 규칙으로 막고, 화면에서도 안내해요)
+    // v1.8: 클라이언트는 이메일을 몰라요. Google 로그인만 확인하고, 방 개설 권한은 서버 규칙이 판정해요
+    //      → 로그인이 없으면 로그인 안내, 로그인은 됐는데 규칙이 거절하면 서버 오류(PERMISSION_DENIED)로 "선생님 계정" 안내
+    let authUser = null;
     if (adapterMode === 'firebase' && adapter.teacherAuth) {
-      let user = adapter.teacherAuth.currentUser();
-      try { user = await adapter.teacherAuth.waitForUser(); } catch (e) {}
-      if (!isTeacherUser(user)) {
+      authUser = adapter.teacherAuth.currentUser();
+      try { authUser = await adapter.teacherAuth.waitForUser(); } catch (e) {}
+      if (!isTeacherUser(authUser)) {
         T.gateOpen = true;
-        renderTeacherGate(user);
+        T.gateDenied = false;
+        renderTeacherGate(authUser);
         return;
       }
     }
@@ -3859,6 +4682,13 @@
     try {
       await adapter.create(pin, room);
     } catch (e) {
+      // v1.8: 서버 보안 규칙이 방 개설을 거절한 경우 → 선생님 계정 안내 (이메일은 노출하지 않아요)
+      if (adapterMode === 'firebase' && isPermissionDeniedError(e)) {
+        T.gateOpen = true;
+        T.gateDenied = true;
+        renderTeacherGate(authUser);
+        return;
+      }
       console.error(e);
       toast('방을 만들지 못했어요. 잠시 후 다시 시도해 주세요.');
       goHome();
@@ -3886,7 +4716,8 @@
     T.unsub = adapter.subscribe(T.pin, function (room) {
       if (!room) return;
       T.room = room;
-      if (room.meta && room.meta.state === 'question') processNewAnswers(room);
+      // v1.8: 레이스 미니게임(코인) 중에도 채점을 이어 가요
+      if (room.meta && (room.meta.state === 'question' || (room.meta.state === 'minigame' && room.meta.miniKind === 'coin'))) processNewAnswers(room);
       renderTeacher(room);
     });
   }
@@ -3917,7 +4748,16 @@
 
   function teacherTick() {
     const room = T.room;
-    if (!room || !room.meta || room.meta.state !== 'question') { stopTeacherTimer(); return; }
+    if (!room || !room.meta) { stopTeacherTimer(); return; }
+    // v1.8: 🤖 로봇탈출 레이스 전용 틱 (출발 3·2·1 카운트다운 · 미니게임 카운트다운 · 레이저 발사)
+    const tmode = normalizeTeacherMode(room.meta.mode);
+    if (tmode === 'race') {
+      if (room.meta.state === 'question') { raceTeacherQuestionTick(room); return; }
+      if (room.meta.state === 'minigame' || room.meta.state === 'distribution') { raceTeacherMiniTick(room); return; }
+      stopTeacherTimer();
+      return;
+    }
+    if (room.meta.state !== 'question') { stopTeacherTimer(); return; }
     const q = room.quiz && room.quiz.questions && room.quiz.questions[room.meta.qIndex];
     if (!q || q.type === 'present') { stopTeacherTimer(); return; }
     const limitMs = q.timeLimit * 1000;
@@ -3952,16 +4792,25 @@
     syncPresentHelper();
     if (T.rankingOpen) renderRankingModal(room); // 순위 창이 열려 있으면 실시간 갱신
     // v1.5: 모드·팀 seed가 바뀌면 화면을 다시 그려요 (대기실에서 모드/팀 다시 섞기)
-    const key = meta.state + ':' + meta.qIndex + ':' + normalizeTeacherMode(meta.mode) + (meta.state === 'lobby' ? (':' + (Number(meta.teamSeed) || 0)) : '');
+    const rmodeKey = normalizeTeacherMode(meta.mode);
+    const key = meta.state + ':' + meta.qIndex + ':' + rmodeKey
+      + (meta.state === 'lobby' ? (':' + (Number(meta.teamSeed) || 0) + ':' + (meta.avatarChoose ? '1' : '0')) : '')
+      + (rmodeKey === 'race' ? (':r:' + (meta.miniKind || '') + ':' + (meta.miniKey || '') + ':' + (Number(meta.miniSeed) || 0) + ':' + (Number(meta.miniQ) || 0)) : '');
     if (key === T.viewKey) {
       patchTeacherDynamic(room);
       return;
     }
     T.viewKey = key;
-    root.classList.remove('has-race-track', 'has-team-board');
+    root.classList.remove('has-race-track', 'has-team-board', 'has-race-v18');
     stopTeacherTimer();
     T.lastTickSec = null;
     T.autoRevealKey = null;
+
+    // v1.8: 🤖 로봇탈출 레이스 — 교사 화면은 항상 경마식 트랙 보드(문제 풀이 / 미니게임 공용)
+    if (rmodeKey === 'race' && (meta.state === 'question' || meta.state === 'minigame' || meta.state === 'distribution')) {
+      renderTeacherRace(room);
+      return;
+    }
 
     if (meta.state === 'lobby') { renderTeacherLobby(room); }
     else if (meta.state === 'intro') {
@@ -4014,6 +4863,11 @@
     const root = $('#teacher-root');
     if (!root || !room || !room.meta) return;
     const meta = room.meta;
+    const pmode = normalizeTeacherMode(meta.mode);
+    if (pmode === 'race' && (meta.state === 'question' || meta.state === 'minigame' || meta.state === 'distribution')) {
+      patchTeacherRace(room);
+      return;
+    }
     if (meta.state === 'question') {
       const total = Object.keys(room.players || {}).length;
       const answered = Object.keys((room.answers && room.answers[meta.qIndex]) || {}).length;
@@ -4024,6 +4878,8 @@
       renderLobbyPlayers(room);
       const slot = $('#lobby-team-preview-slot', root);
       if (slot) slot.innerHTML = (normalizeTeacherMode(meta.mode) === 'team') ? lobbyTeamPreviewHTML(room) : '';
+      const avatarDesc = $('#avatar-choose-desc', root);
+      if (avatarDesc) avatarDesc.textContent = meta.avatarChoose ? '학생이 입장할 때 얼굴·모자·옷·색을 직접 골라요' : '입장하면 자동으로 랜덤 배정해요';
     } else if (meta.state === 'intro' || meta.state === 'distribution' || meta.state === 'explanation') {
       const total = Object.keys(room.players || {}).length;
       $$('[data-total]', root).forEach(function (el) { el.textContent = String(total); });
@@ -4042,7 +4898,8 @@
       return;
     }
     box.innerHTML = players.map(function (p) {
-      return '<span class="player-chip"><i class="avatar" style="background:' + avatarColor(p.name) + '" aria-hidden="true">' + esc(initialOf(p.name)) + '</i><span>' + esc(p.name) + '</span></span>';
+      // v1.8: 대기실은 인형 아바타 + 전체 닉네임
+      return '<span class="player-chip">' + avatarNameHTML(p.avatar, p.name, 30) + '<span>' + esc(p.name) + '</span></span>';
     }).join('');
   }
 
@@ -4058,7 +4915,7 @@
     if (mode === 'class') {
       note = '<p class="gm-note">🏫 기본 수업 모드 — 설명 시간 → 카운트다운 풀이 → 정답 분포 → 해설 → 시상식. 발표형 문제도 그대로 진행해요.</p>';
     } else if (mode === 'race') {
-      note = '<p class="gm-note">🏴‍☠️ 스피드 레이스 — 정답(부분 점수 포함)을 맞히면 보물섬 트랙을 전진! ⚡부스터 타일(30%·60%)과 매 3문제 뒤처진 친구 자동 부스터로 모두가 끝까지 달려요.</p>';
+      note = '<p class="gm-note">🤖 로봇탈출 레이스 — 설명 시간 없이 경보 → 3·2·1 → 바로 출발! 교사 화면은 로봇이 왼쪽에서 추격하는 경마식 트랙, 학생 화면은 문제 풀이 → 정답 보너스 🪙 코인 러너(8초) / 오답자는 핵심 해설, 5·10번 뒤엔 전원 ⚡ 3레인 레이저 피하기! 매 라운드 하위 20%에 역전 보상(🚀 비상 로켓 · 🪙×2 · 🛡 방어막)이 자동 지급돼요.</p>';
     } else {
       note = '<p class="gm-note">⚡ 팀 파워업 — 2~4팀으로 나눠 정답을 모아요. 연속 2문제 → ⚡2배 점수, 연속 3문제 → 🛡방어막, 매 3문제 뒤처진 팀에 🚀역전 부스트(2×)!</p>';
     }
@@ -4073,18 +4930,51 @@
       '<div class="game-mode-head"><h3>🎮 게임 모드</h3><span class="hint">수업 시작 전에 고르세요 · 대기실에서 언제든 바꿀 수 있어요</span></div>' +
       '<div class="game-mode-options" role="group" aria-label="게임 모드 선택">' +
       btn('class', '🏫', '수업용', '기본 · 설명 → 풀이 → 해설') +
-      btn('race', '🏴‍☠️', '스피드 레이스', '보물섬 트랙 · 부스터 · 역전') +
+      btn('race', '🤖', '로봇탈출 레이스', '로봇 추격 · 코인 러너 · 레이저') +
       btn('team', '⚡', '팀 파워업', '2~4팀 협동 · 2배·방어막·역전') +
       '</div>' +
       '<div id="lobby-mode-note">' + note + '</div>' +
       '<div id="lobby-team-preview-slot">' + (mode === 'team' ? lobbyTeamPreviewHTML(room) : '') + '</div>' +
       '</div>';
   }
+  /* ── v1.8: 교사 대기실 설정 카드 — 🤖 로봇 얼굴(로컬) + 🧸 아바타 직접 고르기 ON/OFF ── */
+  function lobbyV18SettingsHTML(room) {
+    const avatarChoose = !!(room && room.meta && room.meta.avatarChoose);
+    return '<div class="card lobby-v18-settings" id="lobby-v18-settings">' +
+      '<div class="lv18-col robot-col">' +
+      '<h3>🤖 로봇 얼굴 <small>로봇탈출 레이스</small></h3>' +
+      '<div class="robot-face-row">' +
+      '<div class="robot-face-preview" id="robot-face-preview">' + robotHeadHTML(56) + '</div>' +
+      '<div class="robot-face-actions">' +
+      '<label class="btn soft sm file-btn">📷 선생님 사진 올리기<input type="file" id="robot-face-upload" accept="image/*" hidden></label>' +
+      '<button type="button" class="btn ghost sm" id="robot-face-reset"' + (T.robotFace ? '' : ' disabled') + '>🤖 기본 로봇</button>' +
+      '<span class="robot-face-status" id="robot-face-status">' + (T.robotFace ? '📷 내 사진 로봇 얼굴 사용 중 (이 기기 전용)' : '기본 로봇 얼굴') + '</span>' +
+      '</div></div>' +
+      '<p class="helper">🔒 사진은 <b>이 기기 브라우저에만</b> 저장되고 서버(Firebase)로는 전송되지 않아요. 원형으로 잘라 가볍게 저장해요.</p>' +
+      '</div>' +
+      '<div class="lv18-col avatar-col">' +
+      '<h3>🧸 아바타 직접 고르기</h3>' +
+      '<div class="avatar-toggle-row">' +
+      '<button type="button" class="switch-btn' + (avatarChoose ? ' on' : '') + '" id="avatar-choose-toggle" role="switch" aria-checked="' + (avatarChoose ? 'true' : 'false') + '" aria-label="아바타 직접 고르기 ON/OFF"><span class="switch-knob" aria-hidden="true"></span><b>' + (avatarChoose ? 'ON' : 'OFF') + '</b></button>' +
+      '<span class="avatar-toggle-desc" id="avatar-choose-desc">' + (avatarChoose ? '학생이 입장할 때 얼굴·모자·옷·색을 직접 골라요' : '입장하면 자동으로 랜덤 배정해요') + '</span>' +
+      '</div>' +
+      '<p class="helper">인형 아바타 얼굴 20 × 모자 20 × 옷 20 × 색 10 = 8,000가지 조합! 대기실·순위표·시상식엔 전체 닉네임, 레이스 트랙에선 머리 위 2글자 배지로 보여요.</p>' +
+      '</div>' +
+      '</div>';
+  }
+  async function toggleAvatarChoose() {
+    const room = T.room;
+    if (!room || !room.meta || room.meta.state !== 'lobby') return;
+    const next = !room.meta.avatarChoose;
+    audio.sfx('pop');
+    try { await adapter.update(T.pin, 'meta', { avatarChoose: next, updatedAt: Date.now() }); }
+    catch (e) { console.error(e); toast('아바타 설정을 바꾸지 못했어요. 다시 눌러 주세요.'); }
+  }
   function lobbyTeamPreviewHTML(room) {
     const st = computeTeamState(room);
     const cards = st.teams.map(function (t) {
       const members = t.members.length
-        ? t.members.map(function (p) { return '<span class="team-member"><i class="avatar sm" style="background:' + avatarColor(p.name) + '" aria-hidden="true">' + esc(initialOf(p.name)) + '</i>' + esc(p.name) + '</span>'; }).join('')
+        ? t.members.map(function (p) { return '<span class="team-member">' + avatarNameHTML(p.avatar, p.name, 24) + esc(p.name) + '</span>'; }).join('')
         : '<span class="muted">친구가 입장하면 자동으로 나눠요</span>';
       return '<div class="team-preview-card ' + t.cls + '" data-team-preview="' + t.id + '" data-team-size="' + t.memberIds.length + '">' +
         '<div class="team-preview-name">' + teamBadgeHTML(t) + '<b>' + esc(t.name) + '</b><span class="team-count">' + t.memberIds.length + '명</span></div>' +
@@ -4122,7 +5012,7 @@
     const isFile = location.protocol === 'file:';
     const mode = normalizeTeacherMode(room.meta.mode);
     const modeInfo = quizModeInfo(state.quiz.questions, mode);
-    const pillText = mode === 'race' ? '🏴‍☠️ 스피드 레이스 · 교사 화면' : (mode === 'team' ? '⚡ 팀 파워업 · 교사 화면' : '🏫 수업용 · 교사 화면');
+    const pillText = mode === 'race' ? '🤖 로봇탈출 레이스 · 교사 화면' : (mode === 'team' ? '⚡ 팀 파워업 · 교사 화면' : '🏫 수업용 · 교사 화면');
     const countText = (mode === 'class') ? (modeInfo.total + '문제') : (modeInfo.total + '문제 중 ' + modeInfo.actual + '문제 진행');
     root.innerHTML =
       '<div class="teacher-lobby">' +
@@ -4132,6 +5022,7 @@
       '<p class="muted">방 번호(PIN)나 링크·QR로 접속해 <b>닉네임만</b> 입력하면 돼요. (' + esc(room.meta.quizTitle || state.quiz.title) + ' · ' + countText + ')</p>' +
       '</div>' +
       lobbyModeCardHTML(room, modeInfo) +
+      lobbyV18SettingsHTML(room) +
       '<div class="lobby-grid">' +
       '<div class="card pin-card">' +
       '<div class="card-label">방 번호 (PIN)</div>' +
@@ -4159,7 +5050,7 @@
       '<button type="button" class="btn ghost" id="lobby-close">← 방 닫고 홈으로</button>' +
       '<button type="button" class="btn primary xl" id="lobby-start"' + (modeInfo.actual > 0 ? '' : ' disabled') + '>수업 시작 →</button>' +
       '</div>' +
-      (adapterMode === 'firebase' ? '<p class="helper teacher-account-note" id="teacher-account-note">🔒 교사 계정 <b>' + esc(TEACHER_EMAIL) + '</b> 로그인으로 연 방이에요 · <button type="button" class="link-btn" id="btn-teacher-signout">교사 로그아웃</button></p>' : '') +
+      (adapterMode === 'firebase' ? '<p class="helper teacher-account-note" id="teacher-account-note">🔒 선생님 Google 계정 로그인으로 연 방이에요 · <button type="button" class="link-btn" id="btn-teacher-signout">교사 로그아웃</button></p>' : '') +
       '</div>';
 
     renderLobbyPlayers(room);
@@ -4179,6 +5070,13 @@
     }
     const copyBtn = $('#lobby-copy');
     if (copyBtn) copyBtn.addEventListener('click', function () { copyText(joinUrl, '학생 접속 링크를 복사했어요!'); });
+    // v1.8: 교사 대기실 — 로봇 얼굴 사진 업로드(로컬만) · 아바타 직접 고르기 토글
+    const robotUpload = $('#robot-face-upload');
+    if (robotUpload) robotUpload.addEventListener('change', onRobotFaceFile);
+    const robotReset = $('#robot-face-reset');
+    if (robotReset) robotReset.addEventListener('click', clearRobotFace);
+    const avatarToggle = $('#avatar-choose-toggle');
+    if (avatarToggle) avatarToggle.addEventListener('click', toggleAvatarChoose);
     const openBtn = $('#lobby-open-student');
     if (openBtn) openBtn.addEventListener('click', function () { window.open(joinUrl, '_blank'); });
     const startBtn = $('#lobby-start');
@@ -4207,19 +5105,26 @@
     }
     const now = Date.now();
     const first = active[0];
+    // v1.8: 🤖 로봇탈출 레이스는 설명 시간(intro) 없이 즉시 출발 — 경보 → "로봇이 깨어났다! 탈출!" → 3·2·1 (약 3초) 뒤 1번 문제
+    const isRace = mode === 'race';
+    const firstStartAt = isRace ? (now + LAUNCH_MS) : 0;
     T.processed = {}; T.inFlight = new Set(); T.viewKey = ''; T.lastTickSec = null; T.autoRevealKey = null;
     try {
       await adapter.update(T.pin, '', {
         quiz: { title: state.quiz.title || '퀴즈', questions: active },
         answers: {},
-        // v1.1: 먼저 intro(설명 시간)로 열고, 교사가 [계속]을 누르면 question(카운트다운) 시작
-        'meta/state': 'intro',
+        mini: null,
+        // v1.1: 수업용은 먼저 intro(설명 시간)로 열고, 교사가 [계속]을 누르면 question(카운트다운) 시작
+        // v1.8: 레이스는 바로 question(출발 3·2·1 카운트다운 후 풀이)
+        'meta/state': isRace ? 'question' : 'intro',
         'meta/qIndex': 0,
         'meta/total': active.length,
         'meta/quizTitle': state.quiz.title || '퀴즈',
         'meta/mode': mode,
-        'meta/questionStartedAt': 0,
-        'meta/questionEndsAt': 0,
+        'meta/miniKind': null, 'meta/miniKey': null, 'meta/miniQ': null,
+        'meta/miniSeed': 0, 'meta/miniStartedAt': 0, 'meta/miniEndsAt': 0,
+        'meta/questionStartedAt': firstStartAt,
+        'meta/questionEndsAt': isRace ? (firstStartAt + (first.timeLimit || 30) * 1000) : 0,
         'meta/updatedAt': now,
       });
     } catch (e) {
@@ -4229,7 +5134,7 @@
     }
     if (!Object.keys(room.players || {}).length) toast('입장한 친구가 없어요. 혼자서 테스트로 진행할게요.');
     audio.newRound(); // v1.7: 수업(라운드) 시작마다 배경음악 새 랜덤 곡
-    audio.sfx('pop');
+    if (isRace) { audio.sfx('alarm'); } else { audio.sfx('pop'); }
   }
 
   async function goToQuestion(index) {
@@ -4278,9 +5183,21 @@
     const q = room.quiz && room.quiz.questions && room.quiz.questions[room.meta.qIndex];
     if (q && q.type === 'present') return; // 발표형은 정답 공개 없음
     if (T.busy) return;
+    const mode = normalizeTeacherMode(room.meta.mode);
     T.busy = true;
     try {
-      await adapter.update(T.pin, 'meta', { state: 'distribution', revealedAt: Date.now(), updatedAt: Date.now() });
+      if (mode === 'race') {
+        // v1.8: 바로 채점 → ① 정답 보너스 코인 러너(8초) / 오답자는 핵심 해설
+        const now = Date.now();
+        const qIndex = Number(room.meta.qIndex) || 0;
+        await adapter.update(T.pin, 'meta', {
+          state: 'minigame', miniKind: 'coin', miniKey: raceV18MiniKey('coin', qIndex), miniQ: qIndex,
+          miniSeed: Math.floor(Math.random() * 1e9), revealedAt: now,
+          miniStartedAt: now + 500, miniEndsAt: now + 500 + COIN_RUNNER_MS, updatedAt: now,
+        });
+      } else {
+        await adapter.update(T.pin, 'meta', { state: 'distribution', revealedAt: Date.now(), updatedAt: Date.now() });
+      }
     } catch (e) { console.error(e); }
     T.busy = false;
   }
@@ -4319,7 +5236,9 @@
     if (!room) return;
     const patch = {
       answers: {},
+      mini: null,
       'meta/state': 'lobby', 'meta/qIndex': 0,
+      'meta/miniKind': null, 'meta/miniKey': null, 'meta/miniQ': null,
       'meta/questionStartedAt': 0, 'meta/questionEndsAt': 0, 'meta/updatedAt': Date.now(),
     };
     Object.keys(room.players || {}).forEach(function (pid) {
@@ -4334,7 +5253,7 @@
 
   function processNewAnswers(room) {
     const meta = room.meta || {};
-    if (meta.state !== 'question') return;
+    if (meta.state !== 'question' && !(meta.state === 'minigame' && meta.miniKind === 'coin')) return;
     const qIndex = meta.qIndex;
     const q = room.quiz && room.quiz.questions && room.quiz.questions[qIndex];
     if (!q) return;
@@ -4375,15 +5294,8 @@
         const teamMap = computeTeamAssignment(room.players, meta.teamSeed).playerTeam;
         rec.teamId = ans.teamId || teamMap[pid] || '';
       }
-      if (gmode === 'race') {
-        const prevPos = racePositionsBefore(room, qIndex)[pid] || 0;
-        const autoSet = raceAutoBoostSet(room, qIndex);
-        raceInfo = computeRaceMove({ prevPos: prevPos, gained: gained, points: q.points, autoBoost: !!autoSet[pid] });
-        rec.prevPos = raceInfo.prevPos;
-        rec.pos = raceInfo.pos; // pos를 답안 제출 객체 안에 함께 저장 → 학생당 문제당 1 write
-        rec.move = raceInfo.move;
-        rec.boost = raceInfo.boost;
-      }
+      // v1.8: 레이스 이동(pos)은 저장된 답안·미니게임 기록으로 computeRaceV18이 계산해요 → 여기서는 기록만 남겨요
+      if (gmode === 'race') raceInfo = null;
 
       const patch = {};
       patch['answers/' + qIndex + '/' + pid + '/correct'] = correct;
@@ -4391,16 +5303,7 @@
       patch['answers/' + qIndex + '/' + pid + '/gained'] = gained;
       patch['answers/' + qIndex + '/' + pid + '/ms'] = ms;
       if (gmode === 'team' && rec.teamId) patch['answers/' + qIndex + '/' + pid + '/teamId'] = rec.teamId;
-      if (raceInfo) {
-        patch['answers/' + qIndex + '/' + pid + '/pos'] = raceInfo.pos;
-        patch['answers/' + qIndex + '/' + pid + '/move'] = raceInfo.move;
-        patch['answers/' + qIndex + '/' + pid + '/boost'] = raceInfo.boost;
-        const nm = player.name || '친구';
-        if (raceInfo.finished) toast('🏴‍☠️ ' + nm + ' 보물섬 도착!');
-        else if (raceInfo.boost === 'tile') toast('⚡ ' + nm + ' 부스터 타일! 2배 이동 → ' + raceInfo.pos + '%');
-        else if (raceInfo.boost === 'auto') toast('🚀 ' + nm + ' 자동 부스터 발동! 2배 이동 → ' + raceInfo.pos + '%');
-        else if (raceInfo.boost === 'both') toast('⚡🚀 ' + nm + ' 부스터 2배 이동 → ' + raceInfo.pos + '%');
-      }
+      // v1.8: 레이스 이동(pos)은 computeRaceV18이 계산 → 여기선 추가 write 없음
       if (q.type === 'match') {
         patch['answers/' + qIndex + '/' + pid + '/matchCorrect'] = detail.correctPairs;
         patch['answers/' + qIndex + '/' + pid + '/matchTotal'] = detail.totalPairs;
@@ -4521,7 +5424,7 @@
       const rows = [];
       for (let i = 0; i < n; i++) {
         const st = styles[i];
-        const label = q.type === 'ox' ? (i === 0 ? 'O (맞다)' : 'X (아니다)') : (q.options[i] || '');
+        const label = q.type === 'ox' ? (i === 0 ? 'O' : 'X') : (q.options[i] || '');
         const pct = answeredCount ? Math.round(counts[i] / answeredCount * 100) : 0;
         const width = counts[i] > 0 ? Math.max(5, Math.round(counts[i] / maxCount * 100)) : 0;
         rows.push(
@@ -4590,27 +5493,47 @@
       '</div>';
   }
 
-  /* ── v1.5: 게임 모드 시상식 블록 ── */
+  /* ── v1.8: 게임 모드 시상식 블록 ── */
+  // 🤖 로봇탈출 레이스: `레이스 탈출 1·2·3위`와 `정답률·점수 MVP`를 분리 표시 (역전한 친구도, 꾸준히 맞힌 친구도 칭찬)
   function raceResultBlockHTML(room) {
-    const rs = computeRaceState(room);
-    const top = rs.ranking.slice(0, 5);
-    const winner = rs.winner;
-    const title = winner
-      ? ('🏆 ' + esc(winner.name) + ' — 보물섬 첫 도착!')
-      : (top.length ? ('🏝️ 가장 멀리 간 친구: ' + esc(top[0].name) + ' (' + top[0].pos + '%)') : '참가자가 없어요');
-    const items = top.map(function (r, i) {
-      const medal = i === 0 ? '🥇' : (i === 1 ? '🥈' : (i === 2 ? '🥉' : ((i + 1) + '위')));
+    const rv = computeRaceV18(room);
+    const top3 = rv.ranking.slice(0, 3);
+    const players = Object.values(room.players || {});
+    const scorable = ((room.quiz && room.quiz.questions) || []).filter(isScorable).length || 1;
+    const scoreSorted = players.slice().sort(function (a, b) {
+      return ((Number(b.score) || 0) - (Number(a.score) || 0)) || String(a.name || '').localeCompare(String(b.name || ''), 'ko');
+    });
+    const scoreMvp = (scoreSorted.length && Number(scoreSorted[0].score) > 0) ? scoreSorted[0] : null;
+    const rateSorted = players.slice().sort(function (a, b) {
+      return ((Number(b.correctCount) || 0) - (Number(a.correctCount) || 0)) || ((Number(b.score) || 0) - (Number(a.score) || 0)) || String(a.name || '').localeCompare(String(b.name || ''), 'ko');
+    });
+    const rateMvp = (rateSorted.length && Number(rateSorted[0].correctCount) > 0) ? rateSorted[0] : null;
+    const medals = ['🥇', '🥈', '🥉'];
+    const items = top3.map(function (r, i) {
       return '<li class="race-result-item' + (i === 0 ? ' first' : '') + '" data-race-result-rank="' + (i + 1) + '">' +
-        '<span aria-hidden="true">' + medal + '</span>' +
+        '<span class="rr-medal" aria-hidden="true">' + medals[i] + '</span>' +
+        avatarNameHTML(r.avatar, r.name, 30) +
         '<span class="race-name">' + esc(r.name) + '</span>' +
         '<b class="race-pct">' + r.pos + '%</b>' +
-        (r.finished ? '<span class="race-badge finish">🏁 도착</span>' : '') +
+        (r.finished ? '<span class="race-badge finish">🏁 탈출!</span>' : '') +
         '</li>';
     }).join('');
-    return '<div class="card race-result" id="race-result">' +
-      '<div class="card-head-row"><span class="card-label">🏴‍☠️ 스피드 레이스 결과</span><span class="pill-soft">보물섬</span></div>' +
+    const title = top3[0]
+      ? ('🏁 ' + esc(top3[0].name) + ' — ' + (top3[0].finished ? '가장 먼저 탈출!' : '가장 멀리 간 친구!'))
+      : '참가자가 없어요';
+    return '<div class="race-v18-results" id="race-result">' +
+      '<div class="card race-result rv18-race" id="race-result-rank">' +
+      '<div class="card-head-row"><span class="card-label">🏁 레이스 탈출 1·2·3위</span><span class="pill-soft">🤖 로봇탈출 레이스</span></div>' +
       '<h3 class="race-result-title">' + title + '</h3>' +
-      '<ul class="race-result-list">' + items + '</ul>' +
+      '<ul class="race-result-list rv18-race-list">' + (items || '<li class="muted">참가자가 없어요</li>') + '</ul>' +
+      '</div>' +
+      '<div class="card race-result rv18-mvp" id="race-mvp">' +
+      '<div class="card-head-row"><span class="card-label">🏆 정답률 · 점수 MVP</span><span class="pill-soft">꾸준히 맞힌 친구</span></div>' +
+      '<ul class="rv18-mvp-list">' +
+      '<li data-mvp="score">👑 <b>점수 MVP</b> ' + (scoreMvp ? (avatarNameHTML(scoreMvp.avatar, scoreMvp.name, 28) + ' <b class="mvp-name">' + esc(scoreMvp.name) + '</b> — ' + fmtNum(scoreMvp.score) + '점') : '아직 없음') + '</li>' +
+      '<li data-mvp="rate">🎯 <b>정답률 MVP</b> ' + (rateMvp ? (avatarNameHTML(rateMvp.avatar, rateMvp.name, 28) + ' <b class="mvp-name">' + esc(rateMvp.name) + '</b> — ' + Math.round((Number(rateMvp.correctCount) || 0) / scorable * 100) + '% (' + (Number(rateMvp.correctCount) || 0) + '/' + scorable + ')') : '아직 없음') + '</li>' +
+      '</ul>' +
+      '</div>' +
       '</div>';
   }
   function teamPodiumBlockHTML(room) {
@@ -4671,7 +5594,7 @@
           const rate = scorableTotal ? Math.round(r.correctCount / scorableTotal * 100) : 0;
           return '<tr>' +
             '<td><span class="rank-num rank-' + (i + 1) + '">' + (i + 1) + '</span></td>' +
-            '<td class="td-name"><i class="avatar sm" style="background:' + avatarColor(r.name) + '" aria-hidden="true">' + esc(initialOf(r.name)) + '</i>' + esc(r.name) + '</td>' +
+            '<td class="td-name">' + avatarNameHTML(playerAvatarOf(room, r.id), r.name, 26) + esc(r.name) + '</td>' +
             '<td><b>' + fmtNum(r.score) + '</b>점</td>' +
             '<td>' + r.correctCount + ' / ' + scorableTotal + '</td>' +
             '<td>' + rate + '%</td>' +
@@ -4682,7 +5605,7 @@
     }
 
     const mode = normalizeTeacherMode(room.meta.mode);
-    const modeTag = mode === 'race' ? ' · 스피드 레이스' : (mode === 'team' ? ' · 팀 파워업' : '');
+    const modeTag = mode === 'race' ? ' · 🤖 로봇탈출 레이스' : (mode === 'team' ? ' · 팀 파워업' : '');
     const extraTop = (mode === 'race') ? raceResultBlockHTML(room) : (mode === 'team' ? teamPodiumBlockHTML(room) : '');
     return '<div class="stage stage-podium">' +
       '<div class="podium-head"><span class="stage-pill">🏆 최종 결과' + modeTag + '</span>' +
@@ -4805,15 +5728,131 @@
       '<input class="input pin-input" id="stu-pin" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="4자리 번호" value="' + esc(pinPrefill || '') + '" required></label>' +
       '<label class="field"><span>닉네임 (이름 또는 번호)</span>' +
       '<input class="input" id="stu-name" maxlength="12" placeholder="예: 지우, 12번 민준" value="' + esc(namePrefill || '') + '" required></label>' +
+      '<div id="stu-avatar-panel" class="avatar-panel" hidden></div>' +
       '<button class="btn primary xl block" type="submit" id="btn-join">입장하기 →</button>' +
       '</form>' +
       '<div class="join-foot"><button type="button" class="btn ghost sm" data-go="home">← 홈으로</button></div>' +
       '</div></div>';
     const form = $('#stu-join-form');
     if (form) form.addEventListener('submit', function (e) { e.preventDefault(); joinStudent(); });
+    // v1.8: PIN을 입력하면 방의 '아바타 직접 고르기 ON/OFF'를 미리 확인해서 아바타 선택 화면을 보여 줘요
+    S.joinRoom = null; S.avatarChooseKnown = false; S.joinAvatarChoose = false;
+    if (!S.avatarDraft) S.avatarDraft = loadSavedAvatar() || randomPlayerAvatar();
+    const pinInput = $('#stu-pin');
+    if (pinInput) pinInput.addEventListener('input', scheduleJoinRoomProbe);
+    updateJoinAvatarPanel();
+    if (pinPrefill && /^\d{4,6}$/.test(String(pinPrefill))) scheduleJoinRoomProbe();
     if (pinPrefill && namePrefill) { const b = $('#btn-join'); if (b) b.focus(); }
     else if (pinPrefill) { const n = $('#stu-name'); if (n) n.focus(); }
     else { const p = $('#stu-pin'); if (p) p.focus(); }
+  }
+
+  /* ── v1.8: 학생 입장 화면 — 조합형 인형 아바타 고르기 ── */
+  function loadSavedAvatar() {
+    const raw = readJson(localStorage.getItem(AVATAR_STORE_KEY));
+    if (!raw) return null;
+    const mod = AV();
+    return mod ? mod.normalizeAvatar(raw) : null;
+  }
+  function saveAvatarLocal(av) {
+    try { localStorage.setItem(AVATAR_STORE_KEY, JSON.stringify(av)); } catch (e) {}
+  }
+  let joinPinTimer = null;
+  function scheduleJoinRoomProbe() {
+    const pinEl = $('#stu-pin');
+    if (!pinEl) return;
+    const pin = String(pinEl.value || '').replace(/\D/g, '');
+    clearTimeout(joinPinTimer);
+    if (!/^\d{4,6}$/.test(pin)) {
+      S.joinRoom = null; S.avatarChooseKnown = false; S.joinAvatarChoose = false;
+      updateJoinAvatarPanel();
+      return;
+    }
+    joinPinTimer = setTimeout(function () {
+      Promise.resolve(adapterReady).then(function () { return adapter.get(pin); }).then(function (room) {
+        if (S.phase !== 'join') return;
+        const cur = String((($('#stu-pin') || {}).value) || '').replace(/\D/g, '');
+        if (cur !== pin) return;
+        S.joinRoom = room || null;
+        S.avatarChooseKnown = !!(room && room.meta);
+        S.joinAvatarChoose = !!(room && room.meta && room.meta.avatarChoose === true);
+        updateJoinAvatarPanel();
+      }).catch(function () {});
+    }, 220);
+  }
+  function updateJoinAvatarPanel() {
+    const panel = $('#stu-avatar-panel');
+    if (!panel) return;
+    const show = S.phase === 'join' && S.avatarChooseKnown && S.joinAvatarChoose === true;
+    panel.hidden = !show;
+    panel.dataset.avatarChoose = show ? 'on' : 'off';
+    if (show) renderJoinAvatarPanel();
+    else panel.innerHTML = '';
+  }
+  function renderJoinAvatarPanel() {
+    const panel = $('#stu-avatar-panel');
+    if (!panel) return;
+    const mod = AV();
+    if (!mod) { panel.hidden = true; return; }
+    if (!S.avatarDraft) S.avatarDraft = loadSavedAvatar() || mod.randomAvatar();
+    const av = mod.normalizeAvatar(S.avatarDraft);
+    S.avatarDraft = av;
+    const tab = S.avatarTab || 'f';
+    const names = { f: '얼굴', h: '모자', o: '옷', c: '색' };
+    const lists = { f: mod.FACES, h: mod.HATS, o: mod.OUTFITS, c: mod.COLORS };
+    const list = lists[tab] || mod.FACES;
+    let options = '';
+    for (let i = 0; i < list.length; i++) {
+      const label = list[i].name || ('#' + (i + 1));
+      let preview;
+      if (tab === 'c') {
+        preview = '<span class="av-swatch" style="background:linear-gradient(135deg,' + list[i].skin + ' 0 50%,' + list[i].cloth + ' 50% 100%)"></span>';
+      } else {
+        const tmp = Object.assign({}, av); tmp[tab] = i;
+        preview = '<span class="av-opt-av">' + mod.svg(tmp) + '</span>';
+      }
+      options += '<button type="button" class="av-opt' + (Number(av[tab]) === i ? ' on' : '') + '" data-av-part="' + tab + '" data-av-idx="' + i + '" aria-label="' + esc(label) + '" aria-pressed="' + (Number(av[tab]) === i ? 'true' : 'false') + '" title="' + esc(label) + '">' + preview + '<span class="av-opt-name">' + esc(label) + '</span></button>';
+    }
+    panel.innerHTML = '<div class="av-build-head"><b>🧸 내 인형 아바타 고르기</b>' +
+      '<button type="button" class="btn primary sm" id="av-random">🎲 랜덤 돌리기</button></div>' +
+      '<div class="av-build-body">' +
+      '<div class="av-preview" id="av-preview">' + mod.html(av, { size: 96 }) + '</div>' +
+      '<div class="av-parts">' +
+      '<div class="av-tabs" role="tablist" aria-label="아바타 부위">' +
+      ['f', 'h', 'o', 'c'].map(function (k) {
+        return '<button type="button" role="tab" class="av-tab' + (tab === k ? ' on' : '') + '" data-av-tab="' + k + '" aria-selected="' + (tab === k ? 'true' : 'false') + '">' + names[k] + '</button>';
+      }).join('') +
+      '</div>' +
+      '<div class="av-options" id="av-options" data-av-tab-list="' + tab + '">' + options + '</div>' +
+      '<p class="helper">얼굴 20 × 모자 20 × 옷 20 × 색 10 = 8,000가지! 그냥 입장해도 랜덤으로 정해져요.</p>' +
+      '</div>' +
+      '</div>';
+  }
+  function onAvatarBuilderClick(e) {
+    const root = e.target.closest('#stu-avatar-panel');
+    if (!root) return false;
+    const mod = AV();
+    if (!mod) return true;
+    const tabBtn = e.target.closest('[data-av-tab]');
+    if (tabBtn) { S.avatarTab = tabBtn.dataset.avTab; renderJoinAvatarPanel(); return true; }
+    if (e.target.closest('#av-random')) {
+      S.avatarDraft = mod.randomAvatar();
+      renderJoinAvatarPanel();
+      audio.sfx('pop');
+      return true;
+    }
+    const opt = e.target.closest('[data-av-part]');
+    if (opt) {
+      const part = opt.dataset.avPart;
+      const idx = Number(opt.dataset.avIdx);
+      const av = mod.normalizeAvatar(S.avatarDraft || mod.randomAvatar());
+      av[part] = idx;
+      S.avatarDraft = av;
+      renderJoinAvatarPanel();
+      audio.sfx('pop');
+      return true;
+    }
+    return true;
   }
 
   async function joinStudent() {
@@ -4835,20 +5874,36 @@
     let pid = null;
     const saved = readJson(sessionStorage.getItem(STUDENT_SESSION_KEY));
     const players = room.players || {};
+    // v1.8: 아바타 — 교사가 '직접 고르기 ON'이면 학생이 고른 아바타, OFF면 자동 랜덤 배정
+    const chooseOn = !!(room.meta && room.meta.avatarChoose === true);
+    let avatar = null;
+    if (saved && saved.pin === pin && saved.playerId && players[saved.playerId] && players[saved.playerId].avatar) {
+      avatar = normalizePlayerAvatar(players[saved.playerId].avatar);
+    } else if (chooseOn && S.avatarDraft) {
+      avatar = normalizePlayerAvatar(S.avatarDraft);
+    } else {
+      avatar = randomPlayerAvatar();
+    }
     try {
       if (saved && saved.pin === pin && saved.playerId && players[saved.playerId]) {
         pid = saved.playerId;
         const oldName = players[pid].name;
+        const oldAvatar = players[pid].avatar;
+        const patch = {};
         if (oldName !== name) {
           const clash = Object.values(players).some(function (p) { return p.id !== pid && normName(p.name) === normName(name); });
           if (clash) { toast('같은 닉네임이 이미 있어요. 조금 다르게 지어 주세요.'); nameEl.focus(); return; }
-          await adapter.update(pin, 'players/' + pid, { name: name });
+          patch.name = name;
         }
+        if (avatar && JSON.stringify(oldAvatar || null) !== JSON.stringify(avatar)) patch.avatar = avatar;
+        if (Object.keys(patch).length) await adapter.update(pin, 'players/' + pid, patch);
       } else {
         const clash = Object.values(players).some(function (p) { return normName(p.name) === normName(name); });
         if (clash) { toast('같은 닉네임이 이미 있어요. 뒤에 번호를 붙여 주세요 (예: 지우2).'); nameEl.focus(); return; }
         pid = 'p_' + uid();
-        await adapter.set(pin, 'players/' + pid, { id: pid, name: name, joinedAt: Date.now(), score: 0, correctCount: 0 });
+        const player = { id: pid, name: name, joinedAt: Date.now(), score: 0, correctCount: 0 };
+        if (avatar) player.avatar = avatar;
+        await adapter.set(pin, 'players/' + pid, player);
       }
     } catch (e) {
       console.error(e);
@@ -4858,6 +5913,8 @@
 
     S.pin = pin; S.playerId = pid;
     S.name = (players[pid] && players[pid].name) || name;
+    S.avatar = avatar;
+    if (avatar) { S.avatarDraft = avatar; saveAvatarLocal(avatar); }
     S.room = room; S.viewKey = ''; S.phase = 'in';
     S.answering = false; S.timeUpShown = false; S.lastSfxKey = null;
     S.podiumFxDone = false; S.roomClosedShown = false; S.sawPodium = false;
@@ -4871,6 +5928,7 @@
 
   function leaveStudent(removeFromLobby) {
     stopStudentTimer();
+    stopStudentMiniGames();
     if (S.unsub) { try { S.unsub(); } catch (e) {} S.unsub = null; }
     if (removeFromLobby && S.pin && S.playerId) {
       try { adapter.remove(S.pin, 'players/' + S.playerId); } catch (e) {}
@@ -4890,13 +5948,35 @@
     stopStudentTimer();
     S.timerId = setInterval(studentTick, 100);
   }
+  // v1.8: 문제 타이머 표시 (레이스 출발 3·2·1 대기 중에는 제한 시간을 꽉 채워 보여 줘요)
+  function updateStudentTimerVisual(room, q, now) {
+    const meta = (room && room.meta) || {};
+    const limitMs = (q.timeLimit || 30) * 1000;
+    const startAt = Number(meta.questionStartedAt) || 0;
+    const launchRemain = startAt - now;
+    const remain = (Number(meta.questionEndsAt) || 0) - now;
+    const shown = launchRemain > 0 ? limitMs : remain;
+    updateTimerUI($('#student-root'), shown, limitMs);
+    const ov = $('#stu-launch');
+    if (ov) {
+      if (launchRemain > 0) {
+        ov.hidden = false;
+        const numEl = ov.querySelector('[data-stu-launch-num]');
+        if (numEl) numEl.textContent = String(clamp(Math.ceil(launchRemain / 1000), 1, 3));
+        ov.classList.toggle('go', launchRemain < 600);
+      } else ov.hidden = true;
+    }
+    return { remain: remain, launchRemain: launchRemain };
+  }
   function studentTick() {
     const room = S.room;
     if (!room || !room.meta || room.meta.state !== 'question') { stopStudentTimer(); return; }
     const q = room.quiz && room.quiz.questions && room.quiz.questions[room.meta.qIndex];
     if (!q) { stopStudentTimer(); return; }
-    const remain = room.meta.questionEndsAt - Date.now();
-    updateTimerUI($('#student-root'), remain, q.timeLimit * 1000);
+    const now = Date.now();
+    const tv = updateStudentTimerVisual(room, q, now);
+    if (tv.launchRemain > 0) return; // 출발 카운트다운 중에는 시간 종료 처리 안 함
+    const remain = tv.remain;
     const sec = Math.ceil(Math.max(0, remain) / 1000);
     if (sec <= 5 && sec > 0 && sec !== S.lastTickSec) { S.lastTickSec = sec; audio.sfx('tick'); }
     if (remain <= 0 && !S.timeUpShown) {
@@ -4968,7 +6048,10 @@
     const mine = answers[S.playerId] || null;
     const ansState = !mine ? 'n' : (mine.correct === true ? 'c' : (mine.correct === false ? 'w' : 'p'));
     const smode = normalizeTeacherMode(meta.mode);
-    const key = st + ':' + qIndex + ':' + (mine ? '1' : '0') + ':' + ansState + ':' + (settings.liveTop5 ? '1' : '0') + ':' + smode + (smode === 'team' ? (':' + (Number(meta.teamSeed) || 0)) : '') + (smode === 'race' ? (':' + (meta.state === 'podium' ? 'x' : '')) : '');
+    const miniKeyNow = meta.miniKey || '';
+    const key = st + ':' + qIndex + ':' + (mine ? '1' : '0') + ':' + ansState + ':' + (settings.liveTop5 ? '1' : '0') + ':' + smode
+      + (smode === 'team' ? (':' + (Number(meta.teamSeed) || 0)) : '')
+      + (smode === 'race' ? (':' + miniKeyNow + ':' + (meta.miniKind || '') + ':' + (Number(meta.miniSeed) || 0) + ':' + (S.miniDoneKey === miniKeyNow && miniKeyNow ? '1' : '0')) : '');
     if (key !== S.viewKey) {
       S.viewKey = key;
       renderStudentView(room, st, qIndex);
@@ -4979,10 +6062,12 @@
 
   function renderStudentView(room, st, qIndex) {
     stopStudentTimer();
+    stopStudentMiniGames();
     const root = $('#student-root');
     if (!root) return;
     syncRoomPinBar();
     const meta = room.meta || {};
+    const smode = normalizeTeacherMode(meta.mode);
     const q = room.quiz && room.quiz.questions && room.quiz.questions[qIndex];
 
     if (st === 'lobby' || !q) {
@@ -4994,6 +6079,12 @@
         leaveStudent(true);
         renderStudentJoin('', S.lastName || '');
       });
+      return;
+    }
+
+    // v1.8: 🤖 로봇탈출 레이스 미니게임(① 코인 러너 8초 / ② 3레인 레이저 피하기)
+    if (st === 'minigame' || (smode === 'race' && st === 'distribution')) {
+      renderStudentMinigame(room);
       return;
     }
 
@@ -5016,11 +6107,25 @@
         return;
       }
       const draft = getStudentDraft(qIndex, q);
+      S.timeUpShown = false;
+      S.lastTickSec = null;
+      if (smode === 'race') {
+        // v1.8: 레이스 학생 화면 — 레이스 스트립 + 출발 3·2·1 오버레이
+        root.innerHTML = studentRaceQuestionHTML(room, q, qIndex, mine, draft);
+        bindBrokenImages(root);
+        drawMatchLines(root);
+        const now = Date.now();
+        const startAt = Number(meta.questionStartedAt) || 0;
+        const ov = $('#stu-launch');
+        if (ov) ov.hidden = !(startAt > now);
+        updateStudentTimerVisual(room, q, now);
+        ensureStudentTimer();
+        audio.sfx('pop');
+        return;
+      }
       root.innerHTML = studentQuestionHTML(room, q, qIndex, mine, draft);
       bindBrokenImages(root);
       drawMatchLines(root);
-      S.timeUpShown = false;
-      S.lastTickSec = null;
       const remain = meta.questionEndsAt - Date.now();
       updateTimerUI(root, remain, q.timeLimit * 1000);
       if (remain <= 0) { S.timeUpShown = true; }
@@ -5082,7 +6187,7 @@
       const t = st.teams.find(function (x) { return x.id === tid; });
       gameNote = '<div class="wait-game" id="stu-wait-game">⚡ 팀 파워업 모드' + (t ? (' · 내 팀 ' + teamBadgeHTML(t) + ' ' + esc(t.name)) : '') + '</div>';
     } else if (mode === 'race') {
-      gameNote = '<div class="wait-game" id="stu-wait-game">🏴‍☠️ 스피드 레이스 모드 — 정답을 맞히면 보물섬 트랙을 달려요!</div>';
+      gameNote = '<div class="wait-game" id="stu-wait-game">🤖 로봇탈출 레이스 모드 — 정답을 맞히면 코인 러너로 부스터를 모아요!</div>';
     }
     return '<div class="student-wrap"><div class="card waiting-card">' +
       '<div class="wait-emoji" aria-hidden="true">🎉</div>' +
@@ -5183,6 +6288,498 @@
       '</div>';
   }
 
+  /* ── v1.8: 🤖 로봇탈출 레이스 — 학생 문제 화면 (출발 3·2·1 오버레이 포함) ── */
+  function studentRaceQuestionHTML(room, q, qIndex, mine, draft) {
+    const answered = !!mine;
+    const me = (room.players && room.players[S.playerId]) || {};
+    const total = Object.keys(room.players || {}).length;
+    const answeredCount = Object.keys((room.answers && room.answers[qIndex]) || {}).length;
+    const chip = settings.liveTop5 ? studentRankChipHTML(room, true) : '';
+    const status = answered
+      ? '<div class="wait-banner ok">✅ 제출 완료! 정답 보너스 게임을 준비하는 중… <b data-answered-count>' + answeredCount + '</b> / <span data-player-count>' + total + '</span>명</div>'
+      : '<div class="wait-banner">' + studentAnswerHint(q) + ' <small>(답한 친구 <b data-answered-count>' + answeredCount + '</b>명)</small></div>';
+    const startAt = Number(room.meta.questionStartedAt) || 0;
+    const launchPending = startAt - Date.now() > 0;
+    return '<div class="student-stage student-race-stage">' +
+      '<div class="stu-top">' +
+      '<span class="stage-pill">문제 <b>' + (qIndex + 1) + '</b> / ' + room.meta.total + '</span>' +
+      typePillHTML(q) + chip +
+      '<span class="score-pill">⭐ <b data-my-score>' + fmtNum(me.score || 0) + '</b>점</span>' +
+      '</div>' +
+      studentGameBarHTML(room) +
+      timerHTML() +
+      questionCardHTML(q, true) +
+      '<div id="answer-area" data-answer-area>' + answerAreaHTML(q, studentAnswerOpts(q, mine, draft)) + '</div>' +
+      '<div id="stu-status">' + status + '</div>' +
+      '<div class="stu-launch" id="stu-launch"' + (launchPending ? '' : ' hidden') + '>' +
+      '<div class="stu-launch-alarm">🚨 경보! 🚨</div>' +
+      '<div class="stu-launch-title">로봇이 깨어났다! 탈출!</div>' +
+      '<div class="stu-launch-num" data-stu-launch-num>3</div>' +
+      '<div class="stu-launch-sub">3·2·1 뒤에 바로 답할 수 있어요!</div>' +
+      '</div>' +
+      '</div>';
+  }
+
+  /* ── v1.8: 학생 미니게임 (① 코인 러너 8초 · ② 3레인 레이저 피하기) ── */
+  function stopStudentMiniGames() {
+    if (S.coinGame) { try { cancelAnimationFrame(S.coinGame.raf); } catch (e) {} S.coinGame = null; }
+    if (S.laserGame) { try { cancelAnimationFrame(S.laserGame.raf); } catch (e) {} S.laserGame = null; }
+    if (S.miniTimer) { clearInterval(S.miniTimer); S.miniTimer = null; }
+  }
+  function miniShellHTML(room, kind, inner) {
+    const meta = room.meta || {};
+    const remain = Math.max(0, Math.ceil(((Number(meta.miniEndsAt) || 0) - Date.now()) / 1000));
+    return '<div class="student-stage student-mini' + (kind === 'laser' ? ' mini-laser' : ' mini-coin-screen') + '" id="student-mini" data-mini-kind="' + kind + '">' +
+      '<div class="stu-top"><span class="stage-pill">' + (kind === 'laser' ? '⚡ 3레인 레이저 피하기' : '🪙 코인 러너') + '</span>' +
+      '<span class="mini-remain-pill">⏱ <b data-mini-remain>' + remain + '</b>초</span></div>' +
+      studentGameBarHTML(room) + inner + '</div>';
+  }
+  function startMiniCountdown(room, key) {
+    if (S.miniTimer) { clearInterval(S.miniTimer); S.miniTimer = null; }
+    const tick = function () {
+      const recent = S.room && S.room.meta;
+      if (!recent || (recent.state !== 'minigame' && recent.state !== 'distribution') || recent.miniKey !== key) {
+        clearInterval(S.miniTimer); S.miniTimer = null; return;
+      }
+      const remain = Math.max(0, (Number(recent.miniEndsAt) || 0) - Date.now());
+      $$('[data-mini-remain]').forEach(function (el) { el.textContent = String(Math.ceil(remain / 1000)); });
+      if (remain <= 0) { const note = $('#mini-wait-note'); if (note) note.hidden = false; }
+    };
+    tick();
+    S.miniTimer = setInterval(tick, 200);
+  }
+  function renderStudentMinigame(room) {
+    const root = $('#student-root');
+    if (!root) return;
+    stopStudentTimer();
+    stopStudentMiniGames();
+    const meta = room.meta || {};
+    const qIndex = Number(meta.miniQ != null ? meta.miniQ : meta.qIndex) || 0;
+    const q = (room.quiz && room.quiz.questions && room.quiz.questions[qIndex]) || {};
+    const kind = meta.miniKind === 'laser' ? 'laser' : 'coin';
+    const key = String(meta.miniKey || raceV18MiniKey(kind, qIndex));
+    const remainMs = Math.max(0, (Number(meta.miniEndsAt) || 0) - Date.now());
+    const answers = (room.answers && room.answers[qIndex]) || {};
+    const mine = answers[S.playerId] || null;
+    if (kind === 'coin') {
+      if (mine && (mine.correct === undefined || mine.correct === null)) {
+        root.innerHTML = miniShellHTML(room, 'coin', '<div class="mini-wait"><div class="mini-wait-emoji">⏳</div><h2>채점 중…</h2><p>잠깐만 기다려 주세요!</p></div>');
+        startMiniCountdown(room, key);
+        return;
+      }
+      if (mine && mine.correct === true) {
+        if (S.miniDoneKey === key) { renderCoinRunnerDone(room, key, S.miniLocal && S.miniLocal.key === key ? S.miniLocal : null); return; }
+        startCoinRunner(room, meta, q, qIndex, key);
+        return;
+      }
+      renderStudentMiniExplain(room, meta, q, qIndex, key, remainMs);
+      return;
+    }
+    if (S.miniDoneKey === key) { renderLaserDone(room, key, S.miniLocal && S.miniLocal.key === key ? S.miniLocal : null); return; }
+    startLaserGame(room, meta, q, qIndex, key);
+  }
+  // 오답자: 같은 8초 동안 핵심 해설 카드
+  function renderStudentMiniExplain(room, meta, q, qIndex, key, remainMs) {
+    const root = $('#student-root');
+    if (!root) return;
+    const sec = Math.max(0, Math.ceil(remainMs / 1000));
+    root.innerHTML = miniShellHTML(room, 'coin',
+      '<div class="mini-explain" id="mini-explain">' +
+      '<div class="mini-explain-head"><span class="mini-badge bad">😅 오답 · 핵심 해설 카드</span>' +
+      '<span class="mini-count">다음 문제까지 <b data-mini-remain>' + sec + '</b>초</span></div>' +
+      explanationCardHTML(q) +
+      '<p class="mini-wait-note" id="mini-wait-note" hidden>✅ 해설 확인 완료! 다음 문제 준비 중…</p>' +
+      '</div>');
+    bindBrokenImages(root);
+    startMiniCountdown(room, key);
+  }
+  /* ① 「가시를 피해서」 스타일 코인 러너 — 8초 · 바닥+공중 코인 · 가시 충돌 시 남은 시간 스턴 */
+  function coinRunnerLevel(seedStr) {
+    const items = [];
+    let x = 200;
+    for (let i = 0; i < 16; i++) { // 16블록 = 최대 코인 60개 (규칙 상한 60과 일치)
+      const pattern = i % 4;
+      if (pattern === 0) {
+        for (let k = 0; k < 4; k++) items.push({ type: 'coin', x: x + k * 34, y: 0 });
+        x += 4 * 34 + 110;
+      } else if (pattern === 1) {
+        const arc = [46, 82, 104, 82, 46];
+        for (let k = 0; k < 5; k++) items.push({ type: 'coin', x: x + k * 36, y: arc[k] });
+        x += 5 * 36 + 100;
+      } else if (pattern === 2) {
+        items.push({ type: 'spike', x: x + 24, y: 0, w: 34, h: 30 });
+        const arc = [70, 98, 70];
+        for (let k = 0; k < 3; k++) items.push({ type: 'coin', x: x + 8 + k * 34, y: arc[k] });
+        x += 60 + 3 * 34 + 90;
+      } else {
+        for (let k = 0; k < 3; k++) items.push({ type: 'coin', x: x + k * 30, y: 0 });
+        items.push({ type: 'spike', x: x + 3 * 30 + 30, y: 0, w: 36, h: 30 });
+        x += 3 * 30 + 30 + 36 + 100;
+      }
+    }
+    return items;
+  }
+  function startCoinRunner(room, meta, q, qIndex, key) {
+    const root = $('#student-root');
+    if (!root) return;
+    const reward = raceV18RoundReward(room, qIndex, 'coin');
+    const doubled = !!reward[S.playerId];
+    const startAt = Number(meta.miniStartedAt) || Date.now();
+    const duration = COIN_RUNNER_MS;
+    const items = coinRunnerLevel(String(meta.miniSeed || 0) + '|' + S.playerId);
+    root.innerHTML = miniShellHTML(room, 'coin',
+      '<div class="coin-runner" id="coin-runner" data-coins="0" data-stunned="false" data-doubled="' + (doubled ? 'true' : 'false') + '" data-state="running" data-jumps="0">' +
+      '<div class="cr-hud">' +
+      '<span class="cr-hud-coins">🪙 <b id="coin-count">0</b>' + (doubled ? ' <small class="cr-x2">×2 코인 2배!</small>' : '') + '</span>' +
+      '<span class="cr-hud-hint">👆 탭 / Space 점프!</span>' +
+      '</div>' +
+      '<div class="cr-stage"><canvas id="coin-canvas" class="coin-canvas" aria-label="코인 러너 게임 화면"></canvas>' +
+      '<div class="cr-stun" id="coin-stun" hidden><span class="cr-stars" aria-hidden="true">💫 ⭐ 💫</span><b>앙! 가시에 걸렸어요!</b><small>남은 시간 동안 멈춤…</small></div>' +
+      '</div>' +
+      '<p class="cr-foot" id="cr-foot">바닥 코인도, 공중 코인도 먹어야 부스터가 쌓여요!</p>' +
+      '<button type="button" class="cr-jump-btn" id="coin-jump-btn">⬆ 점프</button>' +
+      '</div>');
+    const cv = $('#coin-canvas');
+    const game = {
+      key: key, doubled: doubled, items: items, scrollX: 0, speed: 240, elapsed: 0, lastTs: 0,
+      vy: 0, jumpH: 0, onGround: true, collected: 0, stunned: false, stunAt: 0, done: false, raf: 0,
+      startedAt: startAt, duration: duration, canvas: cv, w: 560, h: 240, dpr: 1,
+      playerH: 44, playerHalfW: 17, playerX: 76, jumps: 0,
+    };
+    S.coinGame = game;
+    const jumpHandler = function (e) { if (e && e.preventDefault) e.preventDefault(); coinRunnerJump(); };
+    if (cv) cv.addEventListener('pointerdown', jumpHandler);
+    const jb = $('#coin-jump-btn');
+    if (jb) jb.addEventListener('click', jumpHandler);
+    game.raf = requestAnimationFrame(tickCoinRunner);
+    startMiniCountdown(room, key);
+  }
+  function coinRunnerJump() {
+    const g = S.coinGame;
+    if (!g || g.done || g.stunned) return;
+    if (g.onGround) {
+      g.vy = 560; g.onGround = false; g.jumps += 1;
+      const el = $('#coin-runner'); if (el) el.dataset.jumps = String(g.jumps);
+    }
+  }
+  function tickCoinRunner(ts) {
+    const g = S.coinGame;
+    if (!g || g.done) return;
+    const el = $('#coin-runner');
+    if (!el || !g.canvas || !g.canvas.isConnected) { g.done = true; S.coinGame = null; return; }
+    const now = Date.now();
+    const elapsed = now - g.startedAt;
+    g.elapsed = elapsed;
+    if (elapsed >= g.duration) { finishCoinRunner(); return; }
+    if (!g.lastTs) g.lastTs = ts || 16;
+    const dtMs = Math.min(60, Math.max(0, (ts || g.lastTs) - g.lastTs) || 16);
+    g.lastTs = ts || g.lastTs;
+    const dt = dtMs / 1000;
+    if (elapsed >= 0 && !g.stunned) {
+      const frac = clamp(elapsed / g.duration, 0, 1);
+      g.speed = 240 + frac * 80;
+      g.scrollX += g.speed * dt;
+    }
+    // 점프 물리 (jumpH = 바닥에서의 높이 px)
+    if (!g.onGround) {
+      g.vy -= 1500 * dt;
+      g.jumpH += g.vy * dt;
+      if (g.jumpH <= 0) { g.jumpH = 0; g.vy = 0; g.onGround = true; }
+    }
+    // 캔버스 크기
+    const rect = g.canvas.getBoundingClientRect();
+    g.w = Math.max(260, Math.round(rect.width || 560));
+    g.h = Math.max(170, Math.round(rect.height || 240));
+    g.dpr = Math.min(2, window.devicePixelRatio || 1);
+    if (g.canvas.width !== Math.round(g.w * g.dpr) || g.canvas.height !== Math.round(g.h * g.dpr)) {
+      g.canvas.width = Math.round(g.w * g.dpr);
+      g.canvas.height = Math.round(g.h * g.dpr);
+    }
+    const groundY = g.h - 46;
+    const playerCenterY = groundY - g.jumpH - g.playerH / 2;
+    const pLeft = g.playerX - g.playerHalfW, pRight = g.playerX + g.playerHalfW;
+    // 코인·가시 충돌
+    if (!g.stunned && elapsed >= 0) {
+      for (let i = 0; i < g.items.length; i++) {
+        const it = g.items[i];
+        const sx = it.x - g.scrollX;
+        if (sx < -80 || sx > g.w + 80) continue;
+        if (it.type === 'coin' && !it.taken) {
+          const cy = groundY - 14 - it.y;
+          if (Math.abs(sx - g.playerX) < 24 && Math.abs(cy - playerCenterY) < 30) {
+            it.taken = true; g.collected += 1;
+            audio.sfx('pop');
+          }
+        } else if (it.type === 'spike' && !it.hit) {
+          const sLeft = sx - it.w / 2, sRight = sx + it.w / 2;
+          const sTop = groundY - it.h;
+          if (pRight > sLeft + 4 && pLeft < sRight - 4 && (groundY - g.jumpH) > sTop + 6) {
+            it.hit = true; g.stunned = true; g.stunAt = now;
+            audio.sfx('wrong');
+          }
+        }
+      }
+    }
+    // 그리기
+    drawCoinRunner(g);
+    // HUD
+    el.dataset.coins = String(g.collected);
+    el.dataset.stunned = g.stunned ? 'true' : 'false';
+    el.dataset.state = 'running';
+    el.dataset.scroll = String(Math.round(g.scrollX));
+    el.dataset.grounded = g.onGround ? 'true' : 'false';
+    el.dataset.height = String(Math.round(g.jumpH));
+    const cEl = $('#coin-count'); if (cEl) cEl.textContent = String(g.collected);
+    const stunEl = $('#coin-stun'); if (stunEl) stunEl.hidden = !g.stunned;
+    const remain = Math.max(0, Math.ceil((g.duration - elapsed) / 1000));
+    $$('[data-mini-remain]').forEach(function (x) { x.textContent = String(remain); });
+    g.raf = requestAnimationFrame(tickCoinRunner);
+  }
+  function drawCoinRunner(g) {
+    const cv = g.canvas;
+    if (!cv) return;
+    const ctx = cv.getContext('2d');
+    if (!ctx) return;
+    const w = g.w, h = g.h;
+    ctx.setTransform(g.dpr, 0, 0, g.dpr, 0, 0);
+    // 하늘
+    const sky = ctx.createLinearGradient(0, 0, 0, h);
+    sky.addColorStop(0, '#dff1ff'); sky.addColorStop(1, '#fff6df');
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h);
+    // 구름
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    for (let i = 0; i < 4; i++) {
+      const cx = ((i * 260 - (g.scrollX * 0.25) % 1040) + 1040) % 1040 - 120;
+      ctx.beginPath(); ctx.arc(cx, 36 + (i % 2) * 18, 20, 0, Math.PI * 2); ctx.arc(cx + 22, 32 + (i % 2) * 18, 26, 0, Math.PI * 2); ctx.arc(cx + 48, 38 + (i % 2) * 18, 18, 0, Math.PI * 2); ctx.fill();
+    }
+    const groundY = h - 46;
+    // 바닥 길
+    ctx.fillStyle = '#f5d48a'; ctx.fillRect(0, groundY, w, 46);
+    ctx.fillStyle = '#e7b85c'; ctx.fillRect(0, groundY, w, 6);
+    ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 3; ctx.setLineDash([18, 18]);
+    ctx.beginPath(); ctx.moveTo(-((g.scrollX) % 36), groundY + 26); ctx.lineTo(w, groundY + 26); ctx.stroke();
+    ctx.setLineDash([]);
+    // 아이템
+    for (let i = 0; i < g.items.length; i++) {
+      const it = g.items[i];
+      const sx = it.x - g.scrollX;
+      if (sx < -50 || sx > w + 50) continue;
+      if (it.type === 'coin') {
+        if (it.taken) continue;
+        const cy = groundY - 14 - it.y;
+        ctx.beginPath(); ctx.arc(sx, cy, 11, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffc531'; ctx.fill();
+        ctx.lineWidth = 2.5; ctx.strokeStyle = '#c98a00'; ctx.stroke();
+        ctx.fillStyle = '#fff6c2'; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('₩', sx, cy + 1);
+      } else if (it.type === 'spike' && !it.hit) {
+        const sTop = groundY - it.h;
+        ctx.beginPath();
+        ctx.moveTo(sx - it.w / 2, groundY); ctx.lineTo(sx, sTop); ctx.lineTo(sx + it.w / 2, groundY); ctx.closePath();
+        ctx.fillStyle = '#ef4444'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#991b1b'; ctx.stroke();
+        ctx.fillStyle = '#fff';
+        ctx.beginPath(); ctx.arc(sx - 5, sTop + 15, 2.4, 0, Math.PI * 2); ctx.arc(sx + 5, sTop + 15, 2.4, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    // 플레이어 (아바타 색상 사용)
+    const mod = AV();
+    const av = S.avatar ? mod && mod.normalizeAvatar(S.avatar) : null;
+    const skin = av && mod ? mod.skinOf(av) : '#ffe0c4';
+    const cloth = av && mod ? mod.clothOf(av) : '#4f8ef7';
+    const px = g.playerX, pyTop = groundY - g.playerH - g.jumpH;
+    // 그림자
+    ctx.fillStyle = 'rgba(0,0,0,0.16)';
+    ctx.beginPath(); ctx.ellipse(px, groundY + 4, 20 - g.jumpH * 0.08, 5, 0, 0, Math.PI * 2); ctx.fill();
+    // 몸통
+    ctx.fillStyle = cloth;
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(px - 15, pyTop + 20, 30, 24, 10) : ctx.rect(px - 15, pyTop + 20, 30, 24); ctx.fill();
+    // 머리
+    ctx.fillStyle = skin;
+    ctx.beginPath(); ctx.arc(px, pyTop + 14, 15, 0, Math.PI * 2); ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(0,0,0,0.18)'; ctx.stroke();
+    // 눈·입
+    ctx.fillStyle = '#2b2740';
+    ctx.beginPath(); ctx.arc(px - 5, pyTop + 12, 2.4, 0, Math.PI * 2); ctx.arc(px + 5, pyTop + 12, 2.4, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(px, pyTop + 18, 4, 0, Math.PI); ctx.lineWidth = 2; ctx.strokeStyle = '#2b2740'; ctx.stroke();
+    if (g.stunned) {
+      // 별 도는 효과
+      ctx.font = '16px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      const a = (Date.now() / 120) % (Math.PI * 2);
+      for (let i = 0; i < 3; i++) {
+        const ang = a + i * Math.PI * 2 / 3;
+        ctx.fillText('★', px + Math.cos(ang) * 22, pyTop - 8 + Math.sin(ang) * 6);
+      }
+    }
+  }
+  function finishCoinRunner() {
+    const g = S.coinGame;
+    if (!g) return;
+    g.done = true;
+    try { cancelAnimationFrame(g.raf); } catch (e) {}
+    const coins = clamp(Math.round(g.collected), 0, 60);
+    const payload = { key: g.key, coins: coins, stunned: !!g.stunned, doubled: !!g.doubled, at: Date.now(), name: S.name };
+    S.coinGame = null;
+    S.miniDoneKey = g.key;
+    S.miniLocal = payload;
+    if (S.pin && S.playerId) {
+      try { adapter.set(S.pin, 'mini/' + g.key + '/' + S.playerId, coinResultString({ coins: coins, stunned: !!g.stunned, doubled: !!g.doubled, at: payload.at, name: S.name })).catch(function (e) { console.warn('코인 결과 저장 실패', e); }); } catch (e) { console.warn(e); }
+    }
+    renderCoinRunnerDone(S.room, g.key, payload);
+  }
+  function renderCoinRunnerDone(room, key, payload) {
+    const root = $('#student-root');
+    if (!root) return;
+    let p = payload;
+    if (!p) {
+      const m = parseMiniResult(room && room.mini && room.mini[key] && room.mini[key][S.playerId]);
+      p = m && m.kind === 'coin' ? { key: key, coins: clamp(Math.round(Number(m.coins) || 0), 0, 60), stunned: !!m.stunned, doubled: !!m.doubled } : { key: key, coins: 0, stunned: false, doubled: false };
+    }
+    const coins = clamp(Math.round(Number(p.coins) || 0), 0, 60);
+    const doubled = !!p.doubled;
+    const boost = Math.min(COIN_MAX_BOOST, coins * (doubled ? 2 : 1) * COIN_BOOST_PER);
+    root.innerHTML = miniShellHTML(room || S.room || {}, 'coin',
+      '<div class="mini-done" id="coin-done" data-coins="' + coins + '" data-doubled="' + (doubled ? 'true' : 'false') + '" data-stunned="' + (p.stunned ? 'true' : 'false') + '">' +
+      '<div class="mini-done-emoji" aria-hidden="true">' + (p.stunned ? '💫' : '🪙') + '</div>' +
+      '<h2>' + (p.stunned ? '가시에 걸렸지만 ' : '') + '코인 ' + coins + '개 획득!</h2>' +
+      '<p>' + (doubled ? '🪙×2 코인 2배 적용! ' : '') + '부스터 <b>+' + boost + '%</b> 적립!</p>' +
+      '<p class="mini-wait-note" id="mini-wait-note">다음 문제 준비 중… 선생님이 넘기면 이어져요.</p>' +
+      '</div>');
+    startMiniCountdown(room || S.room || {}, key);
+  }
+  /* ② 전원 단체 미니게임 — 3레인(좌/중/우) 레이저 피하기 (예고선 0.8초 → 발사 × 3회 · 결과만 1회 write) */
+  function startLaserGame(room, meta, q, qIndex, key) {
+    const root = $('#student-root');
+    if (!root) return;
+    const plan = raceV18LaserPlan(meta.miniSeed);
+    const reward = raceV18RoundReward(room, qIndex, 'shield');
+    const shield = !!reward[S.playerId];
+    const game = { key: key, plan: plan, lane: 1, dodged: 0, hit: 0, shield: shield, shieldUsed: false, resolved: [false, false, false], startedAt: Number(meta.miniStartedAt) || Date.now(), duration: LASER_TOTAL_MS, done: false, raf: 0, hitFlashUntil: 0, phase: '' };
+    S.laserGame = game;
+    root.innerHTML = miniShellHTML(room, 'laser',
+      '<div class="laser-game" id="laser-game" data-lane="1" data-dodged="0" data-hit="0" data-shield="' + (shield ? 'true' : 'false') + '" data-state="running">' +
+      '<div class="lg-status"><span class="lg-msg" id="laser-msg">🟢 곧 레이저가 발사돼요! ◀ ▶ 로 피하세요!</span>' +
+      '<span class="lg-dots">회피 <b id="laser-dodged">0</b>/3' + (shield ? ' · 🛡 방어막 1회' : '') + '</span></div>' +
+      '<div class="lg-arena" id="laser-arena">' +
+      [0, 1, 2].map(function (lane) {
+        return '<button type="button" class="lg-lane" data-lg-lane="' + lane + '" aria-label="' + (lane === 0 ? '왼쪽 칸' : (lane === 1 ? '가운데 칸' : '오른쪽 칸')) + '">' +
+          '<span class="lg-lane-name">' + (lane === 0 ? '◀ 왼쪽' : (lane === 1 ? '가운데' : '오른쪽 ▶')) + '</span>' +
+          '<span class="lg-beam" data-lg-beam="' + lane + '"></span>' +
+          '<span class="lg-marker" data-lg-marker="' + lane + '"></span>' +
+          '</button>';
+      }).join('') +
+      '</div>' +
+      '<div class="lg-controls">' +
+      '<button type="button" class="lg-arrow" id="laser-left" aria-label="왼쪽으로">◀</button>' +
+      '<button type="button" class="lg-arrow" id="laser-right" aria-label="오른쪽으로">▶</button>' +
+      '</div>' +
+      '<p class="lg-hint">빨간 예고선이 뜨면 그 칸에 레이저가 쏟아져요! 빈 칸으로 피하세요.</p>' +
+      '</div>');
+    const moveTo = function (lane) {
+      const g = S.laserGame;
+      if (!g || g.done) return;
+      const next = clamp(lane, 0, LASER_LANES - 1);
+      if (next === g.lane) return;
+      g.lane = next;
+      audio.sfx('pop');
+      renderLaserMarker(room);
+    };
+    const lb = $('#laser-left'); if (lb) lb.addEventListener('click', function () { const g = S.laserGame; if (g) moveTo(g.lane - 1); });
+    const rb = $('#laser-right'); if (rb) rb.addEventListener('click', function () { const g = S.laserGame; if (g) moveTo(g.lane + 1); });
+    $$('#laser-arena [data-lg-lane]').forEach(function (btn) { btn.addEventListener('click', function () { moveTo(Number(btn.dataset.lgLane)); }); });
+    renderLaserMarker(room);
+    game.raf = requestAnimationFrame(tickLaserGame);
+    startMiniCountdown(room, key);
+  }
+  function renderLaserMarker(room) {
+    const g = S.laserGame;
+    const gameEl = $('#laser-game');
+    if (!g || !gameEl) return;
+    for (let lane = 0; lane < LASER_LANES; lane++) {
+      const mk = gameEl.querySelector('[data-lg-marker="' + lane + '"]');
+      if (!mk) continue;
+      const on = lane === g.lane;
+      mk.className = 'lg-marker' + (on ? ' show' : '');
+      mk.innerHTML = on ? avatarBadgeHTML(playerAvatarOf(room || S.room, S.playerId), S.name, 46) : '';
+    }
+    gameEl.dataset.lane = String(g.lane);
+  }
+  function lanesExcept(safe) {
+    const out = {};
+    for (let i = 0; i < LASER_LANES; i++) if (i !== safe) out[i] = true;
+    return out;
+  }
+  function tickLaserGame() {
+    const g = S.laserGame;
+    if (!g || g.done) return;
+    const gameEl = $('#laser-game');
+    if (!gameEl || !gameEl.isConnected) { g.done = true; S.laserGame = null; return; }
+    const now = Date.now();
+    const t = now - g.startedAt;
+    if (t >= g.duration) { finishLaserGame(); return; }
+    let phase = 'ready', msg = '🟢 곧 레이저가 발사돼요! ◀ ▶ 로 피하세요!';
+    let warnLanes = {}, fireLanes = {};
+    for (let i = 0; i < g.plan.length; i++) {
+      const s = g.plan[i];
+      const safeName = s.safe === 0 ? '왼쪽' : (s.safe === 1 ? '가운데' : '오른쪽');
+      if (t >= s.warnStart && t < s.fireStart) { phase = 'warn'; warnLanes = lanesExcept(s.safe); msg = '🔴 예고선! ' + safeName + ' 칸으로 피해!'; }
+      else if (t >= s.fireStart && t < s.fireEnd) { phase = 'fire'; fireLanes = lanesExcept(s.safe); if (now >= g.hitFlashUntil) msg = '⚡ 레이저 발사!'; }
+      if (t >= s.fireStart && !g.resolved[i]) {
+        g.resolved[i] = true;
+        if (g.lane === s.safe) { g.dodged += 1; }
+        else if (g.shield && !g.shieldUsed) { g.shieldUsed = true; msg = '🛡 방어막이 레이저를 막았어요!'; }
+        else { g.hit += 1; g.hitFlashUntil = now + 600; msg = '⚡ 지직! 레이저에 맞았어요!'; audio.sfx('wrong'); }
+      }
+    }
+    if (now < g.hitFlashUntil - 350) msg = '⚡ 지직! 레이저에 맞았어요!';
+    for (let lane = 0; lane < LASER_LANES; lane++) {
+      const beam = gameEl.querySelector('[data-lg-beam="' + lane + '"]');
+      if (beam) beam.className = 'lg-beam' + (fireLanes[lane] ? ' fire' : (warnLanes[lane] ? ' warn' : ''));
+    }
+    gameEl.dataset.phase = phase;
+    gameEl.dataset.lane = String(g.lane);
+    gameEl.dataset.dodged = String(g.dodged);
+    gameEl.dataset.hit = String(g.hit);
+    gameEl.dataset.shield = String(g.shieldUsed);
+    gameEl.classList.toggle('zapped', now < g.hitFlashUntil);
+    const dEl = $('#laser-dodged'); if (dEl) dEl.textContent = String(g.dodged);
+    const mEl = $('#laser-msg'); if (mEl) mEl.textContent = msg;
+    g.raf = requestAnimationFrame(tickLaserGame);
+  }
+  function finishLaserGame() {
+    const g = S.laserGame;
+    if (!g) return;
+    g.done = true;
+    try { cancelAnimationFrame(g.raf); } catch (e) {}
+    const payload = { key: g.key, dodged: clamp(g.dodged, 0, 3), hit: clamp(g.hit, 0, 3), shield: !!g.shieldUsed, at: Date.now(), name: S.name };
+    S.laserGame = null;
+    S.miniDoneKey = g.key;
+    S.miniLocal = payload;
+    if (S.pin && S.playerId) {
+      try { adapter.set(S.pin, 'mini/' + g.key + '/' + S.playerId, laserResultString({ dodged: payload.dodged, hit: payload.hit, shield: payload.shield, at: payload.at, name: S.name })).catch(function (e) { console.warn('레이저 결과 저장 실패', e); }); } catch (e) { console.warn(e); }
+    }
+    renderLaserDone(S.room, g.key, payload);
+  }
+  function renderLaserDone(room, key, payload) {
+    const root = $('#student-root');
+    if (!root) return;
+    let p = payload;
+    if (!p) {
+      const m = parseMiniResult(room && room.mini && room.mini[key] && room.mini[key][S.playerId]);
+      p = m && m.kind === 'laser' ? { key: key, dodged: Number(m.dodged) || 0, hit: Number(m.hit) || 0, shield: !!m.shield } : { key: key, dodged: 0, hit: 0, shield: false };
+    }
+    const dodged = clamp(Math.round(Number(p.dodged) || 0), 0, 3);
+    const hit = clamp(Math.round(Number(p.hit) || 0), 0, 3);
+    const boost = dodged * LASER_BOOST_PER - hit * LASER_BOOST_PER;
+    root.innerHTML = miniShellHTML(room || S.room || {}, 'laser',
+      '<div class="mini-done" id="laser-done" data-dodged="' + dodged + '" data-hit="' + hit + '">' +
+      '<div class="mini-done-emoji" aria-hidden="true">' + (hit === 0 ? '🌟' : '⚡') + '</div>' +
+      '<h2>' + (hit === 0 ? ('완벽 회피! ' + dodged + '/3') : (dodged + '/3 회피 · ' + hit + '번 감전')) + '</h2>' +
+      '<p>부스터 <b>' + (boost >= 0 ? '+' : '') + boost + '%</b> ' + (boost >= 0 ? '적립!' : '(뒤로 밀렸어요)') + '</p>' +
+      '<p class="mini-wait-note" id="mini-wait-note">다음 문제 준비 중… 선생님이 넘기면 이어져요.</p>' +
+      '</div>');
+    startMiniCountdown(room || S.room || {}, key);
+  }
+
   function studentFeedbackHTML(room, q, qIndex, withExplanation) {
     const answers = (room.answers && room.answers[qIndex]) || {};
     const mine = answers[S.playerId] || null;
@@ -5275,13 +6872,17 @@
         '<div class="stu-team-line">🏆 우승 팀: <b>' + (st.ranking[0] ? esc(st.ranking[0].name) : '-') + '</b>' + (st.mvp ? ' · 👑 MVP: <b>' + esc(st.mvp.name) + '</b> (' + fmtNum(st.mvp.score) + '점)' : '') + '</div>' +
         '</div>';
     } else if (fmode === 'race') {
-      const rs = computeRaceState(room);
-      const myIdx = rs.ranking.findIndex(function (r) { return r.id === S.playerId; });
-      const meR = myIdx >= 0 ? rs.ranking[myIdx] : null;
+      const rv = computeRaceV18(room);
+      const myIdxR = rv.ranking.findIndex(function (r) { return r.id === S.playerId; });
+      const meR = myIdxR >= 0 ? rv.ranking[myIdxR] : null;
+      const topR = rv.ranking.slice(0, 3);
+      const medalsR = ['🥇', '🥈', '🥉'];
       gameResult = '<div class="card stu-race-result" id="stu-race-result">' +
-        '<div class="card-label">🏴‍☠️ 스피드 레이스 결과</div>' +
-        '<div class="stu-team-line">' + (rs.winner ? ('🏆 첫 도착: <b>' + esc(rs.winner.name) + '</b>') : ('가장 멀리 간 친구: ' + (rs.ranking[0] ? '<b>' + esc(rs.ranking[0].name) + '</b>' : '-'))) + '</div>' +
-        (meR ? '<div class="stu-team-line">내 위치 <b>' + meR.pos + '%</b> · ' + (myIdx + 1) + '위' + (meR.finished ? ' · 🏁 도착!' : '') + '</div>' : '') +
+        '<div class="card-label">🤖 로봇탈출 레이스 결과</div>' +
+        '<ol class="stu-race-top">' + (topR.map(function (r, i) {
+          return '<li class="' + (i === 0 ? 'first' : '') + '"><span aria-hidden="true">' + medalsR[i] + '</span> ' + esc(r.name) + ' <b>' + r.pos + '%</b>' + (r.finished ? ' 🏁' : '') + '</li>';
+        }).join('') || '<li>참가자가 없어요</li>') + '</ol>' +
+        (meR ? '<div class="stu-team-line">내 순위 <b>' + (myIdxR + 1) + '위</b> · 위치 <b>' + meR.pos + '%</b>' + (meR.finished ? ' · 🏁 탈출!' : '') + ' · 🪙 ' + meR.coins + '개' + (meR.laserDodged ? ' · ⚡ ' + meR.laserDodged + '회피' : '') + '</div>' : '') +
         '</div>';
     }
     return '<div class="student-stage">' +
@@ -5305,6 +6906,11 @@
     if (meta.state === 'lobby') {
       const el = root.querySelector('[data-stu-players]');
       if (el) el.textContent = String(Object.keys(room.players || {}).length);
+      return;
+    }
+    // v1.8: 미니게임 중에는 레이스 스트립만 조용히 갱신 (캔버스/레이저 화면은 유지)
+    if (meta.state === 'minigame' || (meta.state === 'distribution' && normalizeTeacherMode(meta.mode) === 'race')) {
+      updateStudentGameBars(room);
       return;
     }
     if (meta.state === 'question' || meta.state === 'intro') {
@@ -5402,6 +7008,7 @@
       if (!q) return;
       const answers = (room.answers && room.answers[qIndex]) || {};
       if (answers[S.playerId]) return;
+      if (Date.now() < (Number(room.meta.questionStartedAt) || 0)) { toast('곧 시작! 3·2·1 뒤에 답할 수 있어요.'); return; }
       if (room.meta.questionEndsAt - Date.now() <= 0) { toast('시간이 다 됐어요!'); return; }
       if (S.answering) return;
       const d = getStudentDraft(qIndex, q);
@@ -5499,6 +7106,7 @@
     const qIndex = room.meta.qIndex;
     const answers = (room.answers && room.answers[qIndex]) || {};
     if (answers[S.playerId]) return;
+    if (Date.now() < (Number(room.meta.questionStartedAt) || 0)) { toast('곧 시작! 3·2·1 뒤에 답할 수 있어요.'); return; }
     if (room.meta.questionEndsAt - Date.now() <= 0) { toast('시간이 다 됐어요!'); return; }
     if (S.answering) return;
     S.answering = true;
@@ -5535,11 +7143,16 @@
   }
 
   /* ═════════════════════════ 반복 모드 ═════════════════════════ */
+  function savedNickname() {
+    try { return String(localStorage.getItem(NICKNAME_KEY) || '').trim(); } catch (e) { return ''; }
+  }
   function enterSolo() {
     showScreen('solo');
     audio.setBgmAllowed(true);
     stopSoloTimer();
     SO.phase = 'config';
+    SO.nickname = SO.nickname || savedNickname() || '';
+    SO.leader.submitted = false;
     renderSoloConfig();
   }
 
@@ -5572,11 +7185,18 @@
       '</div>' +
       (presentCount > 0 && !noSolo ? '<p class="solo-note" id="solo-present-note">💬 발표형 ' + presentCount + '문제는 혼자 반복에서 빠져요. (전체 ' + qCount + '문제 중 ' + soloCount + '문제로 진행)</p>' : '') +
       (noSolo ? '<p class="solo-note warn" id="solo-empty-note">💬 이 퀴즈는 발표형 문제만 있어서 혼자 반복에서 풀 문제가 없어요. 수업용 모드에서 쓰거나 편집기에서 문제를 추가해 주세요.</p>' : '') +
+      '<label class="field solo-nick-field"><span>🏆 우리 반 TOP 10에 올릴 닉네임 <small>(비워 두고 완료 후 입력해도 돼요)</small></span>' +
+      '<input class="input" id="solo-nickname" type="text" maxlength="12" autocomplete="off" placeholder="예: 지우" value="' + esc(SO.nickname || '') + '"></label>' +
       '<div class="settings-inline" id="solo-settings"></div>' +
       '<div class="solo-actions"><button type="button" class="btn ghost" data-go="home">← 홈</button>' +
       '<button type="button" class="btn primary xl" id="btn-solo-start"' + (noSolo ? ' disabled' : '') + '>도전 시작! 🚀</button></div>' +
       '</div></div>';
     mountSettings($('#solo-settings'));
+    const nickInput = $('#solo-nickname');
+    if (nickInput) nickInput.addEventListener('input', function () {
+      SO.nickname = String(nickInput.value || '').trim().slice(0, 12);
+      try { if (SO.nickname) localStorage.setItem(NICKNAME_KEY, SO.nickname); } catch (e) {}
+    });
     const startBtn = $('#btn-solo-start');
     if (startBtn) startBtn.addEventListener('click', function () {
       if (!state.quiz.questions.length) { toast('퀴즈에 문제가 없어요. 편집기에서 문제를 추가해 주세요.'); return; }
@@ -5596,6 +7216,7 @@
     SO.idx = 0; SO.score = 0; SO.combo = 0; SO.maxCombo = 0; SO.correctCount = 0;
     SO.answers = []; SO.prevBest = getBest(); SO.newBest = false; SO.lastAnswered = null;
     SO.draft = null;
+    SO.leader.submitted = false; SO.leader.note = ''; SO.leader.quizKey = ''; SO.leaderAccuracy = 0;
     audio.newRound(); // v1.7: 반복 모드 도전 시작마다 배경음악 새 랜덤 곡
     beginSoloQuestion();
   }
@@ -5742,6 +7363,10 @@
     SO.phase = 'result';
     const prevScore = (SO.prevBest && SO.prevBest.score) || 0;
     const scorable = SO.questions.filter(isScorable).length;
+    SO.leaderAccuracy = scorable ? Math.round(SO.correctCount / scorable * 100) : 0;
+    SO.leader.rows = SO.leader.rows || [];
+    SO.leader.error = '';
+    SO.leader.quizKey = leaderboardQuizKey();
     if (SO.score > prevScore) {
       SO.newBest = true;
       saveBest({
@@ -5753,6 +7378,8 @@
     }
     renderSolo();
     if (SO.newBest) { launchConfetti(); audio.sfx('podium'); }
+    // v1.8: 닉네임이 있으면 우리 반 TOP 10 랭킹에 자동으로 올려요 (없으면 결과 화면에서 입력)
+    if (SO.score > 0 && String(SO.nickname || '').trim()) submitSoloScore();
   }
 
   function renderSolo() {
@@ -5914,6 +7541,7 @@
       (SO.newBest ? '<div class="new-best">🎉 신기록! ' + (prevScore > 0 ? '(이전 ' + fmtNum(prevScore) + '점)' : '첫 기록이에요') + '</div>' : '<div class="result-stats">최고 점수 ' + fmtNum(prevScore) + '점 · 다시 도전해 봐요!</div>') +
       '<div class="result-stats">정답 ' + SO.correctCount + '/' + scorable + ' · 정답률 ' + accuracy + '% · 최고 콤보 ' + SO.maxCombo + '연속</div>' +
       '</div>' +
+      '<div id="solo-leader-slot">' + soloLeaderboardCardHTML() + '</div>' +
       '<div class="review-list">' + items + '</div>' +
       '<div class="stage-actions center">' +
       '<button type="button" class="btn primary xl" id="btn-solo-again">🔁 다시 풀기</button>' +
@@ -5923,6 +7551,102 @@
 
     const againBtn = $('#btn-solo-again');
     if (againBtn) againBtn.addEventListener('click', startSolo);
+    ensureSoloLeaderSub();
+    bindSoloLeaderboard();
+  }
+
+  /* ── v1.8: 반복 모드 🏆 우리 반 TOP 10 랭킹 ── */
+  function soloLeaderboardCardHTML() {
+    const L = SO.leader;
+    const rows = L.rows || [];
+    const myName = normName(SO.nickname || '');
+    const rowsHtml = rows.length ? rows.map(function (r, i) {
+      const mine = myName && normName(r.name) === myName;
+      const medal = i === 0 ? '🥇' : (i === 1 ? '🥈' : (i === 2 ? '🥉' : (i + 1)));
+      return '<li class="solo-leader-row' + (mine ? ' mine' : '') + ' rank-' + (i + 1) + '" data-leader-rank="' + (i + 1) + '">' +
+        '<span class="slr-medal" aria-hidden="true">' + medal + '</span>' +
+        '<span class="slr-name">' + esc(r.name) + (mine ? ' <small>(나)</small>' : '') + '</span>' +
+        '<span class="slr-score"><b>' + fmtNum(r.score) + '</b>점</span>' +
+        '<span class="slr-meta">정답률 ' + (Number(r.accuracy) || 0) + '%</span>' +
+        '</li>';
+    }).join('') : '<li class="solo-leader-empty">아직 기록이 없어요. 첫 번째 기록의 주인공이 되어 보세요!</li>';
+    const showForm = SO.score > 0 && !L.submitted;
+    return '<div class="card solo-leader" id="solo-leaderboard" data-local="' + (L.local ? '1' : '0') + '">' +
+      '<div class="card-head-row"><h3>🏆 우리 반 TOP 10</h3>' +
+      '<span class="pill-soft solo-leader-mode" id="solo-leader-mode">' + (L.local ? '💾 이 기기 저장' : '🟢 실시간 랭킹') + '</span></div>' +
+      '<p class="solo-leader-sub">' + esc(state.quiz.title || '퀴즈') + ' · 높은 점수 순 10명</p>' +
+      (L.note ? '<p class="solo-leader-note">' + esc(L.note) + '</p>' : '') +
+      (L.submitted ? '<p class="solo-leader-done" id="solo-leader-done">✅ ' + esc(SO.nickname || '') + '님의 ' + fmtNum(SO.score) + '점을 랭킹에 올렸어요!</p>' : '') +
+      (showForm
+        ? '<div class="solo-leader-form"><input id="solo-leader-name" class="input" type="text" maxlength="12" autocomplete="off" placeholder="랭킹에 올릴 닉네임" aria-label="랭킹 닉네임" value="' + esc(SO.nickname || '') + '">' +
+          '<button type="button" class="btn primary sm" id="solo-leader-submit">🏆 기록 올리기</button></div>'
+        : '') +
+      '<ol class="solo-leader-list">' + rowsHtml + '</ol>' +
+      '</div>';
+  }
+  function refreshSoloLeaderboard() {
+    const el = document.querySelector('#solo-root #solo-leaderboard');
+    if (!el) return;
+    el.outerHTML = soloLeaderboardCardHTML();
+    bindSoloLeaderboard();
+  }
+  function bindSoloLeaderboard() {
+    const input = document.querySelector('#solo-root #solo-leader-name');
+    const btn = document.querySelector('#solo-root #solo-leader-submit');
+    if (input) input.addEventListener('input', function () {
+      SO.nickname = String(input.value || '').trim().slice(0, 12);
+      try { if (SO.nickname) localStorage.setItem(NICKNAME_KEY, SO.nickname); } catch (e) {}
+    });
+    if (btn) btn.addEventListener('click', function () {
+      const nm = String((input && input.value) || SO.nickname || '').trim().slice(0, 12);
+      if (!nm) { toast('랭킹에 표시할 닉네임을 입력해 주세요.'); if (input) input.focus(); return; }
+      SO.nickname = nm;
+      try { localStorage.setItem(NICKNAME_KEY, nm); } catch (e) {}
+      submitSoloScore();
+    });
+  }
+  function ensureSoloLeaderSub() {
+    const quizKey = SO.leader.quizKey || leaderboardQuizKey();
+    if (SO.leader.quizKey === quizKey && SO.leader.unsub) return;
+    if (SO.leader.unsub) { try { SO.leader.unsub(); } catch (e) {} }
+    SO.leader.quizKey = quizKey;
+    SO.leader.loading = true;
+    SO.leader.unsub = leaderboardSubscribe(quizKey, function (res) {
+      SO.leader.rows = res.rows || [];
+      SO.leader.local = !!res.local;
+      SO.leader.note = res.note || '';
+      SO.leader.loading = false;
+      refreshSoloLeaderboard();
+    });
+  }
+  function submitSoloScore() {
+    const name = String(SO.nickname || '').trim().slice(0, 12);
+    if (!name) { toast('랭킹에 표시할 닉네임을 입력해 주세요.'); return; }
+    if (SO.score <= 0) { toast('점수를 획득하면 랭킹에 올릴 수 있어요!'); return; }
+    const quizKey = SO.leader.quizKey || leaderboardQuizKey();
+    // 이미 더 높은 내 기록이 랭킹에 있으면 덮어쓰지 않아요 (서버 규칙은 유효한 문자열이면 덮어쓰기 허용)
+    const existing = (SO.leader.rows || []).find(function (r) { return normName(r.name) === normName(name); });
+    if (existing && Number(existing.score) >= Number(SO.score)) {
+      SO.leader.submitted = true;
+      SO.leader.note = '이미 더 높은 내 기록(' + fmtNum(existing.score) + '점)이 랭킹에 있어요.';
+      refreshSoloLeaderboard();
+      return;
+    }
+    SO.leader.submitted = true;
+    SO.leader.note = '';
+    SO.leader.rows = leaderboardRowsFromMap(leaderboardLocalMerge(quizKey, name, sanitizeLeaderEntry({
+      name: name, score: SO.score, accuracy: SO.leaderAccuracy || 0, combo: SO.maxCombo || 0, at: Date.now(),
+    })));
+    refreshSoloLeaderboard();
+    leaderboardSubmit(quizKey, {
+      name: name, score: SO.score, accuracy: SO.leaderAccuracy || 0, combo: SO.maxCombo || 0, at: Date.now(),
+    }).then(function (res) {
+      if (res && res.fallback) {
+        SO.leader.note = '실시간 랭킹 연결이 안 돼 이 기기에만 저장했어요.';
+        SO.leader.local = true;
+        refreshSoloLeaderboard();
+      }
+    });
   }
 
   /* ═════════════════════════ 문제 편집기 ═════════════════════════ */
@@ -6610,26 +8334,27 @@
     btn.innerHTML = '<span class="ph-ico" aria-hidden="true">🎤</span><span class="ph-line ph-line1">발표</span><span class="ph-line ph-line2">중복○</span>';
     document.body.appendChild(btn);
 
-    const clearPress = function () { clearTimeout(PH.pressTimer); PH.pressTimer = null; };
+    const clearPress = function () { if (PH.pressTimer) { clearTimeout(PH.pressTimer); PH.pressTimer = null; } };
+    // v1.8: 탭 씹힘 버그 수정 — 추첨은 일반 click 이벤트로 100% 동작하고,
+    //      길게 누르기(꾹 650ms)만 중복○/× 전환에 써요. (preventDefault / pointerup·pointerleave 간섭 제거)
     btn.addEventListener('pointerdown', function (e) {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
-      e.preventDefault();
       PH.longFired = false;
       clearPress();
       PH.pressTimer = setTimeout(function () {
+        PH.pressTimer = null;
         PH.longFired = true;
         toggleAllowRepeat();
-      }, 600);
+      }, 650);
     });
-    btn.addEventListener('pointerup', function (e) {
-      e.preventDefault();
-      clearPress();
-      if (PH.longFired) { PH.longFired = false; return; }
+    btn.addEventListener('pointerup', function () { clearPress(); });
+    btn.addEventListener('pointercancel', function () { clearPress(); PH.longFired = false; });
+    btn.addEventListener('pointerleave', function () { clearPress(); });
+    btn.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    btn.addEventListener('click', function () {
+      if (PH.longFired) { PH.longFired = false; return; } // 꾹 누르기로 전환한 직후의 click은 무시
       openPresentDraw();
     });
-    btn.addEventListener('pointercancel', function () { clearPress(); PH.longFired = false; });
-    btn.addEventListener('pointerleave', function () { clearPress(); PH.longFired = false; });
-    btn.addEventListener('contextmenu', function (e) { e.preventDefault(); });
     btn.addEventListener('keydown', function (e) {
       if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); openPresentDraw(); }
     });
@@ -6759,6 +8484,12 @@
         }
         return;
       }
+      // v1.8: 코인 러너 PC 조작 — Space / ↑ 점프
+      if (S.coinGame && !S.coinGame.done && (e.code === 'Space' || e.key === ' ' || e.key === 'ArrowUp' || e.key === 'Up')) {
+        e.preventDefault();
+        coinRunnerJump();
+        return;
+      }
       if (e.key === 'Escape' && T.rankingOpen) { closeRankingModal(); return; }
       if (currentScreen !== 'teacher' || !T.room || !T.room.meta || T.room.meta.state !== 'intro') return;
       if (T.rankingOpen) return;
@@ -6775,6 +8506,8 @@
 
     // 화면 이동 버튼
     document.addEventListener('click', function (e) {
+      // v1.8: 학생 입장 화면 조합형 아바타 선택 (탭 · 부위 옵션 · 🎲 랜덤)
+      if (onAvatarBuilderClick(e)) return;
       // v1.6: 교사 Google 로그인 게이트 · 교사 로그아웃
       if (e.target.closest('#btn-teacher-google')) { teacherGoogleSignIn(); return; }
       if (e.target.closest('#btn-teacher-signout')) { teacherSignOut(); return; }
@@ -6797,7 +8530,7 @@
 
       if (e.target.closest('#btn-solo-reveal')) { soloRevealPresent(); return; }
 
-      if (e.target.closest('#present-helper')) return; // 짧게/길게 누르기는 포인터 이벤트로 처리
+      if (e.target.closest('#present-helper')) return; // v1.8: 추첨은 #present-helper 자체 click 리스너가 처리해요
 
       const volBtn = e.target.closest('[data-bgm-level]');
       if (volBtn) { audio.unlock(); setSetting('bgmLevel', Number(volBtn.dataset.bgmLevel)); return; }
@@ -6960,6 +8693,7 @@
     settings = loadSettings();
     audio.setLevel(settings.bgmLevel);
     ensurePresentHelper();
+    loadRobotFace(); // v1.8: 교사 사진 로봇 얼굴 (이 기기 localStorage 전용)
     bindGlobalEvents();
     renderVolumeControls();
     syncSettingsUI();
@@ -6972,8 +8706,8 @@
       try {
         adapter.teacherAuth.onAuthChange(function (user) {
           if (currentScreen !== 'teacher' || T.pin || !T.gateOpen || T.authBusy) return;
-          if (isTeacherUser(user)) { T.gateOpen = false; enterTeacher(); }
-          else if (user) { renderTeacherGate(user); }
+          if (isTeacherUser(user)) { T.gateOpen = false; T.gateDenied = false; enterTeacher(); }
+          else { T.gateOpen = true; T.gateDenied = false; renderTeacherGate(null); }
         });
       } catch (e) { console.warn('교사 로그인 상태 감지 실패', e); }
     }
@@ -7074,8 +8808,48 @@
     nextTeamSeed: nextTeamSeed,
     computeTeamState: computeTeamState,
     // v1.6: Firebase 실연결 · 교사 Google 로그인 잠금
-    TEACHER_EMAIL: TEACHER_EMAIL,
     isTeacherUser: isTeacherUser,
+    isPermissionDeniedError: isPermissionDeniedError,
+    // v1.8: 반복 모드 TOP 10 랭킹 · 로봇 얼굴(로컬) · 로봇탈출 레이스 · 아바타
+    LEADER_MAX: LEADER_MAX,
+    LEADER_MAX_SCORE: LEADER_MAX_SCORE,
+    leaderboardQuizKey: leaderboardQuizKey,
+    leaderNameKey: leaderNameKey,
+    sanitizeLeaderEntry: sanitizeLeaderEntry,
+    leaderboardRowsFromMap: leaderboardRowsFromMap,
+    leaderboardLocalRead: leaderboardLocalRead,
+    leaderboardLocalMerge: leaderboardLocalMerge,
+    leaderEntryString: leaderEntryString,
+    parseLeaderEntry: parseLeaderEntry,
+    coinResultString: coinResultString,
+    laserResultString: laserResultString,
+    parseMiniResult: parseMiniResult,
+    LAUNCH_MS: LAUNCH_MS,
+    COIN_RUNNER_MS: COIN_RUNNER_MS,
+    COIN_BOOST_PER: COIN_BOOST_PER,
+    COIN_MAX_BOOST: COIN_MAX_BOOST,
+    LASER_BOOST_PER: LASER_BOOST_PER,
+    LASER_LANES: LASER_LANES,
+    LASER_LEAD_MS: LASER_LEAD_MS,
+    LASER_FIRE_MS: LASER_FIRE_MS,
+    LASER_GAP_MS: LASER_GAP_MS,
+    LASER_CYCLE_MS: LASER_CYCLE_MS,
+    LASER_WARN_MS: LASER_WARN_MS,
+    LASER_SHOTS: LASER_SHOTS,
+    LASER_TOTAL_MS: LASER_TOTAL_MS,
+    ROCKET_BOOST: ROCKET_BOOST,
+    GOLDEN_JUMP: GOLDEN_JUMP,
+    BOTTOM_RATIO: BOTTOM_RATIO,
+    raceV18LaserAfter: raceV18LaserAfter,
+    raceV18LaserPlan: raceV18LaserPlan,
+    raceV18BottomSet: raceV18BottomSet,
+    raceV18RobotPos: raceV18RobotPos,
+    computeRaceV18: computeRaceV18,
+    coinRunnerLevel: coinRunnerLevel,
+    raceV18MiniKey: raceV18MiniKey,
+    avatarShort: avatarShort,
+    normalizePlayerAvatar: normalizePlayerAvatar,
+    randomPlayerAvatar: randomPlayerAvatar,
     // v1.7: 배경음악 랜덤 10곡 · 저장소 아코디언
     QUIZ_BGM_TRACKS: QUIZ_BGM_TRACKS,
     bgmTrackLabel: bgmTrackLabel,
