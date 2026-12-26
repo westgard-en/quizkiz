@@ -1,0 +1,337 @@
+{
+  "title": "초3 수학 3-2 — 원 (28~47쪽)",
+  "description": "미래엔 수학 3-2 · 2. 원 — 2~9차시 단원평가(30~47쪽) · 인쇄 28~47쪽 · 15문항(발표형 없음)",
+  "grade": "초3",
+  "subject": "수학",
+  "difficulty": "기본",
+  "questions": [
+    {
+      "type": "choice",
+      "question": "원에 대해 바르게 설명한 것은 무엇입니까?",
+      "options": [
+        "곧은 선분으로 이루어져 있다",
+        "뾰족한 부분이 있다",
+        "굽은 선으로 이루어져 있고 뾰족한 부분이 없다",
+        "네모난 모양이다"
+      ],
+      "answerIndex": 2,
+      "timeLimit": 30,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanation": "원은 굽은 선으로 이루어져 있고, 뾰족한 부분이 없어요.\n답은 '굽은 선으로 이루어져 있고 뾰족한 부분이 없다'입니다.\n어느 쪽에서 보아도 동그란 모양인 것이 원이에요.",
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0
+    },
+    {
+      "type": "match",
+      "question": "원의 중심, 반지름, 지름의 뜻을 알맞게 이어 보세요.",
+      "pairs": [
+        {
+          "left": "원의 중심",
+          "right": "누름 못이 꽂혔던 점"
+        },
+        {
+          "left": "반지름",
+          "right": "원의 중심과 원 위의 한 점을 이은 선분"
+        },
+        {
+          "left": "지름",
+          "right": "원의 중심을 지나도록 원 위의 두 점을 이은 선분"
+        }
+      ],
+      "timeLimit": 60,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanation": "원의 중심은 원을 그릴 때 누름 못이 꽂혔던 점이에요.\n답은 원의 중심-누름 못이 꽂혔던 점, 반지름-원의 중심과 원 위의 한 점을 이은 선분, 지름-원의 중심을 지나도록 원 위의 두 점을 이은 선분입니다.\n반지름은 원의 중심과 원 위의 한 점을 이은 것이고, 지름은 원 위의 두 점을 이으면서 원의 중심을 지나는 선분이에요.",
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0
+    },
+    {
+      "type": "ox",
+      "question": "한 원에서 반지름은 셀 수 없이 많이 그을 수 있습니다.",
+      "options": [
+        "O",
+        "X"
+      ],
+      "answerIndex": 0,
+      "timeLimit": 30,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanation": "한 원에서 반지름은 원하는 만큼 셀 수 없이 많이 그을 수 있어요.\n답은 O입니다.\n반지름을 많이 그어도 길이가 모두 같아서 원이 둥글게 보여요.",
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0
+    },
+    {
+      "type": "choice",
+      "question": "친구들과 고리 던지기 놀이를 하려고 합니다. 기둥과 친구 사이의 거리가 모두 같게 서려면 어떻게 서야 합니까?",
+      "options": [
+        "기둥을 중심으로 원 모양으로 선다",
+        "기둥 앞에 일직선으로 나란히 선다",
+        "기둥에서 가까운 곳에 모여 선다",
+        "기둥에서 멀수록 친구 사이가 좁아지게 선다"
+      ],
+      "answerIndex": 0,
+      "timeLimit": 60,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanation": "기둥을 중심으로 원 모양으로 서면 기둥과 친구 사이의 거리가 모두 같아요.\n답은 '기둥을 중심으로 원 모양으로 선다'입니다.\n원의 중심에서 원 위의 어느 점까지나 거리가 같다는 성질을 이용한 거예요.",
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0
+    },
+    {
+      "type": "ox",
+      "question": "지름은 원에 그을 수 있는 가장 짧은 선분입니다.",
+      "options": [
+        "O",
+        "X"
+      ],
+      "answerIndex": 1,
+      "timeLimit": 30,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanation": "원에 그을 수 있는 가장 긴 선분은 지름이에요.\n답은 X입니다.\n지름을 따라 접으면 원이 똑같이 둘로 나누어지고, 한 원에서 지름의 길이는 모두 같아요.",
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0
+    },
+    {
+      "type": "ox",
+      "question": "지름을 따라 원을 접으면 원이 똑같이 둘로 나누어집니다.",
+      "options": [
+        "O",
+        "X"
+      ],
+      "answerIndex": 0,
+      "timeLimit": 30,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanation": "지름을 따라 원을 접으면 반쪽이 정확히 포개어져 원이 똑같이 둘로 나누어져요.\n답은 O입니다.\n한 원에서 지름은 길이가 모두 같고 셀 수 없이 많이 그을 수 있어요.",
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0
+    },
+    {
+      "type": "choice",
+      "question": "원의 중심이 같은 원 3개를 그렸습니다. 3개의 원에서 같은 점은 무엇입니까?",
+      "options": [
+        "원의 크기가 같다",
+        "원의 중심이 같다",
+        "지름의 길이가 같다",
+        "반지름의 길이가 같다"
+      ],
+      "answerIndex": 1,
+      "timeLimit": 30,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanation": "원의 중심이 같은 원 3개는 반지름의 길이가 달라 원의 크기도 달라요.\n답은 '원의 중심이 같다'입니다.\n중심은 같아도 반지름이 달라지면 지름의 길이도 달라져요.",
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0
+    },
+    {
+      "type": "blank",
+      "question": "한 원에서 지름이 18 cm이면 반지름은 * cm입니다.",
+      "acceptedAnswers": [
+        "9",
+        "9 cm",
+        "9cm"
+      ],
+      "timeLimit": 30,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanation": "지름은 반지름의 2배이므로 반지름은 지름을 2로 나눈 것과 같아요.\n답은 9입니다.\n18 cm를 그대로 쓰지 말고 18 ÷ 2 = 9 cm로 구해요.",
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0
+    },
+    {
+      "type": "blank",
+      "question": "모눈 한 칸의 길이가 2 cm인 모눈종이 위에 시계를 놓았습니다. 시계가 가로로 모눈 8칸을 차지할 때 시계의 지름은 ** cm입니다.",
+      "acceptedAnswers": [
+        "16",
+        "16 cm",
+        "16cm"
+      ],
+      "timeLimit": 60,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanation": "모눈 한 칸이 2 cm이므로 시계의 지름은 2 × 8 = 16 cm예요.\n답은 16입니다.\n모눈 8칸을 그대로 8 cm로 쓰지 말고 한 칸이 2 cm인 것을 먼저 곱해요.",
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0
+    },
+    {
+      "type": "choice",
+      "question": "컴퍼스만 사용하여 주어진 원과 크기가 같은 원을 그리려고 합니다. 어떻게 해야 합니까?",
+      "options": [
+        "주어진 원의 지름만큼 벌려서 그대로 옮겨 그린다",
+        "주어진 원보다 조금 더 크게 벌려서 그린다",
+        "주어진 원보다 조금 더 작게 벌려서 그린다",
+        "주어진 원의 반지름만큼 벌려서 그대로 옮겨 그린다"
+      ],
+      "answerIndex": 3,
+      "timeLimit": 60,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanation": "컴퍼스의 침을 주어진 원의 중심에 꽂고 반지름만큼 벌린 뒤, 컴퍼스를 그대로 옮겨서 원을 그려요.\n답은 '주어진 원의 반지름만큼 벌려서 그대로 옮겨 그린다'입니다.\n컴퍼스를 벌린 만큼이 반지름이므로 지름만큼 벌리면 안 돼요.",
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0
+    },
+    {
+      "type": "blank",
+      "question": "지름이 12 cm인 원을 컴퍼스로 그리려면 컴퍼스를 * cm만큼 벌려야 합니다.",
+      "acceptedAnswers": [
+        "6",
+        "6 cm",
+        "6cm"
+      ],
+      "timeLimit": 30,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanation": "컴퍼스는 원의 반지름만큼 벌려야 해요.\n답은 6입니다.\n지름 12 cm를 그대로 벌리지 말고 반지름인 12 ÷ 2 = 6 cm만큼 벌려요.",
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0
+    },
+    {
+      "type": "order",
+      "question": "원의 크기가 작은 것부터 차례대로 나열하세요.",
+      "items": [
+        "지름이 6 cm인 원",
+        "지름이 10 cm인 원",
+        "반지름이 2 cm인 원",
+        "반지름이 4 cm인 원"
+      ],
+      "answerOrder": [
+        2,
+        0,
+        3,
+        1
+      ],
+      "timeLimit": 60,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanation": "반지름이 2 cm인 원은 지름이 4 cm, 반지름이 4 cm인 원은 지름이 8 cm예요.\n답은 반지름이 2 cm인 원 → 지름이 6 cm인 원 → 반지름이 4 cm인 원 → 지름이 10 cm인 원 순서입니다.\n원의 크기는 반지름이나 지름의 길이로 비교하고, 반지름은 2배 하여 지름으로 바꾸어 비교해요.",
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0
+    },
+    {
+      "type": "choice",
+      "question": "목걸이를 본떠 규칙에 따라 원을 점점 크게 그리려고 합니다. 첫 번째 원의 반지름은 5 cm이고, 다음 원의 반지름은 앞 원의 반지름의 2배입니다. 네 번째에 그릴 원의 반지름은 몇 cm입니까?",
+      "options": [
+        "10 cm",
+        "20 cm",
+        "40 cm",
+        "80 cm"
+      ],
+      "answerIndex": 2,
+      "timeLimit": 60,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanation": "두 번째 원의 반지름은 5 × 2 = 10 cm, 세 번째 원은 10 × 2 = 20 cm, 네 번째 원은 20 × 2 = 40 cm예요.\n답은 40 cm입니다.\n네 번째 원의 반지름은 5 cm에 2를 세 번 곱해서 구해요.",
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0
+    },
+    {
+      "type": "short",
+      "question": "가장 큰 원의 지름이 8 cm입니다. 그 안에 가장 큰 원의 반지름을 지름으로 하는 원을 그리고, 다시 그 원의 반지름을 지름으로 하는 가장 작은 원을 그렸습니다. 가장 작은 원의 반지름은 몇 cm입니까? (숫자만 쓰세요)",
+      "acceptedAnswers": [
+        "1",
+        "1 cm",
+        "1cm"
+      ],
+      "timeLimit": 60,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanation": "두 번째로 큰 원의 지름은 8 ÷ 2 = 4 cm이고, 가장 작은 원의 지름은 4 ÷ 2 = 2 cm예요.\n답은 1입니다.\n2 cm는 가장 작은 원의 지름이므로 반지름인 2 ÷ 2 = 1 cm로 구해야 해요.",
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0
+    },
+    {
+      "type": "choice",
+      "question": "지름에 대한 설명으로 옳지 않은 것은 무엇입니까?",
+      "options": [
+        "원의 중심을 지납니다",
+        "한 원에 한 개만 그을 수 있습니다",
+        "반지름의 2배입니다",
+        "원을 똑같이 둘로 나누는 선분입니다"
+      ],
+      "answerIndex": 1,
+      "timeLimit": 30,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanation": "한 원에 그을 수 있는 지름은 한 개가 아니라 셀 수 없이 많이 있어요.\n답은 '한 원에 한 개만 그을 수 있습니다'입니다.\n지름은 원의 중심을 지나고, 원에 그을 수 있는 가장 긴 선분이며, 반지름의 2배예요.",
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0
+    }
+  ]
+}

@@ -1,0 +1,337 @@
+{
+  "title": "초3 수학 3-2 — 나눗셈 (48~71쪽)",
+  "description": "미래엔 수학 3-2 · 3. 나눗셈 — 2~11차시 단원평가(50~71쪽) · 인쇄 48~71쪽 · 15문항(발표형 없음)",
+  "grade": "초3",
+  "subject": "수학",
+  "difficulty": "기본",
+  "questions": [
+    {
+      "type": "choice",
+      "question": "잘 마른 곶감 60개를 상자 2개에 똑같이 나누어 담으려고 합니다. 한 상자에 곶감을 몇 개씩 담아야 합니까?",
+      "options": [
+        "3개",
+        "20개",
+        "30개",
+        "40개"
+      ],
+      "answerIndex": 2,
+      "timeLimit": 60,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanation": "60은 10이 6개이므로 6÷2=3을 이용하여 60÷2=30이에요.\n답은 30개입니다.\n6÷2의 몫 3에서 멈추지 말고 10배를 해서 30개로 써야 해요.",
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0
+    },
+    {
+      "type": "choice",
+      "question": "열대 과일 36개를 바구니 3개에 똑같이 나누어 담으려고 합니다. 한 바구니에 열대 과일을 몇 개씩 담아야 합니까?",
+      "options": [
+        "2개",
+        "12개",
+        "13개",
+        "21개"
+      ],
+      "answerIndex": 1,
+      "timeLimit": 60,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanation": "36÷3은 십의 자리 3÷3=1, 일의 자리 6÷3=2를 계산하므로 몫이 12예요.\n답은 12개입니다.\n십의 자리 몫 1을 빼먹거나, 자리를 바꾸어 21로 쓰지 않도록 해요.",
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0
+    },
+    {
+      "type": "choice",
+      "question": "학생 42명이 3줄로 똑같이 나누어 섰습니다. 한 줄에 몇 명이 섰습니까?",
+      "options": [
+        "12명",
+        "13명",
+        "14명",
+        "24명"
+      ],
+      "answerIndex": 2,
+      "timeLimit": 60,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanation": "42÷3은 십의 자리 4÷3=1(나머지 1)을 계산하고, 남은 10과 2를 합한 12÷3=4를 계산하여 몫이 14예요.\n답은 14명입니다.\n십의 자리에서 남은 1을 10으로 바꾸어 내려 주어야 해요.",
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0
+    },
+    {
+      "type": "choice",
+      "question": "지우개 85개를 한 명에게 3개씩 나누어 주려고 합니다. 몇 명에게 나누어 줄 수 있고 몇 개가 남습니까?",
+      "options": [
+        "25명에게 주고 10개가 남습니다",
+        "28명에게 주고 1개가 남습니다",
+        "27명에게 주고 4개가 남습니다",
+        "28명에게 주고 2개가 남습니다"
+      ],
+      "answerIndex": 1,
+      "timeLimit": 60,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanation": "3×28=84이고 85-84=1이므로 85÷3=28…1이에요.\n답은 28명에게 주고 1개가 남습니다.\n나머지는 나누는 수 3보다 작아야 해요. 4개가 남으면 3명에게 한 명씩 더 줄 수 있어요.",
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0
+    },
+    {
+      "type": "choice",
+      "question": "870÷3의 몫은 얼마입니까?",
+      "options": [
+        "29",
+        "240",
+        "270",
+        "290"
+      ],
+      "answerIndex": 3,
+      "timeLimit": 60,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanation": "870÷3은 백의 자리 8÷3=2(나머지 2)로 200을 구하고, 남은 270÷3=90을 구하여 몫이 290이에요.\n답은 290입니다.\n십의 자리까지 나누어떨어지면 일의 자리에 0을 꼭 써야 해요. 0을 빼고 29라고 쓰지 않아요.",
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0
+    },
+    {
+      "type": "choice",
+      "question": "413÷5의 몫과 나머지를 바르게 구한 것은 어느 것입니까?",
+      "options": [
+        "몫 82, 나머지 3",
+        "몫 82, 나머지 2",
+        "몫 81, 나머지 8",
+        "몫 80, 나머지 13"
+      ],
+      "answerIndex": 0,
+      "timeLimit": 60,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanation": "413÷5는 41÷5=8(나머지 1)을 계산하고 13÷5=2(나머지 3)이므로 몫은 82, 나머지는 3이에요.\n답은 몫 82, 나머지 3입니다.\n5×82=410이고 410+3=413이에요. 나머지 8이나 13은 나누는 수 5보다 크므로 나머지가 될 수 없어요.",
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0
+    },
+    {
+      "type": "ox",
+      "question": "나눗셈에서 나머지는 나누는 수보다 항상 작습니다.",
+      "options": [
+        "O",
+        "X"
+      ],
+      "answerIndex": 0,
+      "timeLimit": 30,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanation": "14÷4=3…2에서 나누고 남은 2는 나누는 수 4보다 작아요.\n답은 O입니다.\n만약 나머지가 나누는 수와 같거나 크면 한 번 더 나눌 수 있으므로, 나머지는 나누는 수보다 항상 작아야 해요.",
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0
+    },
+    {
+      "type": "ox",
+      "question": "나누는 수가 4일 때 나머지가 될 수 있는 수는 0, 1, 2, 3, 4입니다.",
+      "options": [
+        "O",
+        "X"
+      ],
+      "answerIndex": 1,
+      "timeLimit": 30,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanation": "나누는 수가 4일 때 4는 나머지가 될 수 없어요. 4로 한 번 더 나눌 수 있기 때문이에요.\n답은 X입니다.\n24÷4, 25÷4, 26÷4, 27÷4의 나머지는 0, 1, 2, 3이므로 4는 빠져야 해요.",
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0
+    },
+    {
+      "type": "ox",
+      "question": "26÷6의 계산이 맞는지 확인하려면 6×4=24에서 2를 빼서 22가 되는지 확인합니다.",
+      "options": [
+        "O",
+        "X"
+      ],
+      "answerIndex": 1,
+      "timeLimit": 30,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanation": "나눗셈의 계산이 맞는지 확인할 때는 나누는 수와 몫을 곱한 수에 나머지를 더해요.\n답은 X입니다.\n6×4=24이고 24+2=26이면 맞아요. 나머지는 빼는 것이 아니라 더해야 해요.",
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0
+    },
+    {
+      "type": "blank",
+      "question": "432를 6으로 나눈 몫을 3으로 다시 나누면 **입니다.",
+      "acceptedAnswers": [
+        "24"
+      ],
+      "timeLimit": 60,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanation": "432÷6=72이고, 72÷3=24예요.\n답은 24입니다.\n432를 6과 3으로 한꺼번에 나누지 말고, 먼저 432÷6의 몫 72를 구한 뒤 3으로 나누어요.",
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0
+    },
+    {
+      "type": "blank",
+      "question": "607을 6으로 나눈 몫은 ***입니다.",
+      "acceptedAnswers": [
+        "101"
+      ],
+      "timeLimit": 60,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanation": "607÷6은 6÷6=1, 0÷6=0, 7÷6=1(나머지 1)이므로 몫이 101이에요.\n답은 101입니다.\n몫의 십의 자리에는 0을 꼭 써야 해요. 0을 빼고 11이라고 쓰지 않아요.",
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0
+    },
+    {
+      "type": "blank",
+      "question": "어떤 수를 4로 나누었더니 몫이 22이고 나머지가 3이었습니다. 어떤 수는 **입니다.",
+      "acceptedAnswers": [
+        "91"
+      ],
+      "timeLimit": 60,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanation": "나누는 수 × 몫 + 나머지 = 나누어지는 수이므로 4×22=88, 88+3=91이에요.\n답은 91입니다.\n91÷4=22…3으로 확인해요. 88에서 나머지 3을 빼지 말고 더해야 해요.",
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0
+    },
+    {
+      "type": "order",
+      "question": "몫이 작은 것부터 차례대로 나열하세요.",
+      "items": [
+        "48÷2",
+        "14÷4",
+        "42÷3",
+        "75÷8",
+        "36÷3"
+      ],
+      "answerOrder": [
+        1,
+        3,
+        4,
+        2,
+        0
+      ],
+      "timeLimit": 60,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanation": "14÷4=3…2, 75÷8=9…3, 36÷3=12, 42÷3=14, 48÷2=24예요.\n답은 14÷4 → 75÷8 → 36÷3 → 42÷3 → 48÷2 순서입니다.\n나머지가 있는 나눗셈은 몫만 비교해요. 14÷4는 몫이 3이므로 가장 작아요.",
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0
+    },
+    {
+      "type": "match",
+      "question": "나눗셈과 그 몫과 나머지를 알맞게 이어 보세요.",
+      "pairs": [
+        {
+          "left": "248÷2",
+          "right": "124"
+        },
+        {
+          "left": "71÷3",
+          "right": "23…2"
+        },
+        {
+          "left": "26÷6",
+          "right": "4…2"
+        },
+        {
+          "left": "413÷5",
+          "right": "82…3"
+        }
+      ],
+      "timeLimit": 60,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanation": "248÷2=124, 71÷3=23…2, 26÷6=4…2, 413÷5=82…3이에요.\n답은 248÷2-124, 71÷3-23…2, 26÷6-4…2, 413÷5-82…3으로 이어요.\n나머지가 있는 나눗셈은 '나누는 수 × 몫 + 나머지 = 나누어지는 수'로 확인해요.",
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0
+    },
+    {
+      "type": "short",
+      "question": "야구공 110개를 8모둠에 똑같이 나누어 주려고 합니다. 한 모둠에 몇 개씩 줄 수 있습니까? (숫자만 쓰세요)",
+      "acceptedAnswers": [
+        "13",
+        "13개",
+        "13 개"
+      ],
+      "timeLimit": 60,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanation": "110÷8=13…6이므로 한 모둠에 13개씩 주고 6개가 남아요.\n답은 13입니다.\n몫이 무엇을 뜻하는지 생각하며, 남는 야구공 수 6이 아니라 한 모둠에 줄 수 있는 수 13을 써야 해요.",
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0
+    }
+  ]
+}
