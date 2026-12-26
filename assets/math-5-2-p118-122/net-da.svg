@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 268 152" width="268" height="152" role="img" aria-label="전개도가 될 수 없는 모양 다">
+<title>전개도가 될 수 없는 모양 다</title>
+<rect x="18.0" y="18.0" width="58" height="58" fill="#E8F0FF"/>
+<rect x="192.0" y="18.0" width="58" height="58" fill="#E8F0FF"/>
+<rect x="18.0" y="76.0" width="58" height="58" fill="#E8F0FF"/>
+<rect x="76.0" y="76.0" width="58" height="58" fill="#E8F0FF"/>
+<rect x="134.0" y="76.0" width="58" height="58" fill="#E8F0FF"/>
+<rect x="192.0" y="76.0" width="58" height="58" fill="#E8F0FF"/>
+<line x1="18.0" y1="76.0" x2="76.0" y2="76.0" stroke="#6B7CA8" stroke-width="2.4" stroke-dasharray="6 5" stroke-linecap="round"/>
+<line x1="192.0" y1="76.0" x2="250.0" y2="76.0" stroke="#6B7CA8" stroke-width="2.4" stroke-dasharray="6 5" stroke-linecap="round"/>
+<line x1="76.0" y1="76.0" x2="76.0" y2="134.0" stroke="#6B7CA8" stroke-width="2.4" stroke-dasharray="6 5" stroke-linecap="round"/>
+<line x1="134.0" y1="76.0" x2="134.0" y2="134.0" stroke="#6B7CA8" stroke-width="2.4" stroke-dasharray="6 5" stroke-linecap="round"/>
+<line x1="192.0" y1="76.0" x2="192.0" y2="134.0" stroke="#6B7CA8" stroke-width="2.4" stroke-dasharray="6 5" stroke-linecap="round"/>
+<line x1="18.0" y1="18.0" x2="76.0" y2="18.0" stroke="#22315B" stroke-width="3.0" stroke-linecap="round"/>
+<line x1="18.0" y1="18.0" x2="18.0" y2="76.0" stroke="#22315B" stroke-width="3.0" stroke-linecap="round"/>
+<line x1="76.0" y1="18.0" x2="76.0" y2="76.0" stroke="#22315B" stroke-width="3.0" stroke-linecap="round"/>
+<line x1="192.0" y1="18.0" x2="250.0" y2="18.0" stroke="#22315B" stroke-width="3.0" stroke-linecap="round"/>
+<line x1="192.0" y1="18.0" x2="192.0" y2="76.0" stroke="#22315B" stroke-width="3.0" stroke-linecap="round"/>
+<line x1="250.0" y1="18.0" x2="250.0" y2="76.0" stroke="#22315B" stroke-width="3.0" stroke-linecap="round"/>
+<line x1="18.0" y1="134.0" x2="76.0" y2="134.0" stroke="#22315B" stroke-width="3.0" stroke-linecap="round"/>
+<line x1="18.0" y1="76.0" x2="18.0" y2="134.0" stroke="#22315B" stroke-width="3.0" stroke-linecap="round"/>
+<line x1="76.0" y1="76.0" x2="134.0" y2="76.0" stroke="#22315B" stroke-width="3.0" stroke-linecap="round"/>
+<line x1="76.0" y1="134.0" x2="134.0" y2="134.0" stroke="#22315B" stroke-width="3.0" stroke-linecap="round"/>
+<line x1="134.0" y1="76.0" x2="192.0" y2="76.0" stroke="#22315B" stroke-width="3.0" stroke-linecap="round"/>
+<line x1="134.0" y1="134.0" x2="192.0" y2="134.0" stroke="#22315B" stroke-width="3.0" stroke-linecap="round"/>
+<line x1="192.0" y1="134.0" x2="250.0" y2="134.0" stroke="#22315B" stroke-width="3.0" stroke-linecap="round"/>
+<line x1="250.0" y1="76.0" x2="250.0" y2="134.0" stroke="#22315B" stroke-width="3.0" stroke-linecap="round"/>
+</svg>
