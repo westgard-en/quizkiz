@@ -196,6 +196,7 @@ function syncEntryChrome() {
 
 function showScreen(name) {
   currentScreen = name;
+  document.body.classList.remove('booting'); // 첫 화면이 정해지기 전에는 아무 화면도 보이지 않아요
   $$('.screen').forEach(function (s) { s.classList.toggle('active', s.id === 'screen-' + name); });
   document.body.dataset.screen = name;
   // v1.8.4: 학생 화면(실시간 수업 · ?solo= 학생 공유)에서는 상단 BGM·볼륨 컨트롤을 숨겨요 (교사 화면은 그대로)

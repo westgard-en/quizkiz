@@ -2462,3 +2462,8 @@ body.rc-board-on #present-helper { display: none !important; }
 .sc-open[hidden], .sc-pad[hidden] { display: none; }
 .sc-tools { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px; }
 .sc-pad canvas { flex: 1; min-height: 0; width: 100%; touch-action: none; }
+
+/* v2.0.1 (#4): 초기화 전 교사 홈·상단 바 숨김 */
+body.booting .topbar { visibility: hidden; }
+.boot-note { display: none; margin: 0; text-align: center; position: fixed; inset: 45% 0 auto; }
+body.booting .boot-note { display: block; }
