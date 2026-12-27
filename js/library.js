@@ -484,6 +484,7 @@ function libCardHTML(item, entry) {
     '<button type="button" class="btn ghost sm" data-lib-action="dup" data-lib-id="' + id + '">⧉ 복제</button>' +
     '<button type="button" class="btn ghost sm" data-lib-action="archive" data-lib-id="' + id + '">' + (entry.archived ? '↩ 아카이브에서 꺼내기' : '🗂 아카이브(숨김)') + '</button>' +
     '<button type="button" class="btn danger-soft sm" data-lib-action="del" data-lib-id="' + id + '">🗑 삭제</button>' +
+    rosterButtonHTML(item, 'lib:' + item.id) +
     '</div>' +
     '</div>' +
     '</div>';
@@ -525,6 +526,7 @@ function repoItemHTML(r, entry, expanded) {
     '<div class="repo-actions">' +
     '<button type="button" class="btn ghost sm" data-repo-action="archive" data-repo-key="' + key + '">' + (entry.archived ? '↩ 꺼내기' : '🗂 숨기기') + '</button>' +
     '<button type="button" class="btn soft sm" data-repo-action="import" data-repo-key="' + key + '">📥 보관함에 저장</button>' +
+    rosterButtonHTML(r.quiz, 'repo:' + r.key) +
     '<button type="button" class="btn soft sm repo-qr-btn" data-repo-action="qr" data-repo-key="' + key + '" aria-label="' + esc(r.title) + ' 반복 모드 QR 코드" title="반복 모드 QR 코드 · 바로 입장 링크">📲 QR</button>' + // v1.8.3
     '</div>' +
     '</div>' +
@@ -837,6 +839,7 @@ function renderLibraryPanel() {
     '<div class="lib-tools">' +
     '<button type="button" class="btn primary sm" id="btn-lib-new">＋ 새 퀴즈 만들기</button>' +
     '<button type="button" class="btn ghost sm" id="btn-lib-backup">📤 전체 백업</button>' +
+    '<button type="button" class="btn ghost sm" data-roster="">👥 우리 반 이름</button>' +
     '<button type="button" class="btn ghost sm" id="btn-lib-merge" disabled>🔗 2개 합치기</button>' +
     '<label class="btn ghost sm file-btn">📂 복원<input type="file" id="lib-restore-input" accept=".json,application/json" hidden></label>' +
     '</div></div>' +

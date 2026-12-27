@@ -2467,3 +2467,8 @@ body.rc-board-on #present-helper { display: none !important; }
 body.booting .topbar { visibility: hidden; }
 .boot-note { display: none; margin: 0; text-align: center; position: fixed; inset: 45% 0 auto; }
 body.booting .boot-note { display: block; }
+
+/* v2.0.2 (#5) 우리 반 이름 */
+.roster-back { position: fixed; inset: 0; z-index: 150; display: grid; place-items: center; background: rgba(15, 23, 42, .5); }
+.roster-box { width: min(460px, 92vw); max-height: 90dvh; overflow: auto; padding: 18px; border-radius: 16px; background: #fff; color: #111827; }
+.roster-box textarea { width: 100%; }
