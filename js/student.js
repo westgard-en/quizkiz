@@ -19,6 +19,7 @@ function enterStudentJoin(prefillPin) {
   audio.setBgmAllowed(false);
   showScreen('student');
   S.phase = 'join';
+  syncEntryChrome();
   syncRoomPinBar();
   const saved = readJson(sessionStorage.getItem(STUDENT_SESSION_KEY));
   const pin = (prefillPin != null ? prefillPin : ((saved && saved.pin) || ''));
@@ -44,11 +45,16 @@ async function tryResumeStudent(pin) {
 function renderStudentJoin(pinPrefill, namePrefill) {
   stopStudentTimer();
   S.phase = 'join';
+  syncEntryChrome();
   syncRoomPinBar();
   const root = $('#student-root');
   root.innerHTML =
     '<div class="student-wrap"><div class="card join-card">' +
+    // v1.9 입구 B: 학생 참가 화면 구석의 작은 「교사 로그인」 버튼 (다른 교사 메뉴는 노출하지 않음)
+    '<div class="join-card-top">' +
     '<span class="stage-pill">🙋 학생 참가</span>' +
+    '<button type="button" class="btn ghost tiny join-teacher-login" id="btn-entry-teacher-login" aria-label="교사 로그인">🔒 교사 로그인</button>' +
+    '</div>' +
     '<h2>퀴즈에 참가해요!</h2>' +
     '<p class="muted" style="font-weight:600">앱 설치나 회원가입 없이 <b>방 번호</b>와 <b>닉네임</b>만 입력하면 돼요.</p>' +
     '<form id="stu-join-form" autocomplete="off" novalidate>' +
@@ -247,6 +253,7 @@ async function joinStudent() {
   sessionStorage.setItem(STUDENT_SESSION_KEY, JSON.stringify({ pin: pin, playerId: pid, name: S.name }));
   audio.setSilent(true);
   audio.setBgmAllowed(false);
+  syncEntryChrome();
   syncRoomPinBar();
   if (S.unsub) { try { S.unsub(); } catch (e) {} }
   S.unsub = adapter.subscribe(pin, onStudentRoom);
@@ -266,6 +273,7 @@ function leaveStudent(removeFromLobby) {
   S.pin = null; S.playerId = null; S.room = null; S.viewKey = '';
   S.answering = false; S.timeUpShown = false; S.lastSfxKey = null; S.podiumFxDone = false;
   S.draft = null; S.draftKey = '';
+  syncEntryChrome();
   syncRoomPinBar();
 }
 
@@ -299,7 +307,7 @@ function updateStudentTimerVisual(room, q, now) {
 function studentTick() {
   const room = S.room;
   if (!room || !room.meta || room.meta.state !== 'question') { stopStudentTimer(); return; }
-  const q = room.quiz && room.quiz.questions && room.quiz.questions[room.meta.qIndex];
+  const q = quizQuestionAt(room, room.meta.qIndex);
   if (!q) { stopStudentTimer(); return; }
   const now = Date.now();
   const tv = updateStudentTimerVisual(room, q, now);
@@ -401,7 +409,7 @@ function renderStudentView(room, st, qIndex) {
   const meta = room.meta || {};
   if (st === 'practice') { handleStudentPracticeRoom(room); return; }
   const smode = normalizeTeacherMode(meta.mode);
-  const q = room.quiz && room.quiz.questions && room.quiz.questions[qIndex];
+  const q = quizQuestionAt(room, qIndex);
 
   if (st === 'lobby' || !q) {
     // v1.8.4: 학생 대기실에는 나가기 버튼 없음 — 학생은 입장 → 풀기 → 결과 보기만 (상단 로고도 잠금)
@@ -510,7 +518,7 @@ function studentWaitingHTML(room) {
     const t = st.teams.find(function (x) { return x.id === tid; });
     gameNote = '<div class="wait-game" id="stu-wait-game">⚡ 팀 파워업 모드' + (t ? (' · 내 팀 ' + teamBadgeHTML(t) + ' ' + esc(t.name)) : '') + '</div>';
   } else if (mode === 'race') {
-    gameNote = '<div class="wait-game" id="stu-wait-game">🤖 로봇탈출 레이스 모드 — 정답을 맞히면 코인 러너로 부스터를 모아요!</div>';
+    gameNote = '<div class="wait-game" id="stu-wait-game">🤖 로봇 추격 모드 — 문제를 풀고 미니게임으로 로봇을 따돌려요!</div>';
   } else if (mode === 'speed') {
     gameNote = '<div class="wait-game" id="stu-wait-game">🏴‍☠️ 스피드 레이스 모드 — 정답을 맞히면 보물섬 트랙을 앞으로!</div>';
   } else if (mode === 'solo') {
@@ -626,9 +634,22 @@ function studentRaceQuestionHTML(room, q, qIndex, mine, draft) {
     : '<div class="wait-banner">' + studentAnswerHint(q) + ' <small>(답한 친구 <b data-answered-count>' + answeredCount + '</b>명)</small></div>';
   const startAt = Number(room.meta.questionStartedAt) || 0;
   const launchPending = startAt - Date.now() > 0;
+  // v1.9: 로봇 추격 모드 — 현재 라운드(R x/y) · 이번 라운드 몇 번째 문제(Q n) · 라운드 결과 배너
+  const rm = room.meta || {};
+  const round = Math.max(1, Number(rm.round) || 1);
+  const roundCount = Math.max(1, Number(rm.roundCount) || 1);
+  const qInRound = (typeof chaseQInRound === 'function') ? chaseQInRound(rm, qIndex) : (qIndex + 1);
+  const flashAt = Number(rm.roundFlashAt) || 0;
+  const flashOn = flashAt && (Date.now() - flashAt) < 2600;
+  const flashRound = Number(rm.roundFlashRound) || round;
+  const flashHtml = flashOn
+    ? '<div class="stu-round-flash ' + (rm.roundFlashOk ? 'ok' : 'fail') + '" id="stu-round-flash" role="status">' +
+      (rm.roundFlashOk ? ('🏁 R' + flashRound + ' 성공!' ) : ('🤖 로봇에게 잡혔다! 모두 R' + flashRound + ' 다시 도전!')) + '</div>'
+    : '';
   return '<div class="student-stage student-race-stage">' +
+    flashHtml +
     '<div class="stu-top">' +
-    '<span class="stage-pill">문제 <b>' + (qIndex + 1) + '</b> / ' + room.meta.total + '</span>' +
+    '<span class="stage-pill">R' + round + '/' + roundCount + ' · Q <b>' + qInRound + '</b></span>' +
     typePillHTML(q) + chip +
     '<span class="score-pill">⭐ <b data-my-score>' + fmtNum(me.score || 0) + '</b>점</span>' +
     '</div>' +
@@ -654,14 +675,28 @@ function stopStudentMiniGames() {
     S.coinGame.done = true;
     S.coinGame = null;
   }
-  if (S.laserGame) { try { cancelAnimationFrame(S.laserGame.raf); } catch (e) {} S.laserGame = null; }
+  if (S.spikeGame) {
+    try { cancelAnimationFrame(S.spikeGame.raf); } catch (e) {}
+    if (S.spikeGame.cleanup) { try { S.spikeGame.cleanup(); } catch (e) {} }
+    S.spikeGame.done = true;
+    S.spikeGame = null;
+  }
+  if (S.laserGame) {
+    try { cancelAnimationFrame(S.laserGame.raf); } catch (e) {}
+    if (S.laserGame.cleanup) { try { S.laserGame.cleanup(); } catch (e) {} }
+    S.laserGame = null;
+  }
   if (S.miniTimer) { clearInterval(S.miniTimer); S.miniTimer = null; }
 }
 function miniShellHTML(room, kind, inner) {
   const meta = room.meta || {};
   const remain = Math.max(0, Math.ceil(((Number(meta.miniEndsAt) || 0) - Date.now()) / 1000));
-  return '<div class="student-stage student-mini' + (kind === 'laser' ? ' mini-laser' : ' mini-coin-screen') + '" id="student-mini" data-mini-kind="' + kind + '">' +
-    '<div class="stu-top"><span class="stage-pill">' + (kind === 'laser' ? '⚡ 3레인 레이저 피하기' : '🪙 코인 러너') + '</span>' +
+  const isLaser = kind === 'laser';
+  const label = isLaser
+    ? '⚡ 레이저 피하기'
+    : ((typeof spikeMiniLabel === 'function' && spikeMiniLabel(meta)) || '🌵 가시를 피해서');
+  return '<div class="student-stage student-mini' + (isLaser ? ' mini-laser' : ' mini-coin-screen') + '" id="student-mini" data-mini-kind="' + kind + '">' +
+    '<div class="stu-top"><span class="stage-pill">' + label + '</span>' +
     '<span class="mini-remain-pill">⏱ <b data-mini-remain>' + remain + '</b>초</span></div>' +
     studentGameBarHTML(room) + inner + '</div>';
 }
@@ -686,28 +721,18 @@ function renderStudentMinigame(room) {
   stopStudentMiniGames();
   const meta = room.meta || {};
   const qIndex = Number(meta.miniQ != null ? meta.miniQ : meta.qIndex) || 0;
-  const q = (room.quiz && room.quiz.questions && room.quiz.questions[qIndex]) || {};
+  const q = quizQuestionAt(room, qIndex) || {};
   const kind = meta.miniKind === 'laser' ? 'laser' : 'coin';
   const key = String(meta.miniKey || raceV18MiniKey(kind, qIndex));
-  const remainMs = Math.max(0, (Number(meta.miniEndsAt) || 0) - Date.now());
-  const answers = (room.answers && room.answers[qIndex]) || {};
-  const mine = answers[S.playerId] || null;
-  if (kind === 'coin') {
-    if (mine && (mine.correct === undefined || mine.correct === null)) {
-      root.innerHTML = miniShellHTML(room, 'coin', '<div class="mini-wait"><div class="mini-wait-emoji">⏳</div><h2>채점 중…</h2><p>잠깐만 기다려 주세요!</p></div>');
-      startMiniCountdown(room, key);
-      return;
-    }
-    if (mine && mine.correct === true) {
-      if (S.miniDoneKey === key) { renderCoinRunnerDone(room, key, S.miniLocal && S.miniLocal.key === key ? S.miniLocal : null); return; }
-      startCoinRunner(room, meta, q, qIndex, key);
-      return;
-    }
-    renderStudentMiniExplain(room, meta, q, qIndex, key, remainMs);
+  // v1.9: 로봇 추격 모드 — 완료한 라운드의 미니게임 결과 화면 유지
+  if (S.miniDoneKey === key) {
+    if (kind === 'laser') renderLaserDone(room, key, S.miniLocal && S.miniLocal.key === key ? S.miniLocal : null);
+    else renderSpikeDone(room, key, S.miniLocal && S.miniLocal.key === key ? S.miniLocal : null);
     return;
   }
-  if (S.miniDoneKey === key) { renderLaserDone(room, key, S.miniLocal && S.miniLocal.key === key ? S.miniLocal : null); return; }
-  startLaserGame(room, meta, q, qIndex, key);
+  if (kind === 'laser') { startLaserGame(room, meta, q, qIndex, key); return; }
+  // v1.9: 「가시를 피해서」 4가지 모드 중 하나가 랜덤 등장 · 모든 학생이 바로 플레이 (별도 튜토리얼 없음)
+  startSpikeGame(room, meta, q, qIndex, key);
 }
 // 오답자: 같은 8초 동안 핵심 해설 카드
 function renderStudentMiniExplain(room, meta, q, qIndex, key, remainMs) {
@@ -817,17 +842,17 @@ function studentFinalHTML(room) {
       '<div class="stu-team-line">🏆 우승 팀: <b>' + (st.ranking[0] ? esc(st.ranking[0].name) : '-') + '</b>' + (st.mvp ? ' · 👑 MVP: <b>' + esc(st.mvp.name) + '</b> (' + fmtNum(st.mvp.score) + '점)' : '') + '</div>' +
       '</div>';
   } else if (fmode === 'race') {
-    const rv = computeRaceV18(room);
-    const myIdxR = rv.ranking.findIndex(function (r) { return r.id === S.playerId; });
-    const meR = myIdxR >= 0 ? rv.ranking[myIdxR] : null;
-    const topR = rv.ranking.slice(0, 3);
+    const ct = (typeof computeChaseTotals === 'function') ? computeChaseTotals(room) : [];
+    const myIdxR = ct.findIndex(function (r) { return r.id === S.playerId; });
+    const meR = myIdxR >= 0 ? ct[myIdxR] : null;
+    const topR = ct.slice(0, 3);
     const medalsR = ['🥇', '🥈', '🥉'];
     gameResult = '<div class="card stu-race-result" id="stu-race-result">' +
-      '<div class="card-label">🤖 로봇탈출 레이스 결과</div>' +
+      '<div class="card-label">🤖 로봇 추격 모드 결과</div>' +
       '<ol class="stu-race-top">' + (topR.map(function (r, i) {
         return '<li class="' + (i === 0 ? 'first' : '') + '"><span aria-hidden="true">' + medalsR[i] + '</span> ' + esc(r.name) + ' <b>' + r.pos + '%</b>' + (r.finished ? ' 🏁' : '') + '</li>';
       }).join('') || '<li>참가자가 없어요</li>') + '</ol>' +
-      (meR ? '<div class="stu-team-line">내 순위 <b>' + (myIdxR + 1) + '위</b> · 위치 <b>' + meR.pos + '%</b>' + (meR.finished ? ' · 🏁 탈출!' : '') + ' · 🪙 ' + meR.coins + '개' + (meR.laserDodged ? ' · ⚡ ' + meR.laserDodged + '회피' : '') + '</div>' : '') +
+      (meR ? '<div class="stu-team-line">내 거리 <b>' + meR.pos + '%</b> · 점수 <b>' + fmtNum(meR.score || 0) + '점</b> · 정답 <b>' + meR.correct + '</b>개 · 🪙 ' + meR.coins + '개' + (meR.laserDodged ? ' · ⚡ ' + meR.laserDodged + '회피' : '') + '</div>' : '') +
       '</div>';
   }
   return '<div class="student-stage">' +
@@ -902,7 +927,7 @@ function refreshStudentAnswerArea() {
   const room = S.room;
   if (!room || !room.meta || room.meta.state !== 'question') return;
   const qIndex = room.meta.qIndex;
-  const q = room.quiz && room.quiz.questions && room.quiz.questions[qIndex];
+  const q = quizQuestionAt(room, qIndex);
   if (!q || q.type === 'present' || q.type === 'choice' || q.type === 'ox') return;
   const area = root.querySelector('#answer-area');
   if (!area) return;
@@ -954,7 +979,7 @@ function handleAnswerSubmit(scope) {
     const room = S.room;
     if (!room || !room.meta || room.meta.state !== 'question') return;
     const qIndex = room.meta.qIndex;
-    const q = room.quiz && room.quiz.questions && room.quiz.questions[qIndex];
+    const q = quizQuestionAt(room, qIndex);
     if (!q) return;
     const answers = (room.answers && room.answers[qIndex]) || {};
     if (answers[S.playerId]) return;
@@ -1017,7 +1042,7 @@ function handleAnswerAreaClick(e) {
       const room = S.room;
       if (!room || !room.meta || room.meta.state !== 'question') return true;
       const qIndex = room.meta.qIndex;
-      const q = room.quiz.questions[qIndex];
+      const q = quizQuestionAt(room, qIndex);
       if (!q || q.type !== 'match') return true;
       const answers = (room.answers && room.answers[qIndex]) || {};
       if (answers[S.playerId]) return true;
@@ -1053,7 +1078,7 @@ function handleAnswerAreaClick(e) {
       const room = S.room;
       if (!room || !room.meta || room.meta.state !== 'question') return true;
       const qIndex = room.meta.qIndex;
-      const q = room.quiz.questions[qIndex];
+      const q = quizQuestionAt(room, qIndex);
       if (!q || q.type !== 'order') return true;
       const answers = (room.answers && room.answers[qIndex]) || {};
       if (answers[S.playerId]) return true;

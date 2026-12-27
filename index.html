@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#4f46e5">
-  <meta name="quizkiz-version" content="1.8.4">
+  <meta name="quizkiz-version" content="1.9">
   <title>Quizkiz</title>
   <meta name="description" content="Quizkiz(퀴즈키즈) — 교실에서 바로 쓰는 실시간 퀴즈 플랫폼. 선택형(4/5지)·OX·선잇기·서술형·빈칸형·발표형·순서형 문제와 해설에 이미지·유튜브를 넣고, 반 친구들과 함께 풀어요. 🤖 로봇탈출 레이스(가시를 피해서 코인 러너·3레인 레이저 피하기·하위 20% 역전 보상), 팀 파워업, 귀여운 2D 캐릭터 아바타 12종×배경 링 10색, 반복 모드 우리 반 TOP 10, 랜덤 배경음악 10곡!">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8E%AF%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
 </head>
-<body data-screen="home" data-app-version="1.8.4">
+<body data-screen="home" data-app-version="1.9">
 
   <!-- 장식용 배경 도형 -->
   <div class="bg-deco" aria-hidden="true">
@@ -45,62 +45,52 @@
 
   <main id="main">
 
-    <!-- ══════════ 홈 ══════════ -->
-    <section id="screen-home" class="screen active" aria-label="홈">
-      <div class="hero">
-        <span class="hero-pill">🏫 교실에서 바로 쓰는 실시간 퀴즈 · 퀴즈키즈</span>
-        <h1>Quiz<span class="hl">kiz</span></h1>
-        <p class="hero-sub">카훗·띵커벨처럼 신나게! 문제와 해설에 <b>이미지</b>와 <b>유튜브</b>까지 넣어 반 친구들과 함께 풀어요.</p>
-      </div>
+    <!-- ══════════ 교사 홈 (교사 로그인 후) — v1.9: 메뉴는 「수업하기」 + 「퀴즈 저장소」 딱 2개 ══════════ -->
+    <section id="screen-home" class="screen active" aria-label="교사 홈">
+      <div class="teacher-home" id="teacher-home">
+        <div class="th-head">
+          <span class="th-pill">🏫 교사 홈</span>
+          <div id="home-quiz-info" class="quiz-info-bar"></div>
+        </div>
 
-      <div id="home-quiz-info" class="quiz-info-bar"></div>
+        <!-- ① 수업하기 → 내부에서 일반 수업용 · 게임 모드 · 반복 모드 -->
+        <div class="card th-class-card" id="th-class-card">
+          <div class="th-class-head">
+            <span class="th-ico" aria-hidden="true">🏫</span>
+            <span class="th-body"><b>수업하기</b><small>일반 수업용 · 게임 모드 · 반복 모드</small></span>
+          </div>
+          <div class="th-class-sub" id="th-class-sub" role="group" aria-label="수업 종류 선택">
+            <button type="button" class="th-class-opt" data-class-cat="class">
+              <span class="tco-ico" aria-hidden="true">🏫</span>
+              <span class="tco-body"><b>일반 수업용</b><small>설명 → 카운트다운 풀이 → 정답 분포 → 해설 → 시상식</small></span>
+              <span class="tco-arrow" aria-hidden="true">→</span>
+            </button>
+            <button type="button" class="th-class-opt tco-game" data-class-cat="game">
+              <span class="tco-ico" aria-hidden="true">🎮</span>
+              <span class="tco-body"><b>게임 모드</b><small>🤖 로봇 추격 모드 — 전자칠판 현황판 · 학생은 자기 기기에서 문제 풀이 + 미니게임</small></span>
+              <span class="tco-arrow" aria-hidden="true">→</span>
+            </button>
+            <button type="button" class="th-class-opt" data-class-cat="solo">
+              <span class="tco-ico" aria-hidden="true">🔁</span>
+              <span class="tco-body"><b>반복 모드</b><small>QR·링크로 학생 입장 · 각자 속도로 반복 학습</small></span>
+              <span class="tco-arrow" aria-hidden="true">→</span>
+            </button>
+          </div>
+        </div>
 
-      <div class="mode-grid">
-        <button type="button" class="mode-card mc-teacher" data-go="teacher">
-          <span class="mode-icon" aria-hidden="true">🏫</span>
-          <span class="mode-body">
-            <span class="mode-title">수업용 <small>교사 진행</small></span>
-            <span class="mode-desc">방을 열고 아이들과 실시간으로 함께 풀어요. 설명 시간 → 카운트다운 풀이 → 정답 분포 → 해설 → 시상식!</span>
-          </span>
-          <span class="mode-arrow" aria-hidden="true">→</span>
-        </button>
+        <!-- ② 퀴즈 저장소 (하단 · 기존 목록/편집/출제 기능 유지) -->
+        <div class="th-store" id="th-store">
+          <div class="th-store-head">
+            <h2>🗂 퀴즈 저장소</h2>
+            <span class="hint">목록 · 편집 · AI 출제 · 반복 모드 QR</span>
+          </div>
+          <div id="home-library" class="library-card card"></div>
+        </div>
 
-        <button type="button" class="mode-card mc-student" data-go="student">
-          <span class="mode-icon" aria-hidden="true">🙋</span>
-          <span class="mode-body">
-            <span class="mode-title">학생 참가 <small>PIN 입장</small></span>
-            <span class="mode-desc">방 번호(PIN)와 닉네임만 입력하면 끝. 앱 설치·회원가입 없이 바로 풀어요.</span>
-          </span>
-          <span class="mode-arrow" aria-hidden="true">→</span>
-        </button>
-
-        <button type="button" class="mode-card mc-solo" data-go="solo">
-          <span class="mode-icon" aria-hidden="true">🔁</span>
-          <span class="mode-body">
-            <span class="mode-title">반복 모드 <small>혼자 복습</small></span>
-            <span class="mode-desc">혼자서 무한 반복하며 최고 점수에 도전! 완료하면 <b>🏆 우리 반 TOP 10</b> 랭킹에 올라가요.</span>
-            <span class="best-chip" id="home-solo-best">아직 기록이 없어요</span>
-          </span>
-          <span class="mode-arrow" aria-hidden="true">→</span>
-        </button>
-
-        <button type="button" class="mode-card mc-editor" data-go="editor">
-          <span class="mode-icon" aria-hidden="true">✏️</span>
-          <span class="mode-body">
-            <span class="mode-title">퀴즈 만들기 <small>AI 출제 · 직접 편집</small></span>
-            <span class="mode-desc">PDF·자료를 어느 AI에든 넣어 문제로 바꾸는 <b>AI 출제 통로</b>와 직접 추가·수정, JSON 가져오기/내보내기까지.</span>
-          </span>
-          <span class="mode-arrow" aria-hidden="true">→</span>
-        </button>
-      </div>
-
-      <!-- 📚 내 퀴즈 보관함 (멀티 퀴즈) -->
-      <div id="home-library" class="library-card card"></div>
-
-      <div id="home-settings" class="settings-card"></div>
-
-      <div class="home-foot">
-        <span class="soon-badge">🆕 v1.8.4 업데이트 — 학생 화면 잠금(홈·BGM 제거) · 수업하기 모드 선택·2단 대기실 · 반복 모드 방 · 스피드 레이스 · 1~5등 바 확대</span>
+        <p class="helper th-account-line" id="th-account-line"></p>
+        <div class="home-foot">
+          <span class="soon-badge">🆕 v1.9 업데이트 — 비로그인 입구=학생 참가 · 수업하기 3종 · 🤖 로봇 추격 모드 전면 개편 · 가시 피하기 4모드 랜덤 · 4칸 레이저</span>
+        </div>
       </div>
     </section>
 
@@ -295,6 +285,8 @@
   <script defer src="js/teacher-live.js"></script>
   <script defer src="js/race-mode.js"></script>
   <script defer src="js/coin-runner.js"></script>
+  <script defer src="js/spike-runner.js"></script>
+  <script defer src="js/chase-v19.js"></script>
   <script defer src="js/student.js"></script>
   <script defer src="js/editor.js"></script>
   <script defer src="app.js"></script>

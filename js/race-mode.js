@@ -409,224 +409,234 @@ function raceV18RoundReward(room, qIndex, kind) {
   return kind === 'shield' ? (d.shieldPending || {}) : (d.coinPending || {});
 }
 
-/* ── 🤖 로봇탈출 레이스 · 교사 칠판(경마식 트랙 보드) ── */
-function raceLanesInnerHTML(rv) {
-  if (!rv.ranking.length) return '<div class="rv-empty">아직 입장한 친구가 없어요. 친구들이 입장하면 트랙에 아바타가 나타나요.</div>';
-  const size = rv.ranking.length > 16 ? 28 : (rv.ranking.length > 10 ? 32 : 38);
-  return rv.ranking.map(function (r, i) {
-    const pos = clamp(r.pos, 0, 100);
-    const danger = pos <= rv.robotPos;
-    return '<div class="rv-lane' + (danger ? ' danger' : '') + (r.finished ? ' finished' : '') + '" data-rv-pid="' + esc(r.id) + '" data-rv-pos="' + pos + '" data-rv-rank="' + (i + 1) + '" title="' + esc(r.name) + '">' +
-      '<span class="rv-rank">' + (i + 1) + '</span>' +
-      '<div class="rv-road">' +
-      '<div class="rv-fill" style="width:' + pos + '%"></div>' +
-      '<div class="rv-runner" style="left:calc((100% - ' + (size + 6) + 'px) * ' + (pos / 100).toFixed(3) + ')">' + avatarBadgeHTML(r.avatar, r.name, size) + '</div>' +
-      '</div>' +
-      '<div class="rv-tags">' +
-      (r.rocketNext ? '<span class="rv-tag rocket" title="다음 정답에 비상 로켓 부스터 +12%">🚀</span>' : '') +
-      (r.goldenNext ? '<span class="rv-tag golden" title="로봇 근처 오답자 → 다음 정답 시 황금 스프링 대점프 +20%">🌟</span>' : '') +
-      (r.coin2x ? '<span class="rv-tag coin" title="이번 코인 러너 코인 2배">🪙×2</span>' : '') +
-      (r.laserShield ? '<span class="rv-tag shield" title="레이저 방어막 1회">🛡</span>' : '') +
-      (r.finished ? '<span class="rv-finish-tag">🏁 탈출</span>' : '') +
-      '<span class="rv-posnum">' + pos + '%</span>' +
-      '</div></div>';
-  }).join('');
+/* ── 🏃 v1.9 로봇 추격 모드 · 교사 전자칠판 현황판 (문제 제시·다음 버튼 없음 · 자동 진행) ── */
+function rcRobotSVG() {
+  const face = (T && T.robotFace)
+    ? '<image href="' + esc(T.robotFace) + '" x="52" y="30" width="66" height="66" preserveAspectRatio="xMidYMid slice" clip-path="url(#rcFaceClip)"/><circle cx="85" cy="63" r="33" fill="none" stroke="#0e7490" stroke-width="4"/>'
+    : '<circle cx="68" cy="58" r="11" fill="#bae6fd" stroke="#0e7490" stroke-width="3"/><circle cx="102" cy="58" r="11" fill="#bae6fd" stroke="#0e7490" stroke-width="3"/><circle cx="68" cy="58" r="4.5" fill="#0369a1"/><circle cx="102" cy="58" r="4.5" fill="#0369a1"/><path d="M68 80 Q85 92 102 80" fill="none" stroke="#7c2d12" stroke-width="4" stroke-linecap="round"/>';
+  return '<svg class="rc-robot-svg" viewBox="0 0 170 190" aria-hidden="true">' +
+    '<defs><linearGradient id="rcBody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffa07a"/><stop offset="1" stop-color="#ff6b4a"/></linearGradient>' +
+    '<clipPath id="rcFaceClip"><circle cx="85" cy="63" r="32"/></clipPath></defs>' +
+    '<line x1="85" y1="30" x2="85" y2="12" stroke="#c2410c" stroke-width="5" stroke-linecap="round"/>' +
+    '<circle cx="85" cy="9" r="7" fill="#ff5d5d" stroke="#b91c1c" stroke-width="3"/>' +
+    '<rect x="10" y="94" width="30" height="16" rx="8" fill="url(#rcBody)" stroke="#9a3412" stroke-width="3"/>' +
+    '<path d="M12 88 l-6 12 8 4 -8 4 6 10" fill="none" stroke="#64748b" stroke-width="5" stroke-linecap="round"/>' +
+    '<rect x="130" y="94" width="30" height="16" rx="8" fill="url(#rcBody)" stroke="#9a3412" stroke-width="3"/>' +
+    '<path d="M158 88 l6 12 -8 4 8 4 -6 10" fill="none" stroke="#64748b" stroke-width="5" stroke-linecap="round"/>' +
+    '<rect x="36" y="26" width="98" height="72" rx="18" fill="url(#rcBody)" stroke="#9a3412" stroke-width="4"/>' +
+    face +
+    '<rect x="26" y="100" width="118" height="46" rx="14" fill="url(#rcBody)" stroke="#9a3412" stroke-width="4"/>' +
+    '<rect x="56" y="110" width="58" height="26" rx="6" fill="#0f172a" stroke="#9a3412" stroke-width="3"/>' +
+    '<polyline points="62,128 72,118 80,124 90,112 98,120 108,114" fill="none" stroke="#67e8f9" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>' +
+    '<circle cx="42" cy="120" r="4" fill="#fde047"/><circle cx="42" cy="132" r="4" fill="#86efac"/>' +
+    '<rect x="30" y="146" width="110" height="34" rx="14" fill="#475569" stroke="#1e293b" stroke-width="4"/>' +
+    '<circle cx="54" cy="163" r="11" fill="#94a3b8" stroke="#1e293b" stroke-width="3"/><circle cx="54" cy="163" r="4" fill="#334155"/>' +
+    '<circle cx="86" cy="163" r="11" fill="#94a3b8" stroke="#1e293b" stroke-width="3"/><circle cx="86" cy="163" r="4" fill="#334155"/>' +
+    '<circle cx="118" cy="163" r="11" fill="#94a3b8" stroke="#1e293b" stroke-width="3"/><circle cx="118" cy="163" r="4" fill="#334155"/>' +
+    '</svg>';
 }
-function raceCoinListHTML(room, rv) {
-  const meta = room.meta || {};
-  const qIndex = Number(meta.miniQ != null ? meta.miniQ : meta.qIndex) || 0;
-  const coinMap = (room.mini && room.mini['c' + qIndex]) || {};
-  const answers = (room.answers && room.answers[qIndex]) || {};
-  const rows = rv.ranking.map(function (r) {
-    const rec = (room.players && room.players[r.id] && room.players[r.id].answers && room.players[r.id].answers[qIndex]) || null;
-    const correct = rec && rec.correct === true;
-    const wrong = rec && rec.correct === false || (!rec && (Number(meta.miniEndsAt) || 0) < Date.now() && answers[r.id] === undefined ? false : false);
-    if (correct) {
-      const m = parseMiniResult(coinMap[r.id]);
-      const doubled = !!rv.rounds[qIndex] && !!rv.rounds[qIndex].coinPending[r.id];
-      const coins = m ? clamp(Math.round(Number(m.coins) || 0), 0, 60) : null;
-      return '<li class="rv-coin-row ok' + (m ? ' done' : '') + '" data-coin-pid="' + esc(r.id) + '"><span class="rc-name">' + avatarNameHTML(r.avatar, r.name, 24) + ' ' + esc(r.name) + '</span>' +
-        (doubled ? '<span class="rv-tag coin">🪙×2</span>' : '') +
-        (m ? ('<b class="rc-coins">🪙 ' + coins + (doubled ? ' → ' + Math.min(COIN_MAX_BOOST, coins * 2) : '') + '</b>' + (m.stunned ? ' <span class="rc-stun">💫 스턴</span>' : '')) : '<span class="rc-wait">달리는 중…</span>') + '</li>';
-    }
-    return '';
-  }).join('');
-  return rows || '<li class="rv-coin-empty">정답 친구가 없어요.</li>';
+function raceV19MiniName(meta) {
+  if (!meta) return '';
+  if (meta.miniKind === 'laser') return '⚡ 레이저 피하기';
+  const m = (typeof spikeMiniModeFor === 'function') ? spikeMiniModeFor(meta) : null;
+  return m ? (m.ico + ' 가시를 피해서 · ' + m.name) : '🌵 가시를 피해서';
 }
-function teacherLaserArenaHTML(room, rv) {
-  const meta = room.meta || {};
-  const plan = raceV18LaserPlan(meta.miniSeed);
-  const miniMap = (room.mini && room.mini[meta.miniKey]) || {};
-  const lastSafe = plan[plan.length - 1].safe;
-  const cols = [];
-  for (let lane = 0; lane < LASER_LANES; lane++) {
-    const markers = rv.ranking.map(function (p) {
-      const res = parseMiniResult(miniMap[p.id]);
-      let show = false, cls = '', resHtml = '';
-      if (res) {
-        const lq = parseInt(String(meta.miniKey || '').replace(/^l/, ''), 10);
-        const lr = rv.rounds[lq] && rv.rounds[lq].laser && rv.rounds[lq].laser[p.id];
-        const hit = clamp(Math.round(Number(lr ? lr.hit : (Number(res.hit) || 0)) || 0), 0, 3);
-        const dodged = clamp(Math.round(Number(res.dodged) || 0), 0, 3);
-        show = (lane === lastSafe);
-        cls = hit > 0 ? ' zapped' : ' survived';
-        resHtml = '<span class="lm-res">' + (hit > 0 ? ('⚡' + hit) : (lr && lr.shield ? '🛡' : '🌟')) + ' · ' + dodged + '/3</span>';
-      } else {
-        show = (lane === 1);
-      }
-      if (!show) return '';
-      return '<span class="laser-marker' + cls + '" data-laser-pid="' + esc(p.id) + '" title="' + esc(p.name) + '">' + avatarBadgeHTML(p.avatar, p.name, 34) + resHtml + '</span>';
-    }).join('');
-    cols.push('<div class="laser-lane" data-lane="' + lane + '">' +
-      '<span class="laser-lane-num">' + (lane === 0 ? '◀ 왼쪽' : (lane === 1 ? '가운데' : '오른쪽 ▶')) + '</span>' +
-      '<div class="laser-beam" data-laser-beam="' + lane + '"></div>' +
-      '<div class="laser-markers" data-laser-markers="' + lane + '">' + markers + '</div>' +
-      '</div>');
-  }
-  return '<div class="laser-grid">' + cols.join('') + '</div>';
+function rcProgressPct(room) {
+  const meta = (room && room.meta) || {};
+  const gs = Number(meta.gameStartedAt) || 0, ge = Number(meta.gameEndsAt) || 0;
+  if (!gs || !ge || ge <= gs) return 0;
+  return Math.round(clamp((Date.now() - gs) / (ge - gs), 0, 1) * 100);
+}
+function rcFmtClock(ms) {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+}
+function rcRunnersHTML(room, rows) {
+  const ids = Object.keys(room.players || {});
+  const n = ids.length;
+  if (!n) return '<div class="rc-empty">아직 입장한 친구가 없어요.<br>친구들이 입장하면 트랙 위에 달려 나와요!</div>';
+  const rowsN = clamp(Math.ceil(n / 4), 1, 5);
+  const avSize = n > 20 ? 46 : (n > 12 ? 54 : 64);
+  const byId = {};
+  (rows || []).forEach(function (p) { byId[p.id] = p; });
+  const robotPos = chaseRobotPos(room, Date.now());
+  return ids.map(function (pid, i) {
+    const p = byId[pid] || { id: pid, name: '친구', pos: 0, avatar: null };
+    const pos = clamp(Number(p.pos) || 0, 0, 100);
+    const row = i % rowsN;
+    const top = rowsN === 1 ? 44 : (8 + row * (78 / (rowsN - 1)));
+    const x = 22 + pos * 0.70; // 22%(로봇 바로 앞) ~ 92%(결승선 앞)
+    const danger = !p.finished && pos < robotPos;
+    return '<div class="rc-runner' + (danger ? ' danger' : '') + (p.finished ? ' finished' : '') + '" data-rc-pid="' + esc(pid) + '" data-rc-pos="' + Math.round(pos) + '" style="left:' + x.toFixed(2) + '%;top:' + top.toFixed(1) + '%;--rc-av:' + avSize + 'px">' +
+      '<span class="rc-name">' + esc(p.name || '친구') + '</span>' +
+      '<span class="rc-av">' + avatarBadgeHTML(p.avatar, p.name, avSize) + '</span>' +
+      '</div>';
+  }).join('');
 }
 function teacherRaceBoardInnerHTML(room) {
   const meta = room.meta || {};
-  const qs = (room.quiz && room.quiz.questions) || [];
-  const total = Number(meta.total) || qs.length || 0;
-  const qIndex = clamp(Number(meta.qIndex) || 0, 0, Math.max(0, qs.length - 1));
-  const q = qs[qIndex] || {};
-  const rv = computeRaceV18(room);
-  const state = meta.state;
-  const isMini = state === 'minigame' || state === 'distribution';
-  const isLast = qIndex >= total - 1;
-  const launchPending = state === 'question' && (Number(meta.questionStartedAt) || 0) - Date.now() > 0;
-  const topbar = '<div class="rv-topbar">' +
-    '<span class="stage-pill rv-qpill">Q <b>' + (qIndex + 1) + '</b> / ' + total + '</span>' +
-    '<div class="rv-progress"><div class="rv-progress-fill" id="rv-progress-fill" style="width:' + Math.round(((isMini ? qIndex + 1 : qIndex) / Math.max(1, total)) * 100) + '%"></div></div>' +
-    '<div class="rv-timer"><div class="rv-timer-track"><div class="rv-timer-fill" id="rv-timer-fill"></div></div><span class="rv-timer-num">⏱ <b data-rv-timer>' + (isMini ? Math.max(0, Math.ceil(((Number(meta.miniEndsAt) || 0) - Date.now()) / 1000)) : (q.timeLimit || 0)) + '</b></span></div>' +
+  const qIndex = Number(meta.qIndex) || 0;
+  const round = Math.max(1, Number(meta.round) || 1);
+  const roundCount = Math.max(1, Number(meta.roundCount) || 1);
+  const qInRound = chaseQInRound(meta, qIndex);
+  const rows = computeChaseV19(room);
+  const isMini = meta.state === 'minigame' || meta.state === 'distribution';
+  const pin = meta.pin || T.pin || '';
+  const pct = rcProgressPct(room);
+  const remainMs = Math.max(0, (Number(meta.gameEndsAt) || 0) - Date.now());
+  const miniName = isMini ? raceV19MiniName(meta) : '';
+  const robotPos = chaseRobotPos(room, Date.now());
+  const confetti = '<span class="rc-confetti cf1"></span><span class="rc-confetti cf2"></span><span class="rc-confetti cf3"></span><span class="rc-confetti cf4"></span><span class="rc-confetti cf5"></span><span class="rc-confetti cf6"></span>';
+  const bunting = '<span class="rc-bunting"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>';
+  return '<div class="rc-board' + (isMini ? ' rc-is-mini' : ' rc-is-question') + '" id="rc-board">' +
+    '<div class="rc-topbar">' +
+    '<span class="rc-logo">Quiz<b>kiz</b></span>' +
+    '<span class="rc-pin" title="길 잃은 학생 재입장용 입장 번호">입장 번호 <b>' + esc(pin) + '</b></span>' +
+    '<span class="rc-round" id="rc-round">R <b>' + round + '</b> / ' + roundCount + '</span>' +
+    '<span class="rc-qbadge" id="rc-qbadge" title="이번 라운드에서 몇 번째 문제인지">Q <b>' + qInRound + '</b></span>' +
+    '<div class="rc-progress" aria-hidden="true"><div class="rc-progress-fill" id="rc-progress-fill" style="width:' + pct + '%"></div>' +
+    '<span class="rc-progress-runner" id="rc-progress-runner" style="left:' + pct + '%">🏃</span><span class="rc-progress-flag">🏁</span></div>' +
+    '<span class="rc-mini-chip" id="rc-mini-chip"' + (isMini ? '' : ' hidden') + '>' + esc(miniName) + '</span>' +
+    '<span class="rc-timer">⏱ <b data-rc-timer>' + rcFmtClock(remainMs) + '</b></span>' +
+    '</div>' +
+    '<div class="rc-scene' + (robotPos >= 80 ? ' rc-danger' : '') + '" id="rc-scene">' +
+    '<div class="rc-sky" aria-hidden="true">' + bunting + confetti +
+    '<span class="rc-cloud rc-cloud1"></span><span class="rc-cloud rc-cloud2"></span><span class="rc-cloud rc-cloud3"></span>' +
+    '<span class="rc-hill rc-hill1"></span><span class="rc-hill rc-hill2"></span></div>' +
+    '<div class="rc-track" aria-hidden="true"><span class="rc-lane ln1"></span><span class="rc-lane ln2"></span><span class="rc-lane ln3"></span><span class="rc-lane ln4"></span><span class="rc-finish"></span></div>' +
+    '<div class="rc-robot" id="rc-robot" style="left:' + (3 + robotPos * 0.70).toFixed(2) + '%">' +
+    '<span class="rc-bolt b1">⚡</span><span class="rc-bolt b2">⚡</span><span class="rc-dust d1"></span><span class="rc-dust d2"></span><span class="rc-dust d3"></span>' +
+    rcRobotSVG() + '</div>' +
+    '<div class="rc-runners" id="rc-runners">' + rcRunnersHTML(room, rows) + '</div>' +
+    '<div class="rc-flash" id="rc-flash" hidden></div>' +
+    '</div>' +
     '</div>';
-  const arena = '<div class="rv-arena' + (isLast ? ' spurt' : '') + '">' +
-    '<div class="rv-robot" id="rv-robot" style="left:' + rv.robotPos + '%">' +
-    '<div class="rv-robot-head" id="rv-robot-head" data-size="120">' + robotHeadHTML(120) + '</div>' +
-    '<span class="rv-robot-label">🤖 로봇 추격 ' + rv.robotPos + '%</span></div>' +
-    '<div class="rv-lanes" id="rv-lanes">' + raceLanesInnerHTML(rv) + '</div>' +
-    '</div>';
-  const launch = '<div class="rv-launch" id="rv-launch"' + (launchPending ? '' : ' hidden') + '>' +
-    '<div class="rv-launch-alarm">🚨 경보! 🚨</div>' +
-    '<div class="rv-launch-title">로봇이 깨어났다! 탈출!</div>' +
-    '<div class="rv-launch-num" data-launch-num>3</div>' +
-    '<div class="rv-launch-sub">설명 시간 없이 바로 1번 문제 시작!</div>' +
-    '</div>';
-  let footer = '';
-  if (!isMini) {
-    footer = '<div class="rv-qline">' +
-      '<span class="type-pill">' + esc(TYPE_LABELS[q.type] || '문제') + '</span>' +
-      '<b class="rv-qtext">' + esc(q.type === 'blank' ? transformBlankPrompt(q.prompt) : (q.prompt || '')) + '</b>' +
-      '<span class="answered-pill">🙋 답한 친구 <b data-answered>0</b> / <span data-total>0</span>명</span>' +
-      '</div>' +
-      '<div class="rv-actions"><button type="button" class="btn soft" id="btn-end-early">⏭ 바로 다음(미니게임)</button></div>';
-  } else if (meta.miniKind === 'laser') {
-    footer = '<div class="rv-mini rv-mini-laser" id="rv-mini">' +
-      '<div class="rv-mini-head"><span class="rv-mini-title">⚡ 3레인 레이저 피하기</span><span class="rv-mini-sub">빨간 예고선 0.8초 → 레이저 발사 × 3회! 친구들은 ◀ ▶ 로 빈 칸으로 피해요</span></div>' +
-      '<div class="laser-arena" id="teacher-laser-arena">' + teacherLaserArenaHTML(room, rv) + '</div>' +
-      '<div class="rv-mini-actions"><button type="button" class="btn primary xl" id="btn-next-after-mini" disabled>다음 문제 →</button></div>' +
-      '</div>';
-  } else {
-    const expText = q.explanation ? esc(q.explanation).slice(0, 220) + (String(q.explanation).length > 220 ? '…' : '') : '해설이 없어요.';
-    footer = '<div class="rv-mini rv-mini-coin" id="rv-mini">' +
-      '<div class="rv-mini-head"><span class="rv-mini-title">🪙 코인 러너 — 8초</span><span class="rv-mini-sub">정답 친구는 코인을 먹고, 오답 친구는 핵심 해설을 읽어요</span></div>' +
-      '<div class="rv-mini-cols">' +
-      '<div class="rv-mini-col"><b>🪙 코인 획득 현황</b><ul class="rv-coin-list" id="rv-coin-list">' + raceCoinListHTML(room, rv) + '</ul></div>' +
-      '<div class="rv-mini-col"><b>📖 오답 친구 핵심 해설</b><div class="rv-explain-mini"><span class="answer-chip c-answer">정답: ' + esc(correctAnswerLabel(q)) + '</span><p>' + expText + '</p></div></div>' +
-      '</div>' +
-      '<div class="rv-mini-actions"><button type="button" class="btn primary xl" id="btn-next-after-mini" disabled>다음 문제 →</button></div>' +
-      '</div>';
-  }
-  return topbar + arena + launch + '<div class="rv-footer" id="rv-footer">' + footer + '</div>';
 }
 function renderTeacherRace(room) {
   const root = $('#teacher-root');
   if (!root) return;
-  root.classList.add('has-race-v18');
-  root.innerHTML = '<div class="stage stage-race-v18" id="race-v18">' + teacherRaceBoardInnerHTML(room) + '</div>';
-  const endBtn = $('#btn-end-early');
-  if (endBtn) endBtn.addEventListener('click', revealCurrent);
-  const nextBtn = $('#btn-next-after-mini');
-  if (nextBtn) nextBtn.addEventListener('click', nextAfterMini);
+  root.classList.add('has-race-v18', 'has-rc-v19');
+  root.innerHTML = '<div class="stage stage-race-v18 stage-rc-v19" id="race-v18">' + teacherRaceBoardInnerHTML(room) + '</div>';
   patchTeacherRace(room);
   ensureTeacherTimer();
 }
 function patchTeacherRace(room) {
   const meta = room.meta || {};
   const isMini = meta.state === 'minigame' || meta.state === 'distribution';
-  const rv = computeRaceV18(room);
-  const lanes = $('#rv-lanes');
-  if (lanes) lanes.innerHTML = raceLanesInnerHTML(rv);
-  const robot = $('#rv-robot');
-  if (robot) {
-    robot.style.left = rv.robotPos + '%';
-    const lbl = robot.querySelector('.rv-robot-label');
-    if (lbl) lbl.textContent = '🤖 로봇 추격 ' + rv.robotPos + '%';
+  const rows = computeChaseV19(room);
+  const runners = $('#rc-runners');
+  if (runners) {
+    const sig = Object.keys(room.players || {}).map(function (pid) {
+      const p = rows.find(function (x) { return x.id === pid; }) || {};
+      return pid + ':' + Math.round(p.pos || 0) + ':' + (p.finished ? 'f' : '') + ':' + (p.name || '');
+    }).join('|') + '|' + Math.round(chaseRobotPos(room, Date.now()) / 8);
+    if (runners.dataset.sig !== sig) {
+      runners.dataset.sig = sig;
+      runners.innerHTML = rcRunnersHTML(room, rows);
+    }
   }
-  const total = Object.keys(room.players || {}).length;
-  const answered = Object.keys((room.answers && room.answers[meta.qIndex]) || {}).length;
-  $$('[data-answered]').forEach(function (el) { el.textContent = String(answered); });
-  $$('[data-total]').forEach(function (el) { el.textContent = String(total); });
-  if (isMini) {
-    const list = $('#rv-coin-list');
-    if (list) list.innerHTML = raceCoinListHTML(room, rv);
-    const arena = $('#teacher-laser-arena');
-    if (arena) arena.innerHTML = teacherLaserArenaHTML(room, rv);
-    const btn = $('#btn-next-after-mini');
-    if (btn) btn.disabled = ((Number(meta.miniEndsAt) || 0) - Date.now()) > 0;
+  const round = Math.max(1, Number(meta.round) || 1);
+  const roundCount = Math.max(1, Number(meta.roundCount) || 1);
+  const qInRound = chaseQInRound(meta, Number(meta.qIndex) || 0);
+  const rb = $('#rc-round'); if (rb) rb.innerHTML = 'R <b>' + round + '</b> / ' + roundCount;
+  const qb = $('#rc-qbadge'); if (qb) qb.innerHTML = 'Q <b>' + qInRound + '</b>';
+  const chip = $('#rc-mini-chip');
+  if (chip) {
+    const nm = isMini ? raceV19MiniName(meta) : '';
+    if (chip.textContent !== nm) chip.textContent = nm;
+    chip.hidden = !isMini;
+  }
+  const board = $('#rc-board');
+  if (board) { board.classList.toggle('rc-is-mini', isMini); board.classList.toggle('rc-is-question', !isMini); }
+  updateChaseClockUI(room, Date.now());
+}
+/* 100ms 틱마다: 남은 시간 · 민트 진행 바 · 로봇 추격 위치 · 라운드 결과 배너 */
+function updateChaseClockUI(room, now) {
+  const meta = (room && room.meta) || {};
+  const gs = Number(meta.gameStartedAt) || 0, ge = Number(meta.gameEndsAt) || 0;
+  const remain = ge ? Math.max(0, ge - now) : 0;
+  $$('[data-rc-timer]').forEach(function (el) { el.textContent = rcFmtClock(remain); });
+  const pct = (gs && ge > gs) ? clamp((now - gs) / (ge - gs), 0, 1) * 100 : 0;
+  const fill = $('#rc-progress-fill'); if (fill) fill.style.width = pct.toFixed(1) + '%';
+  const run = $('#rc-progress-runner'); if (run) run.style.left = pct.toFixed(1) + '%';
+  const rp = chaseRobotPos(room, now);
+  const robot = $('#rc-robot'); if (robot) robot.style.left = (3 + rp * 0.70).toFixed(2) + '%';
+  const scene = $('#rc-scene'); if (scene) scene.classList.toggle('rc-danger', rp >= 80);
+  const flash = $('#rc-flash');
+  if (flash) {
+    const fa = Number(meta.roundFlashAt) || 0;
+    if (fa && (now - fa) < 2600) {
+      const ok = !!meta.roundFlashOk;
+      const r = Number(meta.roundFlashRound) || Number(meta.round) || 1;
+      const rc = Math.max(1, Number(meta.roundCount) || 1);
+      const txt = ok
+        ? (r >= rc ? ('🏁 R' + r + ' 탈출 성공! 끝까지 달려요!') : ('🏁 R' + r + ' 성공! 다음 라운드로!'))
+        : ('🤖 로봇에게 잡혔다! 모두 R' + r + ' 다시 도전!');
+      if (flash.dataset.k !== (fa + ':' + ok)) { flash.dataset.k = fa + ':' + ok; flash.textContent = txt; }
+      flash.hidden = false;
+      flash.className = 'rc-flash ' + (ok ? 'ok' : 'fail') + ((now - fa) > 1900 ? ' out' : '');
+    } else if (!flash.hidden) flash.hidden = true;
   }
 }
-function tickTeacherLaser(room, now) {
-  const meta = room.meta || {};
-  const arena = $('#teacher-laser-arena');
-  if (!arena) return;
-  const plan = raceV18LaserPlan(meta.miniSeed);
-  const t = now - (Number(meta.miniStartedAt) || 0);
-  for (let lane = 0; lane < LASER_LANES; lane++) {
-    const beam = arena.querySelector('[data-laser-beam="' + lane + '"]');
-    let cls = 'laser-beam';
-    let warn = false, fire = false;
-    if (t >= 0) {
-      for (let i = 0; i < plan.length; i++) {
-        const s = plan[i];
-        if (lane === s.safe) continue;
-        if (t >= s.warnStart && t < s.fireStart) warn = true;
-        else if (t >= s.fireStart && t < s.fireEnd) fire = true;
-      }
-    }
-    if (fire) cls += ' fire'; else if (warn) cls += ' warn';
-    if (beam) beam.className = cls;
-  }
-  arena.classList.toggle('fire-phase', plan.some(function (s) { return t >= s.fireStart && t < s.fireEnd; }));
+/* 게임 전체 제한시간 종료 · 라운드 경계 → 자동 전환 (교사 버튼 없음) */
+function chaseTimeUpOrRoundEnd(room, now) {
+  const meta = (room && room.meta) || {};
+  if (meta.state === 'podium') return true;
+  if (Number(meta.gameEndsAt) && now >= Number(meta.gameEndsAt)) { finishChaseGame(); return true; }
+  if (Number(meta.roundEndsAt) && now >= Number(meta.roundEndsAt)) { chaseEndRound(now); return true; }
+  return false;
+}
+async function finishChaseGame() {
+  const room = T.room;
+  if (!room || !room.meta || T.busy) return;
+  if (room.meta.state === 'podium') return;
+  T.busy = true;
+  try { await adapter.update(T.pin, 'meta', { state: 'podium', roundFlashAt: 0, miniKind: null, miniKey: null, updatedAt: Date.now() }); }
+  catch (e) { console.error(e); }
+  T.busy = false;
+}
+/* 라운드 종료 — 잡힌 친구가 있으면 전원 같은 라운드 다시 도전, 모두 도망쳤으면 다음 라운드 (로봇 가속) */
+async function chaseEndRound(now) {
+  const room = T.room;
+  if (!room || !room.meta || T.busy || T.roundBusy) return;
+  if (room.meta.state === 'podium') return;
+  T.roundBusy = true;
+  try {
+    const meta = room.meta;
+    const verdict = chaseRoundVerdict(room, now);
+    const round = Math.max(1, Number(meta.round) || 1);
+    const roundCount = Math.max(1, Number(meta.roundCount) || 1);
+    const totalMs = Math.max(1, (Number(meta.gameEndsAt) || now) - (Number(meta.gameStartedAt) || now));
+    const roundDur = Math.round(totalMs / roundCount);
+    const nextBaseQ = (Number(meta.qIndex) || 0) + 1;
+    const ok = verdict.ok;
+    const nextRound = ok ? Math.min(roundCount, round + 1) : round;
+    const roundEndAt = Math.min(Number(meta.gameEndsAt) || (now + roundDur), now + roundDur);
+    T.lastTickSec = null; T.autoRevealKey = null;
+    await chaseMaybeReshuffle(room, nextBaseQ);
+    const nq = quizQuestionAt(room, nextBaseQ) || {};
+    await adapter.update(T.pin, 'meta', {
+      state: 'question', qIndex: nextBaseQ, round: nextRound,
+      attempt: (Number(meta.attempt) || 1) + (ok ? 0 : 1),
+      roundBaseQ: nextBaseQ, roundStartedAt: now, roundEndsAt: roundEndAt,
+      roundFlashAt: now, roundFlashOk: ok, roundFlashRound: round,
+      miniKind: null, miniKey: null, miniQ: null, miniMode: 0,
+      questionStartedAt: now, questionEndsAt: now + (nq.timeLimit || 30) * 1000, updatedAt: now,
+    });
+    try { audio.sfx(ok ? 'correct' : 'wrong'); } catch (e) {}
+  } catch (e) { console.error(e); }
+  T.roundBusy = false;
 }
 function raceTeacherQuestionTick(room) {
   const meta = room.meta || {};
-  const q = room.quiz && room.quiz.questions && room.quiz.questions[meta.qIndex];
-  if (!q || q.type === 'present') { stopTeacherTimer(); return; }
   const now = Date.now();
-  const startAt = Number(meta.questionStartedAt) || 0;
-  const launchRemain = startAt - now;
-  const overlay = $('#rv-launch');
-  if (overlay) {
-    if (launchRemain > 0) {
-      overlay.hidden = false;
-      const numEl = overlay.querySelector('[data-launch-num]');
-      if (numEl) numEl.textContent = String(clamp(Math.ceil(launchRemain / 1000), 1, 3));
-      overlay.classList.toggle('go', launchRemain < 600);
-    } else overlay.hidden = true;
-  }
-  const limitMs = (q.timeLimit || 30) * 1000;
-  const remain = (Number(meta.questionEndsAt) || 0) - now;
-  const shown = launchRemain > 0 ? limitMs : remain;
-  const tEl = document.querySelector('#race-v18 [data-rv-timer]');
-  if (tEl) tEl.textContent = String(Math.max(0, Math.ceil(shown / 1000)));
-  const bar = $('#rv-timer-fill');
-  if (bar) bar.style.transform = 'scaleX(' + clamp(shown / limitMs, 0, 1).toFixed(3) + ')';
-  if (launchRemain > 0) return;
-  const sec = Math.ceil(Math.max(0, remain) / 1000);
-  if (sec <= 5 && sec > 0 && sec !== T.lastTickSec) { T.lastTickSec = sec; audio.sfx('tick'); }
+  if (chaseTimeUpOrRoundEnd(room, now)) return;
+  updateChaseClockUI(room, now);
+  const remain = Math.max(0, (Number(meta.questionEndsAt) || 0) - now);
   if (remain <= 0) { revealCurrent(); return; }
+  const sec = Math.ceil(remain / 1000);
+  if (sec <= 5 && sec > 0 && sec !== T.lastTickSec) { T.lastTickSec = sec; audio.sfx('tick'); }
+  // 모두 답하면 0.8초 뒤 자동으로 미니게임으로 (교사 버튼 없음)
   const total = Object.keys(room.players || {}).length;
   const answered = Object.keys((room.answers && room.answers[meta.qIndex]) || {}).length;
   if (total > 0 && answered >= total && T.autoRevealKey !== meta.qIndex) {
@@ -638,56 +648,42 @@ function raceTeacherQuestionTick(room) {
       const t2 = Object.keys(r.players || {}).length;
       const a2 = Object.keys((r.answers && r.answers[qIdx]) || {}).length;
       if (t2 > 0 && a2 >= t2) revealCurrent(); else T.autoRevealKey = null;
-    }, 900);
+    }, 800);
   }
 }
 function raceTeacherMiniTick(room) {
   const meta = room.meta || {};
   const now = Date.now();
-  const remain = (Number(meta.miniEndsAt) || 0) - now;
-  const tEl = document.querySelector('#race-v18 [data-rv-timer]');
-  if (tEl) tEl.textContent = String(Math.max(0, Math.ceil(remain / 1000)));
-  const dur = meta.miniKind === 'laser' ? LASER_TOTAL_MS : COIN_RUNNER_MS;
-  const bar = $('#rv-timer-fill');
-  if (bar) bar.style.transform = 'scaleX(' + clamp(remain / dur, 0, 1).toFixed(3) + ')';
-  const btn = $('#btn-next-after-mini');
-  if (btn) btn.disabled = remain > 0;
-  if (meta.miniKind === 'laser') tickTeacherLaser(room, now);
-  const sec = Math.ceil(Math.max(0, remain) / 1000);
+  if (chaseTimeUpOrRoundEnd(room, now)) return;
+  updateChaseClockUI(room, now);
+  const remain = Math.max(0, (Number(meta.miniEndsAt) || 0) - now);
+  const sec = Math.ceil(remain / 1000);
   if (sec <= 3 && sec > 0 && sec !== T.lastTickSec) { T.lastTickSec = sec; audio.sfx('tick'); }
+  if (remain <= 0 && !T.miniAdvancing && !T.busy && !T.roundBusy) {
+    T.miniAdvancing = true;
+    Promise.resolve(nextAfterMini()).finally(function () { T.miniAdvancing = false; });
+  }
 }
+/* 미니게임 끝 → 다음 문제 (문제 바퀴를 다 풀면 재셔플 · 제한시간까지 무한 반복) */
 async function nextAfterMini() {
   const room = T.room;
   if (!room || !room.meta || room.meta.state !== 'minigame') return;
   if (T.busy) return;
-  if (((Number(room.meta.miniEndsAt) || 0) - Date.now()) > 0) return;
   const meta = room.meta;
-  const total = Number(meta.total) || ((room.quiz && room.quiz.questions) || []).length;
+  const now = Date.now();
+  if (chaseTimeUpOrRoundEnd(room, now)) return;
   const afterQ = Number(meta.miniQ != null ? meta.miniQ : meta.qIndex) || 0;
-  const kind = meta.miniKind === 'laser' ? 'laser' : 'coin';
-  const needLaser = kind === 'coin' && raceV18LaserAfter(total).indexOf(afterQ + 1) >= 0;
+  const nextIdx = afterQ + 1;
   T.busy = true;
   try {
-    if (needLaser) {
-      const now = Date.now();
-      await adapter.update(T.pin, 'meta', {
-        state: 'minigame', miniKind: 'laser', miniKey: raceV18MiniKey('laser', afterQ), miniQ: afterQ,
-        miniSeed: Math.floor(Math.random() * 1e9), miniStartedAt: now + 400, miniEndsAt: now + 400 + LASER_TOTAL_MS, updatedAt: now,
-      });
-    } else {
-      const nextIdx = afterQ + 1;
-      if (nextIdx < total) {
-        const nq = (room.quiz && room.quiz.questions && room.quiz.questions[nextIdx]) || {};
-        const now = Date.now();
-        await adapter.update(T.pin, 'meta', {
-          state: 'question', qIndex: nextIdx, miniKind: null, miniKey: null, miniQ: null,
-          questionStartedAt: now, questionEndsAt: now + (nq.timeLimit || 30) * 1000, updatedAt: now,
-        });
-      } else {
-        await adapter.update(T.pin, 'meta', { state: 'podium', miniKind: null, miniKey: null, updatedAt: Date.now() });
-      }
-    }
-  } catch (e) { console.error(e); toast('다음 단계로 넘기지 못했어요. 다시 눌러 주세요.'); }
+    await chaseMaybeReshuffle(room, nextIdx);
+    const nq = quizQuestionAt(room, nextIdx) || {};
+    T.lastTickSec = null; T.autoRevealKey = null;
+    await adapter.update(T.pin, 'meta', {
+      state: 'question', qIndex: nextIdx, miniKind: null, miniKey: null, miniQ: null, miniMode: 0,
+      questionStartedAt: now, questionEndsAt: now + (nq.timeLimit || 30) * 1000, updatedAt: now,
+    });
+  } catch (e) { console.error(e); toast('다음 문제로 넘기지 못했어요. 잠시 후 다시 시도해 주세요.'); }
   T.busy = false;
 }
 
@@ -855,22 +851,19 @@ function myTeamChipHTML(room) {
   return '<span class="my-team-chip ' + t.cls + '" data-my-team="' + t.id + '">' + teamBadgeHTML(t) + ' ' + esc(t.name) + '</span>';
 }
 function studentRaceStripInnerHTML(room) {
-  // v1.8: 🤖 로봇탈출 레이스 — 내 위치·순위·로봇 근처 위험·역전 보상 배지
-  const rv = computeRaceV18(room);
-  const myIdx = rv.ranking.findIndex(function (r) { return r.id === S.playerId; });
-  const me = myIdx >= 0 ? rv.ranking[myIdx] : { pos: 0, rocketNext: false, coin2x: false, laserShield: false, goldenNext: false };
+  // v1.9: 로봇 추격 모드 — 순위 숫자 대신 '로봇으로부터 얼마나 멀리 도망갔는지'만 표시
+  const rows = computeChaseV19(room);
+  const me = rows.find(function (r) { return r.id === S.playerId; }) || { pos: 0, finished: false, coins: 0 };
   const pos = clamp(me.pos || 0, 0, RACE_FINISH);
-  const danger = pos <= rv.robotPos;
-  return '<div class="rs-head"><span class="rs-title">🤖 로봇탈출 레이스</span>' +
-    (me.rocketNext ? '<span class="race-badge auto">🚀 비상 로켓!</span>' : '') +
-    (me.goldenNext ? '<span class="race-badge golden">🌟 황금 스프링!</span>' : '') +
-    (me.coin2x ? '<span class="race-badge coin">🪙 코인 2배!</span>' : '') +
-    (me.laserShield ? '<span class="race-badge shield">🛡 방어막!</span>' : '') +
-    (danger ? '<span class="race-badge danger">🤖 로봇 근처!</span>' : '') +
-    '<span class="rs-pos">' + pos + '% · ' + (myIdx >= 0 ? (myIdx + 1) + '위' : '-') + '</span></div>' +
+  const robotPos = chaseRobotPos(room, Date.now());
+  const danger = !me.finished && pos < robotPos;
+  const meta = (room && room.meta) || {};
+  return '<div class="rs-head"><span class="rs-title">🤖 로봇 추격 모드 · R' + (Number(meta.round) || 1) + '/' + (Number(meta.roundCount) || 1) + '</span>' +
+    (me.finished ? '<span class="race-badge shield">🏁 탈출!</span>' : (danger ? '<span class="race-badge danger">🤖 로봇 근처!</span>' : '')) +
+    '<span class="rs-pos">' + pos + '%</span></div>' +
     '<div class="rs-track"><div class="rs-fill" style="width:' + pos + '%"></div>' +
-    '<span class="rs-robot" style="left:' + rv.robotPos + '%" title="로봇 추격 ' + rv.robotPos + '%" aria-hidden="true"><img src="assets/avatars/robot-default.webp" alt=""></span>' +
-    '<span class="race-flag" aria-hidden="true">🚪</span>' +
+    '<span class="rs-robot" style="left:' + robotPos + '%" title="로봇 추격 ' + robotPos + '%" aria-hidden="true"><img src="assets/avatars/robot-default.webp" alt=""></span>' +
+    '<span class="race-flag" aria-hidden="true">🏁</span>' +
     '<span class="rs-runner" style="left:calc((100% - 34px) * ' + (pos / 100).toFixed(3) + ')">' + avatarBadgeHTML(playerAvatarOf(room, S.playerId), S.name, 30) + '</span></div>';
 }
 function studentGameBarHTML(room) {
@@ -926,46 +919,119 @@ function launchConfetti() {
     setTimeout(function () { el.remove(); }, 5200);
   }
 }
-/* ② 전원 단체 미니게임 — 3레인(좌/중/우) 레이저 피하기 (예고선 0.8초 → 발사 × 3회 · 결과만 1회 write) */
+/* ② v1.9 ⚡ 레이저 피하기 — 4칸 폭 · 연결된 화면 안에서 좌우로 부드럽게 연속 이동
+   조작: 화면 터치/드래그(누른 위치를 부드럽게 따라감, 기본) + 양쪽 하단 반투명 ◀ ▶ 큰 버튼 + PC 방향키 ← → */
+function laserLaneAt(x) {
+  return clamp(Math.floor(clamp(x, 0, 0.9999) * LASER_LANES), 0, LASER_LANES - 1);
+}
 function startLaserGame(room, meta, q, qIndex, key) {
   const root = $('#student-root');
   if (!root) return;
   const plan = raceV18LaserPlan(meta.miniSeed);
   const reward = raceV18RoundReward(room, qIndex, 'shield');
   const shield = !!reward[S.playerId];
-  const game = { key: key, plan: plan, lane: 1, dodged: 0, hit: 0, shield: shield, shieldUsed: false, resolved: [false, false, false], startedAt: Number(meta.miniStartedAt) || Date.now(), duration: LASER_TOTAL_MS, done: false, raf: 0, hitFlashUntil: 0, phase: '' };
+  const game = {
+    key: key, plan: plan, x: 0.5, targetX: 0.5, lane: laserLaneAt(0.5), dodged: 0, hit: 0,
+    shield: shield, shieldUsed: false, resolved: [false, false, false],
+    startedAt: Number(meta.miniStartedAt) || Date.now(), duration: LASER_TOTAL_MS, done: false,
+    raf: 0, hitFlashUntil: 0, phase: '', lastTs: 0,
+    pointerActive: false, holdDir: 0, holdKind: '', holdStart: 0, cleanup: null
+  };
   S.laserGame = game;
   root.innerHTML = miniShellHTML(room, 'laser',
-    '<div class="laser-game" id="laser-game" data-lane="1" data-dodged="0" data-hit="0" data-shield="' + (shield ? 'true' : 'false') + '" data-state="running">' +
-    '<div class="lg-status"><span class="lg-msg" id="laser-msg">🟢 곧 레이저가 발사돼요! ◀ ▶ 로 피하세요!</span>' +
+    '<div class="laser-game" id="laser-game" data-lane="2" data-lanes="' + LASER_LANES + '" data-dodged="0" data-hit="0" data-shield="' + (shield ? 'true' : 'false') + '" data-state="running">' +
+    '<div class="lg-status"><span class="lg-msg" id="laser-msg">🟢 곧 레이저가 발사돼요! 화면을 드래그하거나 ◀ ▶ 로 피하세요!</span>' +
     '<span class="lg-dots">회피 <b id="laser-dodged">0</b>/3' + (shield ? ' · 🛡 방어막 1회' : '') + '</span></div>' +
     '<div class="lg-arena" id="laser-arena">' +
-    [0, 1, 2].map(function (lane) {
-      return '<button type="button" class="lg-lane" data-lg-lane="' + lane + '" aria-label="' + (lane === 0 ? '왼쪽 칸' : (lane === 1 ? '가운데 칸' : '오른쪽 칸')) + '">' +
-        '<span class="lg-lane-name">' + (lane === 0 ? '◀ 왼쪽' : (lane === 1 ? '가운데' : '오른쪽 ▶')) + '</span>' +
+    [0, 1, 2, 3].map(function (lane) {
+      return '<div class="lg-lane" data-lg-lane="' + lane + '">' +
         '<span class="lg-beam" data-lg-beam="' + lane + '"></span>' +
-        '<span class="lg-marker" data-lg-marker="' + lane + '"></span>' +
-        '</button>';
+        '<span class="lg-lane-name">' + (lane + 1) + '</span>' +
+        '</div>';
     }).join('') +
+    '<span class="lg-player" id="laser-player" style="left:50%">' + avatarBadgeHTML(playerAvatarOf(room, S.playerId), S.name, 54) + '</span>' +
     '</div>' +
     '<div class="lg-controls">' +
-    '<button type="button" class="lg-arrow" id="laser-left" aria-label="왼쪽으로">◀</button>' +
-    '<button type="button" class="lg-arrow" id="laser-right" aria-label="오른쪽으로">▶</button>' +
+    '<button type="button" class="lg-arrow lg-arrow-left" id="laser-left" aria-label="왼쪽으로">◀</button>' +
+    '<span class="lg-controls-hint">꾹 누르면 계속 이동 · 짧게 누르면 한 칸</span>' +
+    '<button type="button" class="lg-arrow lg-arrow-right" id="laser-right" aria-label="오른쪽으로">▶</button>' +
     '</div>' +
-    '<p class="lg-hint">빨간 예고선이 뜨면 그 칸에 레이저가 쏟아져요! 빈 칸으로 피하세요.</p>' +
+    '<p class="lg-hint">빨간 예고 칸이 뜨면 그 칸에 레이저가 쏟아져요! 빈 칸으로 부드럽게 이동해 피하세요.</p>' +
     '</div>');
-  const moveTo = function (lane) {
-    const g = S.laserGame;
-    if (!g || g.done) return;
-    const next = clamp(lane, 0, LASER_LANES - 1);
-    if (next === g.lane) return;
-    g.lane = next;
-    audio.sfx('pop');
-    renderLaserMarker(room);
+  const arena = $('#laser-arena');
+  if (!arena) return;
+  const xFromEvent = function (e) {
+    const r = arena.getBoundingClientRect();
+    return clamp((e.clientX - r.left) / Math.max(1, r.width), 0.04, 0.96);
   };
-  const lb = $('#laser-left'); if (lb) lb.addEventListener('click', function () { const g = S.laserGame; if (g) moveTo(g.lane - 1); });
-  const rb = $('#laser-right'); if (rb) rb.addEventListener('click', function () { const g = S.laserGame; if (g) moveTo(g.lane + 1); });
-  $$('#laser-arena [data-lg-lane]').forEach(function (btn) { btn.addEventListener('click', function () { moveTo(Number(btn.dataset.lgLane)); }); });
+  const onArenaDown = function (e) {
+    if (e && e.cancelable) e.preventDefault();
+    const g = S.laserGame; if (!g || g.done) return;
+    g.pointerActive = true;
+    g.targetX = xFromEvent(e);
+    try { arena.setPointerCapture(e.pointerId); } catch (err) {}
+  };
+  const onArenaMove = function (e) {
+    const g = S.laserGame; if (!g || g.done || !g.pointerActive) return;
+    if (e && e.cancelable) e.preventDefault();
+    g.targetX = xFromEvent(e);
+  };
+  const onArenaUp = function () { const g = S.laserGame; if (g) g.pointerActive = false; };
+  arena.addEventListener('pointerdown', onArenaDown, { passive: false });
+  arena.addEventListener('pointermove', onArenaMove, { passive: false });
+  window.addEventListener('pointerup', onArenaUp);
+  window.addEventListener('pointercancel', onArenaUp);
+
+  const startHold = function (dir, kind) {
+    const g = S.laserGame; if (!g || g.done) return;
+    if (g.holdDir !== 0) return;
+    g.holdDir = dir; g.holdKind = kind; g.holdStart = Date.now();
+  };
+  const endHold = function (kind) {
+    const g = S.laserGame; if (!g || g.done) return;
+    if (g.holdKind !== kind || !g.holdDir) return;
+    if (Date.now() - g.holdStart < 170) {
+      // 짧은 탭 → 바로 옆 칸 중앙으로 한 칸 이동
+      const cur = laserLaneAt(g.targetX);
+      const next = clamp(cur + g.holdDir, 0, LASER_LANES - 1);
+      g.targetX = (next + 0.5) / LASER_LANES;
+    }
+    g.holdDir = 0; g.holdKind = '';
+  };
+  const lb = $('#laser-left'), rb = $('#laser-right');
+  const onLbDown = function (e) { e.preventDefault(); startHold(-1, 'btn'); };
+  const onRbDown = function (e) { e.preventDefault(); startHold(1, 'btn'); };
+  const onBtnUp = function () { endHold('btn'); };
+  const onLbClick = function (e) { e.preventDefault(); };
+  const onRbClick = function (e) { e.preventDefault(); };
+  if (lb) { lb.addEventListener('pointerdown', onLbDown); lb.addEventListener('pointerup', onBtnUp); lb.addEventListener('pointerleave', onBtnUp); lb.addEventListener('click', onLbClick); }
+  if (rb) { rb.addEventListener('pointerdown', onRbDown); rb.addEventListener('pointerup', onBtnUp); rb.addEventListener('pointerleave', onBtnUp); rb.addEventListener('click', onRbClick); }
+  const onKeyDown = function (e) {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    if (e.repeat) return;
+    startHold(e.key === 'ArrowLeft' ? -1 : 1, 'key');
+  };
+  const onKeyUp = function (e) {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    endHold('key');
+  };
+  window.addEventListener('keydown', onKeyDown);
+  window.addEventListener('keyup', onKeyUp);
+  game.cleanup = function () {
+    try { arena.removeEventListener('pointerdown', onArenaDown); } catch (e) {}
+    try { arena.removeEventListener('pointermove', onArenaMove); } catch (e) {}
+    try { window.removeEventListener('pointerup', onArenaUp); } catch (e) {}
+    try { window.removeEventListener('pointercancel', onArenaUp); } catch (e) {}
+    try { if (lb) lb.removeEventListener('pointerdown', onLbDown); } catch (e) {}
+    try { if (lb) lb.removeEventListener('pointerup', onBtnUp); } catch (e) {}
+    try { if (lb) lb.removeEventListener('pointerleave', onBtnUp); } catch (e) {}
+    try { if (rb) rb.removeEventListener('pointerdown', onRbDown); } catch (e) {}
+    try { if (rb) rb.removeEventListener('pointerup', onBtnUp); } catch (e) {}
+    try { if (rb) rb.removeEventListener('pointerleave', onBtnUp); } catch (e) {}
+    try { window.removeEventListener('keydown', onKeyDown); } catch (e) {}
+    try { window.removeEventListener('keyup', onKeyUp); } catch (e) {}
+  };
   renderLaserMarker(room);
   game.raf = requestAnimationFrame(tickLaserGame);
   startMiniCountdown(room, key);
@@ -974,12 +1040,10 @@ function renderLaserMarker(room) {
   const g = S.laserGame;
   const gameEl = $('#laser-game');
   if (!g || !gameEl) return;
-  for (let lane = 0; lane < LASER_LANES; lane++) {
-    const mk = gameEl.querySelector('[data-lg-marker="' + lane + '"]');
-    if (!mk) continue;
-    const on = lane === g.lane;
-    mk.className = 'lg-marker' + (on ? ' show' : '');
-    mk.innerHTML = on ? avatarBadgeHTML(playerAvatarOf(room || S.room, S.playerId), S.name, 46) : '';
+  const pl = gameEl.querySelector('#laser-player');
+  if (pl) {
+    pl.style.left = (g.x * 100).toFixed(2) + '%';
+    if (!pl.innerHTML) pl.innerHTML = avatarBadgeHTML(playerAvatarOf(room || S.room, S.playerId), S.name, 54);
   }
   gameEl.dataset.lane = String(g.lane);
 }
@@ -988,35 +1052,59 @@ function lanesExcept(safe) {
   for (let i = 0; i < LASER_LANES; i++) if (i !== safe) out[i] = true;
   return out;
 }
-function tickLaserGame() {
+function tickLaserGame(ts) {
   const g = S.laserGame;
   if (!g || g.done) return;
   const gameEl = $('#laser-game');
-  if (!gameEl || !gameEl.isConnected) { g.done = true; S.laserGame = null; return; }
+  if (!gameEl || !gameEl.isConnected) {
+    if (g.cleanup) { try { g.cleanup(); } catch (e) {} }
+    g.done = true; S.laserGame = null; return;
+  }
   const now = Date.now();
   const t = now - g.startedAt;
   if (t >= g.duration) { finishLaserGame(); return; }
-  let phase = 'ready', msg = '🟢 곧 레이저가 발사돼요! ◀ ▶ 로 피하세요!';
+  if (!g.lastTs) g.lastTs = ts || now;
+  const dt = Math.min(0.05, Math.max(0.001, ((ts || g.lastTs) - g.lastTs) / 1000));
+  g.lastTs = ts || g.lastTs;
+
+  // ◀ ▶ 버튼 / 방향키를 누르고 있으면 목표가 연속으로 움직여요
+  if (g.holdDir) g.targetX = clamp(g.targetX + g.holdDir * 1.35 * dt, 0.04, 0.96);
+  g.targetX = clamp(g.targetX, 0.04, 0.96);
+  // 누른 위치/목표를 향해 부드럽게 따라가기 (연속 이동)
+  g.x += (g.targetX - g.x) * Math.min(1, dt * 16);
+  if (Math.abs(g.targetX - g.x) < 0.0008) g.x = g.targetX;
+  const lane = laserLaneAt(g.x);
+  g.lane = lane;
+
+  let phase = 'ready', msg = '🟢 곧 레이저가 발사돼요! 화면을 드래그하거나 ◀ ▶ 로 피하세요!';
   let warnLanes = {}, fireLanes = {};
   for (let i = 0; i < g.plan.length; i++) {
     const s = g.plan[i];
-    const safeName = s.safe === 0 ? '왼쪽' : (s.safe === 1 ? '가운데' : '오른쪽');
-    if (t >= s.warnStart && t < s.fireStart) { phase = 'warn'; warnLanes = lanesExcept(s.safe); msg = '🔴 예고선! ' + safeName + ' 칸으로 피해!'; }
+    const safeName = (s.safe + 1) + '번 칸';
+    if (t >= s.warnStart && t < s.fireStart) { phase = 'warn'; warnLanes = lanesExcept(s.safe); msg = '🔴 예고! ' + safeName + '으로 피해!'; }
     else if (t >= s.fireStart && t < s.fireEnd) { phase = 'fire'; fireLanes = lanesExcept(s.safe); if (now >= g.hitFlashUntil) msg = '⚡ 레이저 발사!'; }
     if (t >= s.fireStart && !g.resolved[i]) {
       g.resolved[i] = true;
-      if (g.lane === s.safe) { g.dodged += 1; }
+      const safeLo = s.safe / LASER_LANES, safeHi = (s.safe + 1) / LASER_LANES;
+      const inSafe = g.x >= safeLo && g.x < safeHi;
+      if (inSafe) { g.dodged += 1; }
       else if (g.shield && !g.shieldUsed) { g.shieldUsed = true; msg = '🛡 방어막이 레이저를 막았어요!'; }
       else { g.hit += 1; g.hitFlashUntil = now + 600; msg = '⚡ 지직! 레이저에 맞았어요!'; audio.sfx('wrong'); }
     }
   }
   if (now < g.hitFlashUntil - 350) msg = '⚡ 지직! 레이저에 맞았어요!';
-  for (let lane = 0; lane < LASER_LANES; lane++) {
-    const beam = gameEl.querySelector('[data-lg-beam="' + lane + '"]');
-    if (beam) beam.className = 'lg-beam' + (fireLanes[lane] ? ' fire' : (warnLanes[lane] ? ' warn' : ''));
+
+  const pl = gameEl.querySelector('#laser-player');
+  if (pl) pl.style.left = (g.x * 100).toFixed(2) + '%';
+  for (let laneI = 0; laneI < LASER_LANES; laneI++) {
+    const beam = gameEl.querySelector('[data-lg-beam="' + laneI + '"]');
+    if (beam) beam.className = 'lg-beam' + (fireLanes[laneI] ? ' fire' : (warnLanes[laneI] ? ' warn' : ''));
+    const col = gameEl.querySelector('[data-lg-lane="' + laneI + '"]');
+    if (col) col.className = 'lg-lane' + (fireLanes[laneI] ? ' fire' : (warnLanes[laneI] ? ' warn' : '')) + (laneI === lane ? ' here' : '');
   }
   gameEl.dataset.phase = phase;
-  gameEl.dataset.lane = String(g.lane);
+  gameEl.dataset.lane = String(lane);
+  gameEl.dataset.x = g.x.toFixed(3);
   gameEl.dataset.dodged = String(g.dodged);
   gameEl.dataset.hit = String(g.hit);
   gameEl.dataset.shield = String(g.shieldUsed);
@@ -1030,6 +1118,7 @@ function finishLaserGame() {
   if (!g) return;
   g.done = true;
   try { cancelAnimationFrame(g.raf); } catch (e) {}
+  if (g.cleanup) { try { g.cleanup(); } catch (e) {} }
   const payload = { key: g.key, dodged: clamp(g.dodged, 0, 3), hit: clamp(g.hit, 0, 3), shield: !!g.shieldUsed, at: Date.now(), name: S.name };
   S.laserGame = null;
   S.miniDoneKey = g.key;

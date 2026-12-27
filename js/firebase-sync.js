@@ -455,7 +455,7 @@ function renderTeacherGate(user) {
       ? '<button type="button" class="btn primary" id="btn-teacher-google">다른 Google 계정으로 로그인</button>' +
         '<button type="button" class="btn ghost" id="btn-teacher-signout">로그아웃</button>'
       : '<button type="button" class="btn primary" id="btn-teacher-google">Google로 교사 로그인</button>') +
-    '<button type="button" class="btn ghost" data-go="home">← 홈으로</button>' +
+    '<button type="button" class="btn ghost" data-go="home">← 학생 화면으로</button>' +
     '</div>' +
     '<p class="helper" id="' + msgId + '" aria-live="polite"></p>' +
     '</div>';
@@ -475,7 +475,9 @@ async function teacherGoogleSignIn() {
     T.authBusy = false;
     T.gateDenied = false;
     T.gateOpen = false;
-    await enterTeacher();
+    // v1.9 입구 B: 교사 로그인 성공 → 교사 홈(수업하기 · 퀴즈 저장소)
+    authRole = 'teacher'; T.authUser = user;
+    await enterTeacherHome();
   } catch (e) {
     T.authBusy = false;
     console.warn('교사 Google 로그인 실패', e);
@@ -495,5 +497,7 @@ async function teacherSignOut() {
   if (T.pin) { try { await closeTeacherRoom(); } catch (e) {} }
   try { await adapter.teacherAuth.signOut(); } catch (e) { console.warn('교사 로그아웃 실패', e); }
   toast('교사 계정에서 로그아웃했어요.');
-  await enterTeacher();
+  // v1.9 입구 B: 로그아웃 → 학생 참가 화면(비로그인 입구)으로
+  authRole = 'student'; T.authUser = null;
+  enterStudentJoin();
 }

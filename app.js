@@ -47,6 +47,7 @@ let settings = Object.assign({}, DEFAULT_SETTINGS);
 const state = { quiz: { version: 1, title: APP_NAME + ' 퀴즈', description: '', questions: [] } };
 
 let currentScreen = 'home';
+let authRole = 'pending'; // v1.9: 'teacher' | 'student' — 입구 B (비로그인 / = 학생 참가 화면만)
 let adapter = null;
 let adapterMode = 'local';
 let adapterReady = null;
@@ -60,6 +61,10 @@ const T = {
   gateOpen: false, authBusy: false, // v1.6: 교사 Google 로그인 게이트 상태
   gateDenied: false, // v1.8: Google 로그인은 됐지만 서버 규칙이 거절한 경우(선생님 계정 아님)
   pickedMode: 'class', authUser: null, // v1.8.4: 수업하기 모드 선택 화면 상태
+  pickerCategory: 'class', // v1.9: 교사 홈 「수업하기」 3종 — 'class' | 'game' | 'solo'
+  miniAdvancing: false, // v1.9: 로봇 추격 모드 미니게임 → 자동 다음 진행 중복 방지
+  roundBusy: false, // v1.9: 라운드 경계 자동 전환 중복 방지
+  gameMinutes: 0, // v1.9: 게임 모드 제한시간 (3~10분 · 교사 선택)
   robotFace: null, // v1.8: 교사 사진 로봇 얼굴 DataURL — 이 기기 localStorage에만 저장(서버 전송 없음)
   raceFxKey: '', raceFxTimer: null,
 };
@@ -72,7 +77,7 @@ const S = {
   sawPodium: false, draft: null, draftKey: '',
   // v1.8: 아바타 · 미니게임 상태
   avatar: null, avatarDraft: null, avatarChooseKnown: false,
-  miniTimer: null, miniKey: '', miniDoneKey: '', miniLocal: null, coinGame: null, laserGame: null,
+  miniTimer: null, miniKey: '', miniDoneKey: '', miniLocal: null, coinGame: null, laserGame: null, spikeGame: null,
   leaderNote: '',
   practice: null, // v1.8.4: 🔁 반복 모드 방(mode: 'solo') 학생 풀이 상태
 };
@@ -181,12 +186,22 @@ function buildJoinUrl(pin) {
 }
 
 /* ───────────────────────── 화면 전환 ───────────────────────── */
+// v1.9 입구 B: 비로그인(학생) 입구 화면에서는 상단 교사용 바·메뉴를 숨기고 학생 참가 화면만 보여요
+function syncEntryChrome() {
+  const isEntry = currentScreen === 'student' && S.phase !== 'in' && authRole !== 'teacher';
+  document.body.classList.toggle('student-entry', isEntry);
+  const topbar = document.querySelector('.topbar');
+  if (topbar) topbar.hidden = isEntry;
+}
+
 function showScreen(name) {
   currentScreen = name;
   $$('.screen').forEach(function (s) { s.classList.toggle('active', s.id === 'screen-' + name); });
   document.body.dataset.screen = name;
   // v1.8.4: 학생 화면(실시간 수업 · ?solo= 학생 공유)에서는 상단 BGM·볼륨 컨트롤을 숨겨요 (교사 화면은 그대로)
   document.body.classList.toggle('student-locked', name === 'student' || (name === 'solo' && SO.studentShareMode));
+  if (name !== 'teacher') document.body.classList.remove('rc-board-on');
+  syncEntryChrome();
   window.scrollTo(0, 0);
   if (name !== 'teacher') dismissPresentOverlay();
   syncRoomPinBar();
@@ -194,6 +209,11 @@ function showScreen(name) {
 }
 
 async function handleGo(target) {
+  // v1.9 입구 B: 교사 메뉴·편집기·반복 모드 미리보기는 교사 로그인 상태에서만
+  if ((target === 'teacher' || target === 'editor' || target === 'solo') && authRole !== 'teacher') {
+    enterStudentJoin();
+    return;
+  }
   const ok = await leaveCurrentScreen(target);
   if (!ok) return;
   if (target === 'teacher') await enterTeacher();
@@ -238,8 +258,59 @@ function goHome() {
   stopSoloTimer();
   audio.setSilent(false);
   audio.setBgmAllowed(true);
+  // v1.9 입구 B: 교사 로그인 상태면 교사 홈(수업하기 · 퀴즈 저장소), 아니면 학생 참가 화면
+  if (authRole === 'teacher') {
+    showScreen('home');
+    renderHome();
+  } else {
+    enterStudentJoin();
+  }
+}
+
+/* ── v1.9: 교사 홈(수업하기 · 퀴즈 저장소) 진입 · 수업 종류 선택 ── */
+async function enterTeacherHome() {
   showScreen('home');
   renderHome();
+}
+
+async function startTeacherCategory(cat) {
+  if (authRole !== 'teacher') { enterStudentJoin(); return; }
+  const c = (cat === 'game' || cat === 'solo') ? cat : 'class';
+  T.pickerCategory = c;
+  T.pickedMode = (c === 'game') ? 'race' : c;
+  audio.sfx('pop');
+  await enterTeacher();
+}
+
+// v1.9: 학생 입구 구석의 작은 「교사 로그인」 버튼 — Firebase면 Google 교사 로그인, 로컬 데모면 바로 교사 홈
+async function entryTeacherLogin() {
+  audio.sfx('pop');
+  if (adapterMode === 'firebase' && adapter && adapter.teacherAuth) {
+    let user = adapter.teacherAuth.currentUser();
+    try { user = user || await adapter.teacherAuth.waitForUser(); } catch (e) {}
+    if (isTeacherUser(user)) {
+      authRole = 'teacher'; T.authUser = user;
+      await enterTeacherHome();
+      return;
+    }
+    T.authUser = user || null; T.gateOpen = true; T.gateDenied = false;
+    showScreen('teacher');
+    renderTeacherGate(user || null);
+    return;
+  }
+  authRole = 'teacher';
+  await enterTeacherHome();
+}
+
+// v1.9: 교사 로그인 여부 판정 (Firebase = Google 교사 계정 · 로컬 데모 = 로그인 없음 → 학생 입구로 시작)
+async function resolveAuthRole() {
+  if (adapterMode === 'firebase' && adapter && adapter.teacherAuth) {
+    let user = adapter.teacherAuth.currentUser();
+    try { user = await adapter.teacherAuth.waitForUser(); } catch (e) {}
+    T.authUser = user || null;
+    return isTeacherUser(user) ? 'teacher' : 'student';
+  }
+  return 'student';
 }
 
 function bindGlobalEvents() {
@@ -280,6 +351,10 @@ function bindGlobalEvents() {
     // v1.6: 교사 Google 로그인 게이트 · 교사 로그아웃
     if (e.target.closest('#btn-teacher-google')) { teacherGoogleSignIn(); return; }
     if (e.target.closest('#btn-teacher-signout')) { teacherSignOut(); return; }
+    // v1.9: 학생 입구 구석의 작은 교사 로그인 버튼 · 교사 홈 「수업하기」 3종 선택
+    if (e.target.closest('#btn-entry-teacher-login')) { entryTeacherLogin(); return; }
+    const classCatBtn = e.target.closest('[data-class-cat]');
+    if (classCatBtn) { startTeacherCategory(classCatBtn.dataset.classCat); return; }
     // v1.5: 교사 대기실 — 게임 모드 선택 · 팀 다시 섞기
     const modeBtn = e.target.closest('[data-teacher-mode]');
     if (modeBtn) { setTeacherMode(modeBtn.dataset.teacherMode); return; }
@@ -361,7 +436,7 @@ function bindGlobalEvents() {
       return;
     }
     const q = stuRoot
-      ? (S.room && S.room.meta && S.room.quiz ? S.room.quiz.questions[S.room.meta.qIndex] : null)
+      ? (S.room && S.room.meta && S.room.quiz ? quizQuestionAt(S.room, S.room.meta.qIndex) : null)
       : SO.questions[SO.idx];
     if (q && (q.type === 'short' || q.type === 'blank')) {
       if (soloRoot) { const d = soloDraftFor(q); d.text = t.value; }
@@ -391,6 +466,7 @@ function bindGlobalEvents() {
   const brand = $('#brand-btn');
   if (brand) brand.addEventListener('click', function () {
     if (isStudentLockedScreen()) { toast(studentLockedMessage()); return; }
+    if (authRole !== 'teacher') { enterStudentJoin(); return; }
     handleGo('home');
   });
 
@@ -504,24 +580,32 @@ async function boot() {
 
   adapterReady = initAdapter();
   await adapterReady;
-  // v1.6: 교사 Google 로그인 상태가 바뀌면(리디렉션 로그인 포함) 교사 게이트를 다시 판단해요
-  if (adapter && adapter.teacherAuth) {
-    try {
-      adapter.teacherAuth.onAuthChange(function (user) {
-        if (currentScreen !== 'teacher' || T.pin || !T.gateOpen || T.authBusy) return;
-        if (isTeacherUser(user)) { T.gateOpen = false; T.gateDenied = false; enterTeacher(); }
-        else { T.gateOpen = true; T.gateDenied = false; renderTeacherGate(null); }
-      });
-    } catch (e) { console.warn('교사 로그인 상태 감지 실패', e); }
-  }
   loadLibraryUIState(); // v1.5: ★ 즐겨찾기 · 🗂 아카이브 목록 불러오기
   await initLibrary();
   await loadRepoQuizzes();
   // v1.8.3: ?solo=<저장소 퀴즈 id> 로 열면 홈을 거치지 않고 바로 반복 모드로 들어가요 (없는 id면 안내 토스트 후 홈)
   const soloId = soloParamFromUrl();
   if (soloId !== null && openSoloFromUrl(soloId)) return;
-  renderHome();
-  showScreen('home');
+  // v1.9 입구 B: 비로그인으로 / 에 들어오면 학생 참가 화면만, 교사 로그인 상태면 교사 홈(수업하기 · 퀴즈 저장소)
+  authRole = await resolveAuthRole();
+  // v1.6: 교사 Google 로그인 상태가 바뀌면(리디렉션 로그인 포함) 화면을 다시 판단해요
+  if (adapter && adapter.teacherAuth) {
+    try {
+      adapter.teacherAuth.onAuthChange(function (user) {
+        if (T.authBusy) return;
+        const isT = isTeacherUser(user);
+        if (isT && authRole !== 'teacher') {
+          authRole = 'teacher'; T.authUser = user;
+          if (!T.pin && currentScreen === 'teacher') enterTeacherHome();
+        } else if (!isT && authRole === 'teacher') {
+          authRole = 'student'; T.authUser = null;
+          if (!T.pin && (currentScreen === 'home' || currentScreen === 'teacher')) enterStudentJoin();
+        }
+      });
+    } catch (e) { console.warn('교사 로그인 상태 감지 실패', e); }
+  }
+  if (authRole === 'teacher') { showScreen('home'); renderHome(); }
+  else { enterStudentJoin(); }
   handleUrlJoin();
 }
 
@@ -681,6 +765,22 @@ window.Quizkiz = {
   soloQrUrlWithOpts: soloQrUrlWithOpts,
   soloShareParamsFromUrl: soloShareParamsFromUrl,
   practiceGradeAnswer: practiceGradeAnswer,
+  // v1.9: 로봇 추격 모드 미니게임 선택 · 가시 피하기 4모드 · 4칸 레이저
+  raceV19MiniPick: raceV19MiniPick,
+  SPIKE_MODES: SPIKE_MODES,
+  spikeMiniModeFor: spikeMiniModeFor,
+  laserLaneAt: laserLaneAt,
+  // v1.9: 게임 모드 제한시간 · 라운드 수 · 로봇 가속 · 무한 출제
+  CHASE_MIN_MINUTES: CHASE_MIN_MINUTES,
+  CHASE_MAX_MINUTES: CHASE_MAX_MINUTES,
+  clampGameMinutes: clampGameMinutes,
+  chaseRoundCountForMinutes: chaseRoundCountForMinutes,
+  chaseRobotAccel: chaseRobotAccel,
+  chaseRobotPos: chaseRobotPos,
+  computeChaseV19: computeChaseV19,
+  computeChaseTotals: computeChaseTotals,
+  chaseRoundVerdict: chaseRoundVerdict,
+  quizQuestionAt: quizQuestionAt,
   version: APP_VERSION,
 };
 

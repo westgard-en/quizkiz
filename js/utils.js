@@ -14,7 +14,7 @@
 
 
 /* ───────────────────────── 상수 & 유틸 ───────────────────────── */
-const APP_VERSION = '1.8.4'; // Quizkiz v1.8.4 (v1.8.4: 학생 화면 잠금 · 반복 모드 학생 전용 화면 · QR 섞기 옵션 sq/sc)
+const APP_VERSION = '1.9'; // Quizkiz v1.9 (v1.9: 입구 B 개편(비로그인=학생 참가 · 교사 홈 2메뉴) · 로봇 추격 모드 전면 개편 · 가시 피하기 4모드 랜덤 · 4칸 연속 레이저)
 const QUIZ_KEY = 'quizkiz.quiz.v1';
 const LIBRARY_KEY = 'quizkiz.library.v1';
 const LIBRARY_FAV_KEY = 'quizkiz.library.favorites.v1'; // v1.5: ★ 즐겨찾기 (퀴즈 ID 목록)
@@ -46,7 +46,7 @@ const LASER_GAP_MS = 300;
 const LASER_SHOTS = 3;
 const LASER_CYCLE_MS = LASER_WARN_MS + LASER_FIRE_MS + LASER_GAP_MS;
 const LASER_TOTAL_MS = LASER_LEAD_MS + LASER_CYCLE_MS * LASER_SHOTS; // 5.3초
-const LASER_LANES = 3;
+const LASER_LANES = 4; // v1.9: 3칸 → 4칸 폭 (연속 좌우 이동)
 const COIN_BOOST_PER = 1; // 코인 1개 = 부스터 +1%
 const COIN_MAX_BOOST = 20;
 const LASER_BOOST_PER = 3; // 레이저 1번 회피 = +3%
