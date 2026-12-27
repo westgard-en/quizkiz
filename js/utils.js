@@ -45,7 +45,7 @@ const LASER_FIRE_MS = 500;
 const LASER_GAP_MS = 300;
 const LASER_SHOTS = 3;
 const LASER_CYCLE_MS = LASER_WARN_MS + LASER_FIRE_MS + LASER_GAP_MS;
-const LASER_TOTAL_MS = LASER_LEAD_MS + LASER_CYCLE_MS * LASER_SHOTS; // 5.3초
+const LASER_TOTAL_MS = 8000; // 똥피하기: 다른 미니게임과 같은 8초 
 const LASER_LANES = 4; // v1.9: 3칸 → 4칸 폭 (연속 좌우 이동)
 const COIN_BOOST_PER = 1; // 코인 1개 = 부스터 +1%
 const COIN_MAX_BOOST = 20;

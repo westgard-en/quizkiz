@@ -2472,3 +2472,16 @@ body.booting .boot-note { display: block; }
 .roster-back { position: fixed; inset: 0; z-index: 150; display: grid; place-items: center; background: rgba(15, 23, 42, .5); }
 .roster-box { width: min(460px, 92vw); max-height: 90dvh; overflow: auto; padding: 18px; border-radius: 16px; background: #fff; color: #111827; }
 .roster-box textarea { width: 100%; }
+
+/* v2.0.2 (#6) 두더지 */
+.mole-grid { width: 100%; }
+.mole-grid button { position: relative; overflow: hidden; padding: 0; }
+.mole-grid svg { position: absolute; inset: 5% 8% 0; width: 84%; height: 95%; transform: translateY(105%); transition: transform .1s; pointer-events: none; }
+.mole-grid .peek svg { transform: translateY(70%); }
+.mole-grid .up svg { transform: none; }
+.mole-grid .m-body { fill: #8b5a2b; }
+.mole-grid .m-eye { fill: #111827; }
+.mole-grid .z .m-body { fill: #7c3aed; }
+.mole-grid .z .m-eye { fill: #ef4444; }
+.mole-grid.shake { animation: mole-shake .3s; }
+@keyframes mole-shake { 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }

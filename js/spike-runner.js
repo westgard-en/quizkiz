@@ -33,16 +33,16 @@ const SP_ARROWS = [
    miniSeed % 5 === 0 → 레이저 피하기(4칸) · 나머지 1~4 → 「가시를 피해서」 4가지 모드 중 하나 */
 function raceV19MiniPick(seed) {
   const s = Math.abs(Math.floor(Number(seed) || 0));
-  const r = s % 5;
+  const r = s % 3; // v2.0.2: 똥피하기 · 아바타 대쉬(기본 가시 피하기) · 두더지 팡팡 균등
   if (r === 0) return { kind: 'laser', mode: 0, duration: LASER_TOTAL_MS };
-  return { kind: 'coin', mode: [0, 1, 5, 4, 5][r], duration: COIN_RUNNER_MS }; // v2.0: 비행기·웨이브 제외
+  return { kind: 'coin', mode: r === 1 ? 1 : 5, duration: COIN_RUNNER_MS };
 }
 function spikeMiniModeFor(meta) {
   const mm = Number(meta && meta.miniMode);
   if (mm === 5) return MOLE_MODE;
   if (mm >= 1 && mm <= 4) return SPIKE_MODES[mm - 1];
   const seed = Math.abs(Math.floor(Number(meta && meta.miniSeed) || 0));
-  return SPIKE_MODES[seed % 2 ? 3 : 0];
+  return SPIKE_MODES[0];
 }
 function spikeMiniLabel(meta) {
   const m = spikeMiniModeFor(meta);

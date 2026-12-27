@@ -1,6 +1,7 @@
 'use strict';
 /* v2.0: 예고 배너 · 똥피하기 · 두더지 팡팡 (결과 형식은 기존 laser/coin 그대로) */
 const MOLE_MODE = { id: 5, key: 'mole', name: '두더지 팡팡', ico: '🔨' };
+const MOLE_SVG = '<svg viewBox="0 0 60 60" aria-hidden="true"><path class="m-body" d="M8 60V30a22 22 0 0 1 44 0v30z"/><path fill="#8b5a2b" d="M8 30a22 22 0 0 1 44 0q-22-8-44 0z"/><circle class="m-eye" cx="21" cy="30" r="4"/><circle class="m-eye" cx="39" cy="30" r="4"/><ellipse cx="30" cy="39" rx="6" ry="4" fill="#f9a8d4"/><circle cx="14" cy="53" r="6" fill="#fcd9b6"/><circle cx="46" cy="53" r="6" fill="#fcd9b6"/></svg>';
 function miniBanner(text) {
   const el = document.createElement('div');
   el.className = 'mg-banner'; el.textContent = text;
@@ -48,7 +49,7 @@ function startPoopGame(room, meta, q, qIndex, key) {
     me.style.left = g.x + '%';
     robot.style.left = (50 + Math.sin(now / 500) * 35) + '%';
     stage.dataset.sky = p < 0.34 ? 'morning' : (p < 0.67 ? 'sunset' : 'night');
-    if (t > 1000 && now > next) {
+    if (t > 1000 && now > next /* 배너 직후 바로 첫 똥 */) {
       next = now + 520 - 320 * p;
       const r = Math.random();
       const type = r < 0.06 ? 'gold' : (r < 0.11 ? 'rainbow' : (r < 0.15 ? 'umbrella' : 'poop'));
@@ -83,29 +84,45 @@ function startPoopGame(room, meta, q, qIndex, key) {
 function startMoleGame(room, meta, key) {
   const root = $('#student-root');
   const doubled = !!raceV18RoundReward(room, Number(meta.miniQ) || 0, 'coin')[S.playerId];
-  root.innerHTML = miniShellHTML(room, 'coin', '<b class="mole-score">🪙 <span id="mole-score">0</span></b><div class="mole-grid">' + '<button type="button" aria-label="구멍"></button>'.repeat(9) + '</div>');
+  root.innerHTML = miniShellHTML(room, 'coin', '<b class="mole-score">🪙 <span id="mole-score">0</span></b><div class="mole-grid">' + ('<button type="button" aria-label="구멍">' + MOLE_SVG + '</button>').repeat(9) + '</div>');
   startMiniCountdown(room, key);
   miniBanner('두더지를 잡으세요!');
   const holes = $$('.mole-grid button'), endAt = (Number(meta.miniStartedAt) || Date.now()) + COIN_RUNNER_MS;
   const g = { key: key, mode: MOLE_MODE, collected: 0, combo: 0, doubled: doubled, stunned: false, done: false, raf: 0, prompts: [] };
   S.spikeGame = g;
-  const hide = function (h) { h.textContent = ''; clearTimeout(h.t); };
+  const timers = [];
+  const later = function (fn, ms) { const t = setTimeout(fn, ms); timers.push(t); return t; };
+  const hide = function (h) { clearTimeout(h.t); h.className = ''; };
   holes.forEach(function (h) {
     h.onpointerdown = function () {
-      if (g.done || !h.textContent) return;
-      if (h.textContent === '💣') { g.collected = Math.max(0, g.collected - 3); g.combo = 0; }
-      else { g.combo++; g.collected += g.combo >= 3 ? 3 : 2; }
+      if (g.done || !h.classList.contains('up')) return; // 빼꼼 상태는 못 잡아요
+      if (h.classList.contains('z')) {
+        g.collected = Math.max(0, g.collected - 3); g.combo = 0;
+        const grid = h.parentNode;
+        grid.classList.add('shake'); later(function () { grid.classList.remove('shake'); }, 300);
+      } else { g.combo++; g.collected += g.combo >= 3 ? 3 : 2; }
       hide(h);
       $('#mole-score').textContent = g.collected;
     };
   });
-  const pop = setInterval(function () {
-    const free = holes.filter(function (h) { return !h.textContent; });
+  const spawn = function () {
+    const free = holes.filter(function (h) { return !h.className; });
     const h = free[Math.floor(Math.random() * free.length)];
-    if (!h) return;
-    h.textContent = Math.random() < 0.2 ? '💣' : '🐹';
-    h.t = setTimeout(function () { if (h.textContent === '🐹') g.combo = 0; hide(h); }, 850);
-  }, 430);
+    if (!h || holes.length - free.length >= 3) return;
+    const zombie = Math.random() < 0.25;
+    h.className = 'peek';
+    h.t = later(function () {
+      h.className = zombie ? 'up z' : 'up';
+      h.t = later(function () { if (!zombie) g.combo = 0; hide(h); }, 450 + Math.random() * 500);
+    }, 180 + Math.random() * 320);
+  };
+  const tick = function () {
+    if (g.done) return;
+    spawn();
+    if (holes.filter(function (h) { return h.className; }).length < 2) spawn();
+    later(tick, 250 + Math.random() * 300);
+  };
+  later(tick, 1000);
   const end = setTimeout(function () { if (!g.done) finishSpikeGame(); }, Math.max(0, endAt - Date.now()));
-  g.cleanup = function () { clearInterval(pop); clearTimeout(end); holes.forEach(hide); };
+  g.cleanup = function () { timers.forEach(clearTimeout); clearTimeout(end); holes.forEach(hide); };
 }
