@@ -35,17 +35,18 @@ function raceV19MiniPick(seed) {
   const s = Math.abs(Math.floor(Number(seed) || 0));
   const r = s % 5;
   if (r === 0) return { kind: 'laser', mode: 0, duration: LASER_TOTAL_MS };
-  return { kind: 'coin', mode: r, duration: COIN_RUNNER_MS };
+  return { kind: 'coin', mode: [0, 1, 5, 4, 5][r], duration: COIN_RUNNER_MS }; // v2.0: 비행기·웨이브 제외
 }
 function spikeMiniModeFor(meta) {
   const mm = Number(meta && meta.miniMode);
+  if (mm === 5) return MOLE_MODE;
   if (mm >= 1 && mm <= 4) return SPIKE_MODES[mm - 1];
   const seed = Math.abs(Math.floor(Number(meta && meta.miniSeed) || 0));
-  return SPIKE_MODES[seed % 4];
+  return SPIKE_MODES[seed % 2 ? 3 : 0];
 }
 function spikeMiniLabel(meta) {
   const m = spikeMiniModeFor(meta);
-  return m.ico + ' 가시를 피해서 · ' + m.name;
+  return m.key === 'mole' ? '🔨 두더지 팡팡' : '🏃 아바타 대쉬 · ' + m.name;
 }
 
 /* ── 랜덤 레벨 생성 ── */
@@ -197,6 +198,8 @@ function startSpikeGame(room, meta, q, qIndex, key) {
   const root = $('#student-root');
   if (!root) return;
   const mode = spikeMiniModeFor(meta);
+  if (mode.key === 'mole') { startMoleGame(room, meta, key); return; }
+  miniBanner('가시를 점프로 피하세요!');
   const doubled = !!raceV18RoundReward(room, qIndex, 'coin')[S.playerId];
   const startAt = Number(meta.miniStartedAt) || Date.now();
   const arrowBtns = mode.key === 'arrow'

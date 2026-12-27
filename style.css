@@ -2438,3 +2438,27 @@ body.rc-board-on #present-helper { display: none !important; }
 .lib-toggle { flex: 1; min-width: 0; background: none; border: 0; padding: 4px 0; text-align: left; font: inherit; color: inherit; cursor: pointer; }
 .lib-merge-check { width: 20px; height: 20px; flex: none; }
 .lib-detail[hidden] { display: none; }
+
+/* v2.0 미니게임 · 연습장 */
+.mg-banner { position: fixed; inset: 40% 4% auto; z-index: 200; padding: 18px; border-radius: 20px; background: #111827; color: #fde047; font-size: clamp(24px, 6vw, 44px); font-weight: 900; text-align: center; pointer-events: none; }
+.dd-stage { position: relative; height: 52vh; overflow: hidden; border-radius: 20px; touch-action: none; background: #bae6fd; transition: background 1s; }
+.dd-stage[data-sky="sunset"] { background: #fdba74; }
+.dd-stage[data-sky="night"] { background: #1e1b4b; }
+.dd-robot { position: absolute; top: 0; width: 64px; transform: translateX(-50%); }
+.dd-robot svg { width: 100%; height: auto; }
+.dd-me, .dd-drop { position: absolute; transform: translate(-50%, -50%); pointer-events: none; }
+.dd-me { top: 86%; }
+.dd-drop { font-size: 34px; white-space: nowrap; }
+.dd-drop.gold { filter: sepia(1) saturate(8); }
+.dd-info { position: absolute; right: 10px; top: 8px; background: #fff; border-radius: 99px; padding: 2px 10px; }
+.dd-btns { display: flex; gap: 10px; margin-top: 8px; }
+.dd-btns button { flex: 1; font-size: 30px; padding: 12px; touch-action: none; user-select: none; }
+.mole-score { display: block; text-align: center; font-size: 24px; }
+.mole-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; max-width: 420px; margin: 8px auto; }
+.mole-grid button { aspect-ratio: 1; border: 0; border-radius: 50%; background: #92400e; font-size: 48px; touch-action: none; }
+.sc-open { position: fixed; right: 12px; bottom: 76px; z-index: 90; padding: 8px 14px; border-radius: 99px; border: 1px solid #cbd5e1; background: #fff; }
+.sc-open.math { background: #fde047; font-size: 20px; font-weight: 900; }
+.sc-pad { position: fixed; left: 0; right: 0; bottom: 0; height: 45vh; z-index: 95; display: flex; flex-direction: column; background: rgba(255, 255, 255, .88); border-top: 3px solid #fbbf24; }
+.sc-open[hidden], .sc-pad[hidden] { display: none; }
+.sc-tools { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px; }
+.sc-pad canvas { flex: 1; min-height: 0; width: 100%; touch-action: none; }

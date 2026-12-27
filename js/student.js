@@ -693,7 +693,7 @@ function miniShellHTML(room, kind, inner) {
   const remain = Math.max(0, Math.ceil(((Number(meta.miniEndsAt) || 0) - Date.now()) / 1000));
   const isLaser = kind === 'laser';
   const label = isLaser
-    ? '⚡ 레이저 피하기'
+    ? '💩 똥피하기'
     : ((typeof spikeMiniLabel === 'function' && spikeMiniLabel(meta)) || '🌵 가시를 피해서');
   return '<div class="student-stage student-mini' + (isLaser ? ' mini-laser' : ' mini-coin-screen') + '" id="student-mini" data-mini-kind="' + kind + '">' +
     '<div class="stu-top"><span class="stage-pill">' + label + '</span>' +
@@ -730,7 +730,7 @@ function renderStudentMinigame(room) {
     else renderSpikeDone(room, key, S.miniLocal && S.miniLocal.key === key ? S.miniLocal : null);
     return;
   }
-  if (kind === 'laser') { startLaserGame(room, meta, q, qIndex, key); return; }
+  if (kind === 'laser') { startPoopGame(room, meta, q, qIndex, key); return; }
   // v1.9: 「가시를 피해서」 4가지 모드 중 하나가 랜덤 등장 · 모든 학생이 바로 플레이 (별도 튜토리얼 없음)
   startSpikeGame(room, meta, q, qIndex, key);
 }

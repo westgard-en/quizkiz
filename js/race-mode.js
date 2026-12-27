@@ -437,7 +437,7 @@ function rcRobotSVG() {
 }
 function raceV19MiniName(meta) {
   if (!meta) return '';
-  if (meta.miniKind === 'laser') return '⚡ 레이저 피하기';
+  if (meta.miniKind === 'laser') return '💩 똥피하기';
   const m = (typeof spikeMiniModeFor === 'function') ? spikeMiniModeFor(meta) : null;
   return m ? (m.ico + ' 가시를 피해서 · ' + m.name) : '🌵 가시를 피해서';
 }
@@ -1141,8 +1141,8 @@ function renderLaserDone(room, key, payload) {
   const boost = dodged * LASER_BOOST_PER - hit * LASER_BOOST_PER;
   root.innerHTML = miniShellHTML(room || S.room || {}, 'laser',
     '<div class="mini-done" id="laser-done" data-dodged="' + dodged + '" data-hit="' + hit + '">' +
-    '<div class="mini-done-emoji" aria-hidden="true">' + (hit === 0 ? '🌟' : '⚡') + '</div>' +
-    '<h2>' + (hit === 0 ? ('완벽 회피! ' + dodged + '/3') : (dodged + '/3 회피 · ' + hit + '번 감전')) + '</h2>' +
+    '<div class="mini-done-emoji" aria-hidden="true">' + (hit === 0 ? '🌟' : '💩') + '</div>' +
+    '<h2>' + (hit === 0 ? ('완벽 회피! ' + dodged + '/3') : (dodged + '/3 회피 · ' + hit + '번 맞음')) + '</h2>' +
     '<p>부스터 <b>' + (boost >= 0 ? '+' : '') + boost + '%</b> ' + (boost >= 0 ? '적립!' : '(뒤로 밀렸어요)') + '</p>' +
     '<p class="mini-wait-note" id="mini-wait-note">다음 문제 준비 중… 선생님이 넘기면 이어져요.</p>' +
     '</div>');
