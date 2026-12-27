@@ -1,0 +1,702 @@
+{
+  "title": "초5 안전교육 겨울방학 01~02 (2회차 심화·복습) — 한파·빙판길 / 화재·난방기기",
+  "description": "초5 겨울방학 안전교육 01~02(한파·빙판길·빙상 / 화재·난방기기·일산화탄소) 2회차 심화·상황판단 복습 퀴즈 30문제 — 근거: 겨울방학안전_01~02",
+  "grade": "초5",
+  "subject": "안전교육",
+  "difficulty": "보통",
+  "tags": [
+    "안전교육",
+    "겨울방학",
+    "한파",
+    "빙판길",
+    "화재",
+    "난방기기",
+    "일산화탄소",
+    "2회차"
+  ],
+  "questions": [
+    {
+      "type": "choice",
+      "question": "겨울 아침 학원 입구에 들어서려는데 대리석 바닥이 반짝이며 얼어 있어요. 이 바닥을 안전하게 건넌 친구를 찾아보세요.",
+      "options": [
+        "{학생1}(은/는) 대리석 바닥이 미끄러우니 뛰어서 빨리 지나가요.",
+        "{학생2}(은/는) 굽이 낮고 바닥이 미끄럽지 않은 신발로 천천히, 보폭을 줄여 걸어요.",
+        "{학생3}(은/는) 넘어지지 않으려고 옷 주머니에 손을 넣고 큰 걸음으로 걸어요.",
+        "{학생4}(은/는) 손에 음료 컵을 들고 빠르게 걸어요."
+      ],
+      "answerIndex": 1,
+      "timeLimit": 60,
+      "points": 1000,
+      "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/7/7e/Black_ice_on_footway.jpg/1280px-Black_ice_on_footway.jpg",
+      "youtubeUrl": "https://www.youtube.com/embed/-hv0jbQVefg",
+      "youtubeStart": 0,
+      "youtubeEnd": 62,
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0,
+      "explanation": "행정안전부 자료에 따르면 그늘진 곳, 계단, 대리석 바닥, 버스 정류장·건물 출입구의 얇은 얼음도 조심해야 해요. 빙판에서는 굽이 낮고 바닥이 미끄럽지 않은 신발을 신고, 손을 주머니 밖으로 뺀 채 보폭을 10~20% 줄여 천천히 걸으며, 스마트폰이나 물건을 손에 들고 걷지 않아요. (사진: Wikimedia Commons 'Black ice on footway', Simon A. Eugster, CC BY-SA 3.0)"
+    },
+    {
+      "type": "choice",
+      "question": "찬바람이 부는 날 아침, 등교 준비를 마친 네 친구의 옷차림이에요. 추위를 가장 잘 막은 친구를 찾아보세요.",
+      "options": [
+        "{학생2}(은/는) 두꺼운 옷 한 벌만 입고 나가요.",
+        "{학생1}(은/는) 목도리 대신 옷 주머니에 손을 넣고 다녀요.",
+        "{학생3}(은/는) 땀이 났는데 마른 옷이 없어서 젖은 옷 그대로 등교해요.",
+        "{학생4}(은/는) 가볍고 얇은 옷을 여러 겹 입고, 모자·장갑·목도리로 머리·손·목을 따뜻하게 해요."
+      ],
+      "answerIndex": 3,
+      "timeLimit": 30,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "https://www.youtube.com/embed/ZFCt1SBolhI",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 126,
+      "explanation": "질병관리청 자료에 따르면 두꺼운 옷 한 벌보다 가볍고 얇은 옷을 여러 겹 입고, 모자·장갑·목도리로 머리·손·목을 따뜻하게 하는 것이 좋아요. 땀이 나거나 옷이 젖으면 바로 마른 옷으로 갈아입어야 해요."
+    },
+    {
+      "type": "choice",
+      "question": "현관 앞이 온통 얼음길이라 넘어질 것 같아요. 얼음길을 바르게 처리한 친구는 누구일지 찾아보세요.",
+      "options": [
+        "{학생1}(은/는) 어른과 함께 모래나 염화칼슘을 뿌리고, 뜨거운 물은 붓지 않아요.",
+        "{학생3}(은/는) 뜨거운 물을 부으면 금방 녹으니 뜨거운 물을 붓자고 해요.",
+        "{학생2}(은/는) 얼음이 더 미끄러워지지 않게 아무것도 뿌리지 말고 그냥 두자고 해요.",
+        "{학생4}(은/는) 어른께 알리지 않고 혼자 힘으로 얼음을 깨서 치우자고 해요."
+      ],
+      "answerIndex": 0,
+      "timeLimit": 60,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0,
+      "explanation": "행정안전부 자료에 따르면 집 앞 얼음길에는 모래·염화칼슘 같은 미끄럼 방지제를 어른과 함께 뿌려요. 뜨거운 물은 금방 다시 얼어붙어 더 미끄러질 수 있으므로 붓지 않아요."
+    },
+    {
+      "type": "choice",
+      "question": "스키를 타고 내려오다가 코스 한가운데서 넘어졌어요. 넘어진 뒤 바르게 대처한 친구를 찾아보세요.",
+      "options": [
+        "{학생2}(은/는) 다친 곳이 없으니 그 자리에 앉아 친구가 올 때까지 쉬어요.",
+        "{학생1}(은/는) 뒤에서 오는 사람이 없을 때까지 코스 한가운데에 서서 손을 흔들어요.",
+        "{학생3}(은/는) 주변을 살피고 코스 가장자리로 빨리 이동한 뒤, 다친 곳이 있으면 안전요원에게 알려요.",
+        "{학생4}(은/는) 넘어진 스키를 코스 한가운데에 두고 안전요원을 찾아가요."
+      ],
+      "answerIndex": 2,
+      "timeLimit": 60,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0,
+      "explanation": "행정안전부 자료에 따르면 스키·스노보드를 타다 넘어지면 주변을 살피고 코스 가장자리로 빨리 이동해야 해요. 다친 곳이 있으면 선생님이나 안전요원에게 알려요."
+    },
+    {
+      "type": "choice",
+      "question": "스키장 리프트 앞에 줄을 서 있어요. 안전수칙을 지켜 리프트를 탄 친구는 누구인지 골라 보세요.",
+      "options": [
+        "{학생3}(은/는) 어린이도 혼자서 리프트를 타고, 타는 동안 친구와 장난을 쳐요.",
+        "{학생2}(은/는) 긴 목도리를 길게 늘어뜨린 채 타면 따뜻해서 좋다고 말해요.",
+        "{학생1}(은/는) 리프트가 움직일 때 자리를 바꾸려고 몸을 일으켜요.",
+        "{학생4}(은/는) 보호자와 함께 타고, 타는 동안 움직이거나 장난치지 않으며 긴 목도리가 로프에 끼지 않게 조심해요."
+      ],
+      "answerIndex": 3,
+      "timeLimit": 60,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0,
+      "explanation": "행정안전부 자료에 따르면 리프트는 어린이가 보호자와 함께 타고, 타는 동안 움직이거나 장난치지 않아요. 긴 목도리가 로프에 끼지 않게 조심해야 해요."
+    },
+    {
+      "type": "ox",
+      "question": "동상에 걸린 부위가 푸르거나 검게 변했다면 동상이 심해진 것이에요.",
+      "options": [
+        "O",
+        "X"
+      ],
+      "answerIndex": 0,
+      "timeLimit": 30,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0,
+      "explanation": "맞아요. 질병관리청 자료에 따르면 동상 부위는 피부가 빨갛게 붓고 차갑고 가려우며, 심하면 푸르거나 검게 변해요. 동상이 의심되면 어른에게 바로 알리고 병원에 가야 해요."
+    },
+    {
+      "type": "ox",
+      "question": "동상이 의심되면 친구에게 먼저 알리고 친구와 함께 따뜻하게 해 주면 돼요.",
+      "options": [
+        "O",
+        "X"
+      ],
+      "answerIndex": 1,
+      "timeLimit": 30,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0,
+      "explanation": "아니에요. 동상이 의심되면 친구가 아니라 어른에게 바로 알려요. 따뜻한 방으로 옮긴 뒤 동상 부위를 문지르거나 비비지 말고, 뜨겁지 않은 따뜻한 물에 담그거나 겨드랑이에 넣어 따뜻하게 한 뒤 병원에 가요."
+    },
+    {
+      "type": "ox",
+      "question": "스케이트를 탈 때 날카로운 날 부분은 손으로 만져 보며 날이 서 있는지 확인해도 괜찮아요.",
+      "options": [
+        "O",
+        "X"
+      ],
+      "answerIndex": 1,
+      "timeLimit": 30,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0,
+      "explanation": "아니에요. 행정안전부 자료에 따르면 스케이트는 정해진 방향으로 타고 안전모·무릎보호대를 착용하며, 날카로운 날 부분은 만지지 않아요."
+    },
+    {
+      "type": "blank",
+      "question": "동상은 코·귀·뺨·턱·손가락·*** 처럼 몸의 끝부분이 잘 걸려요.",
+      "acceptedAnswers": [
+        "발가락",
+        "발가락이",
+        "발가락 부위"
+      ],
+      "timeLimit": 30,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0,
+      "explanation": "빈칸에는 '발가락'이 들어가요. 질병관리청 자료에 따르면 동상은 코, 귀, 뺨, 턱, 손가락, 발가락처럼 몸의 끝부분이 잘 걸려요. 피부가 빨갛게 붓고 차갑고 가려우며 심하면 푸르거나 검게 변해요."
+    },
+    {
+      "type": "blank",
+      "question": "손가락이 붙어 있는 ***장갑은 손가락이 따로 있는 장갑보다 더 따뜻해요.",
+      "acceptedAnswers": [
+        "손모아",
+        "손모아장갑",
+        "손 모아",
+        "손모아 장갑"
+      ],
+      "timeLimit": 30,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0,
+      "explanation": "빈칸에는 '손모아'가 들어가요. 질병관리청 자료에 따르면 장갑은 손가락이 붙어 있는 손모아장갑이 더 따뜻해요. 모자·장갑·목도리로 머리·손·목을 따뜻하게 해요."
+    },
+    {
+      "type": "short",
+      "question": "동상 부위를 담그는 물이 뜨겁지 않은지 확인하려면, 그 물에 몸의 어느 부분을 담가 보면 될까요?",
+      "acceptedAnswers": [
+        "팔꿈치",
+        "팔꿈치를",
+        "팔꿈치로",
+        "팔꿈치 부분"
+      ],
+      "timeLimit": 30,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0,
+      "explanation": "질병관리청 자료에 따르면 동상 부위는 팔꿈치를 담가 불편하지 않을 정도로 뜨겁지 않은 따뜻한 물에 담가요. 눈·불·핫팩에 직접 대지 않고 문지르거나 비비지도 않아요."
+    },
+    {
+      "type": "short",
+      "question": "겨울 스포츠를 처음 배우는 초보자는 안전교육과 함께 무엇을 받고, 자기 실력에 맞는 코스를 이용해야 할까요?",
+      "acceptedAnswers": [
+        "강습",
+        "강습을",
+        "안전교육과 강습",
+        "교육과 강습"
+      ],
+      "timeLimit": 30,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0,
+      "explanation": "행정안전부 자료에 따르면 스키·스노보드 초보자는 안전교육과 강습을 받고, 자기 실력에 맞는 코스를 이용해야 해요. 안전요원의 안내를 따르고 출입금지 구역에는 들어가지 않아요."
+    },
+    {
+      "type": "match",
+      "question": "겨울 야외에서 마주칠 수 있는 네 가지 상황이에요. 상황마다 해야 할 행동을 골라 연결해 보세요.",
+      "pairs": [
+        {
+          "left": "친구가 얼음 위로 가자고 해요",
+          "right": "출입 통제된 곳은 안 되고 안전요원이 있는 곳에 가자고 말해요"
+        },
+        {
+          "left": "친구가 자꾸 졸고 말이 어눌해요",
+          "right": "따뜻한 곳으로 옮기고 어른과 119에 알리며 혼자 두지 않아요"
+        },
+        {
+          "left": "손이 시려워요",
+          "right": "장갑을 끼고 주머니 밖에 두며 난로·핫팩에 손을 직접 대지 않아요"
+        },
+        {
+          "left": "얼음이 쩍쩍 갈라져요",
+          "right": "엎드리거나 천천히 몸을 낮추고 얼음 밖으로 이동해요"
+        }
+      ],
+      "timeLimit": 60,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0,
+      "explanation": "질병관리청과 행정안전부 자료에 따르면 친구가 얼음 위로 가자고 하면 안전요원이 있는 곳에 가자고 말해요. 말이 어눌해지며 자꾸 졸면 저체온증을 의심해 따뜻한 곳으로 옮겨 어른과 119에 알려요. 손이 시리면 장갑을 끼고 난로·핫팩에 손을 직접 대지 않으며, 얼음이 쩍쩍 갈라지면 엎드리거나 천천히 몸을 낮추고 얼음 밖으로 이동해요."
+    },
+    {
+      "type": "order",
+      "question": "동상이 의심되는 친구를 발견했어요. 따뜻하게 해 주고 병원에 가기까지의 단계를 차례대로 늘어놓으세요.",
+      "items": [
+        "뜨겁지 않은 따뜻한 물에 담그거나 겨드랑이에 넣어 따뜻하게 해요.",
+        "어른에게 바로 알리고 병원에 가요.",
+        "따뜻한 방으로 옮겨요.",
+        "동상 부위를 문지르거나 비비지 않고, 눈·불·핫팩에 직접 대지 않아요."
+      ],
+      "answerOrder": [
+        2,
+        3,
+        0,
+        1
+      ],
+      "timeLimit": 60,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0,
+      "explanation": "질병관리청 자료에 따르면 동상이 의심되면 먼저 따뜻한 방으로 옮겨요. 동상 부위를 문지르거나 비비지 말고 눈·불·핫팩에 직접 대지 않은 채 뜨겁지 않은 따뜻한 물에 담그거나 겨드랑이에 넣어 따뜻하게 한 뒤, 어른에게 바로 알리고 병원에 가요."
+    },
+    {
+      "type": "order",
+      "question": "친구가 계속 떨리고 말이 어눌해져요. 저체온증을 의심할 때의 대처 단계를 차례대로 늘어놓으세요.",
+      "items": [
+        "젖은 옷을 벗기고 마른 옷·담요·침낭으로 몸을 감싸요.",
+        "119에 도움을 요청하고 병원으로 가요.",
+        "따뜻한 곳으로 옮기고 겨드랑이·배에 따뜻한 물통이나 핫팩을 대요.",
+        "따뜻한 물을 조금씩 마시게 해요."
+      ],
+      "answerOrder": [
+        0,
+        2,
+        3,
+        1
+      ],
+      "timeLimit": 60,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0,
+      "explanation": "질병관리청 자료에 따르면 저체온증이 의심되면 젖은 옷을 벗기고 마른 옷·담요·침낭으로 몸을 감싸 따뜻한 곳으로 옮겨요. 겨드랑이·배에 따뜻한 물통이나 핫팩을 대고 따뜻한 물을 조금씩 마시게 한 뒤, 119에 도움을 요청하고 병원으로 가요."
+    },
+    {
+      "type": "choice",
+      "question": "겨울밤 침대에 전기장판을 깔고 자려고 해요. 전기장판을 바르게 쓴 친구는 누구인지 골라 보세요.",
+      "options": [
+        "{학생1}(은/는) 피부에 직접 닿지 않게 얇은 이불·담요를 깔고, 온도조절계는 이불로 덮지 않아요.",
+        "{학생3}(은/는) 라텍스 소재 침구를 함께 깔면 포근하다고 말해요.",
+        "{학생2}(은/는) 온도조절계를 두꺼운 이불로 덮어 두면 열이 잘 유지된다고 말해요.",
+        "{학생4}(은/는) 전기장판 위에 아무것도 깔지 않고 피부가 직접 닿게 누워요."
+      ],
+      "answerIndex": 0,
+      "timeLimit": 60,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0,
+      "explanation": "한국전기안전공사 자료에 따르면 전기장판은 온도조절계를 이불로 덮지 않고, 피부에 직접 닿지 않게 얇은 이불·담요를 깔아 사용해요. 라텍스 소재 침구와 함께 쓰지 않아요."
+    },
+    {
+      "type": "choice",
+      "question": "아침에 학교에 가기 전, 거실의 전기난로와 전기장판이 켜져 있어요. 문을 나서기 전에 바르게 처리한 친구를 찾아보세요.",
+      "options": [
+        "{학생4}(은/는) 돌아올 때 다시 켜면 되니 그대로 두고 나가요.",
+        "{학생1}(은/는) 추울 테니 온도를 더 높여 두고 나가요.",
+        "{학생3}(은/는) 사용하지 않을 때이므로 전원을 끄고 플러그를 뽑은 뒤 나가요.",
+        "{학생2}(은/는) 플러그를 멀티탭에 모아 꽂아 두고 나가요."
+      ],
+      "answerIndex": 2,
+      "timeLimit": 30,
+      "points": 1000,
+      "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/0/01/Electric_Ceramic_Space_Heater_%2832569563908%29.jpg/1280px-Electric_Ceramic_Space_Heater_%2832569563908%29.jpg",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0,
+      "explanation": "행정안전부와 한국전기안전공사 자료에 따르면 사용하지 않을 때, 외출 전, 잠자기 전에는 반드시 전원을 끄고 플러그를 뽑아야 해요. 난방기구는 전력을 많이 쓰므로 멀티탭에 여러 개 꽂지 말고 벽면 콘센트에 단독으로 꽂아요. (사진: Wikimedia Commons 'Electric Ceramic Space Heater', Tony Webster, CC BY 2.0)"
+    },
+    {
+      "type": "choice",
+      "question": "일산화탄소 중독에 걸리면 어떤 증상이 나타나는지 바르게 말한 친구를 찾아보세요.",
+      "options": [
+        "{학생4}(은/는) 콧물이 나고 재채기와 목 따끔함이 있어요.",
+        "{학생2}(은/는) 두통과 어지러움이 생기고, 손발이 저리거나 깨워도 자꾸 잠이 와요.",
+        "{학생1}(은/는) 팔꿈치와 무릎에 좁쌀 같은 뾰루지가 돋아요.",
+        "{학생3}(은/는) 목이 잠기고 기침이 심하게 나요."
+      ],
+      "answerIndex": 1,
+      "timeLimit": 60,
+      "points": 1000,
+      "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/8f/FA370_Carbon_monoxide_detector%2C_The_Hague_%282019%29_01.jpg/1280px-FA370_Carbon_monoxide_detector%2C_The_Hague_%282019%29_01.jpg",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0,
+      "explanation": "행정안전부 자료에 따르면 일산화탄소 중독 증상은 두통, 어지러움, 메스꺼움, 구토, 무력감, 호흡곤란, 손발 저림, 깨워도 자꾸 잠이 오는 증상이에요. 일산화탄소는 무색·무취·무미여서 알아채기 어려우므로, 의심되면 즉시 창문을 활짝 열고 신선한 공기가 있는 야외로 이동해 119에 신고해요. (사진: Wikimedia Commons 'FA370 Carbon monoxide detector, The Hague (2019) 01', Donald Trung, CC BY-SA 4.0)"
+    },
+    {
+      "type": "choice",
+      "question": "복도에서 연기가 나고 불이 보여요. 마침 옆에 소화기가 놓여 있어요. 어린이인 내가 이때 해야 할 행동을 고른 친구는 누구인지 찾아보세요.",
+      "options": [
+        "{학생2}(은/는) 소화기를 들고 불이 난 곳으로 뛰어가 불을 끄려 해요.",
+        "{학생3}(은/는) 큰 소리를 내지 않고 조용히 교실 책상 아래에 숨어 있어요.",
+        "{학생1}(은/는) 불이 크지 않으니 가까이 가서 불꽃을 살펴봐요.",
+        "{학생4}(은/는) 큰 소리로 “불이야!”라고 외치거나 비상벨을 눌러 알리고, 안전한 곳으로 대피해요."
+      ],
+      "answerIndex": 3,
+      "timeLimit": 60,
+      "points": 1000,
+      "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e6/Smoke_detector%2C_Russia_%2806%29.jpg/1280px-Smoke_detector%2C_Russia_%2806%29.jpg",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0,
+      "explanation": "행정안전부 자료에 따르면 불이 나면 큰 소리로 “불이야!”라고 외치거나 비상벨을 눌러 주변에 알려요. 어린이는 불을 끄려고 하지 말고 안전한 곳으로 대피하며, 소화기는 어른이 사용해요. (사진: Wikimedia Commons 'Smoke detector, Russia (06)', Georg Pik, CC0)"
+    },
+    {
+      "type": "choice",
+      "question": "한겨울 캠핑을 떠나 텐트 안에서 잠을 자려고 해요. 안전하게 준비한 친구를 찾아보세요.",
+      "options": [
+        "{학생1}(은/는) 침낭과 따뜻한 물주머니, 두꺼운 옷으로 몸을 따뜻하게 해요.",
+        "{학생4}(은/는) 부득이 난방기구를 쓸 때는 창문을 모두 닫고 환기하지 않아요.",
+        "{학생2}(은/는) 텐트 안에서 숯불 화로를 피우고 출입구를 닫아 둬요.",
+        "{학생3}(은/는) 텐트 안에서 장작불을 피우면 더 따뜻하다고 말해요."
+      ],
+      "answerIndex": 0,
+      "timeLimit": 60,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0,
+      "explanation": "한국가스안전공사 자료에 따르면 숯·장작·조개탄 화로를 텐트·차량·밀폐된 방 안에서 사용하면 안 돼요. 캠핑할 때 텐트 안 보온은 침낭, 따뜻한 물주머니, 두꺼운 옷으로 해요."
+    },
+    {
+      "type": "ox",
+      "question": "텐트 안에서 부득이 난방기구를 사용할 때는 자주 환기하고, 휴대용 일산화탄소 경보기를 함께 둬요.",
+      "options": [
+        "O",
+        "X"
+      ],
+      "answerIndex": 0,
+      "timeLimit": 30,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0,
+      "explanation": "맞아요. 한국가스안전공사 자료에 따르면 캠핑할 때 텐트 안 보온은 침낭·따뜻한 물주머니·두꺼운 옷으로 하고, 부득이 난방기구를 쓸 때는 자주 환기하며 휴대용 일산화탄소 경보기를 함께 둬요."
+    },
+    {
+      "type": "ox",
+      "question": "핫팩을 같은 곳에 오래 대면 피부가 낮은 온도에도 데일 수 있어요.",
+      "options": [
+        "O",
+        "X"
+      ],
+      "answerIndex": 0,
+      "timeLimit": 30,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0,
+      "explanation": "맞아요. 행정안전부 자료에 따르면 핫팩은 피부에 직접 붙이지 말고 옷 위에 붙이며, 같은 곳에 오래 대지 않아요. 같은 곳에 오래 대면 저온화상 위험이 있어요."
+    },
+    {
+      "type": "ox",
+      "question": "장난으로 119에 전화해도 실제로 불이 나지 않았다면 괜찮아요.",
+      "options": [
+        "O",
+        "X"
+      ],
+      "answerIndex": 1,
+      "timeLimit": 30,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0,
+      "explanation": "아니에요. 행정안전부 자료에 따르면 119는 화재·구조·구급, 112는 경찰, 118은 사이버 상담전화예요. 장난전화는 하면 안 돼요."
+    },
+    {
+      "type": "blank",
+      "question": "보일러나 가스난로에서 평소와 다른 소리·냄새·진동, 연기·불꽃, *** 이상이 있으면 바로 어른에게 알려요.",
+      "acceptedAnswers": [
+        "표시등",
+        "표시 등",
+        "표시등이"
+      ],
+      "timeLimit": 30,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0,
+      "explanation": "빈칸에는 '표시등'이 들어가요. 한국가스안전공사 자료에 따르면 보일러나 가스난로에서 평소와 다른 소리·냄새·진동, 연기·불꽃, 표시등 이상이 있으면 바로 어른에게 알려요."
+    },
+    {
+      "type": "blank",
+      "question": "불이 난 건물에서는 엘리베이터를 타지 않고 **·비상구로 낮은 자세로 대피해요.",
+      "acceptedAnswers": [
+        "계단",
+        "계단과",
+        "비상계단"
+      ],
+      "timeLimit": 30,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0,
+      "explanation": "빈칸에는 '계단'이 들어가요. 행정안전부 자료에 따르면 불이 나면 엘리베이터는 타지 않고 계단·비상구로 낮은 자세로 이동하며, 연기가 있으면 젖은 수건이나 옷으로 코와 입을 막아요."
+    },
+    {
+      "type": "short",
+      "question": "가스보일러에서 이상한 냄새나 진동이 느껴질 때 어른에게 알린 다음, 누구에게 점검을 맡겨야 할까요?",
+      "acceptedAnswers": [
+        "전문가",
+        "전문가 점검",
+        "점검 전문가",
+        "전문가에게"
+      ],
+      "timeLimit": 30,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "https://www.youtube.com/embed/bEe-zNQDC00",
+      "youtubeStart": 0,
+      "youtubeEnd": 98,
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0,
+      "explanation": "한국가스안전공사 자료에 따르면 보일러나 가스난로에서 평소와 다른 소리·냄새·진동, 연기·불꽃, 표시등 이상이 있으면 바로 어른에게 알리고 전문가 점검을 받아요. 보일러를 처음 켜기 전에는 배기통이 막히거나 빠지거나 찌그러지지 않았는지도 확인해요."
+    },
+    {
+      "type": "short",
+      "question": "불이 난 건물에서 문을 열기 전에, 문 반대편에 불이 있는지 확인하려면 문 손잡이를 손바닥이 아니라 몸의 어느 부분으로 만져 봐야 할까요?",
+      "acceptedAnswers": [
+        "손등",
+        "손등으로",
+        "손의 등",
+        "손등 부분"
+      ],
+      "timeLimit": 30,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0,
+      "explanation": "행정안전부 자료에 따르면 문을 열기 전에 손등으로 문 손잡이를 만져 봐요. 뜨겁거나 따뜻하면 문 반대편에 불이 난 것이므로 문을 열지 않고 다른 대피 방법을 찾아요."
+    },
+    {
+      "type": "match",
+      "question": "전열기구와 보일러를 안전하게 쓰기 위한 약속이에요. 왼쪽 낱말과 오른쪽 설명을 바르게 짝지어 보세요.",
+      "pairs": [
+        {
+          "left": "KC 안전인증마크",
+          "right": "전열기구를 살 때 확인해요"
+        },
+        {
+          "left": "전선",
+          "right": "눌리거나 꺾이거나 피복이 벗겨지지 않았는지 살펴요"
+        },
+        {
+          "left": "전열기구 주변",
+          "right": "종이·옷·커튼을 치우고 벽에서 충분히 떨어뜨려요"
+        },
+        {
+          "left": "보일러실 환기구",
+          "right": "막지 말고 항상 열어 둬요"
+        }
+      ],
+      "timeLimit": 60,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0,
+      "explanation": "한국전기안전공사 자료에 따르면 전열기구를 살 때는 KC 안전인증마크를 확인하고, 사용 전에 전선이 눌리거나 꺾이거나 피복이 벗겨지지 않았는지 살펴요. 전열기구 주변의 종이·옷·커튼은 치우고 벽에서 충분히 떨어뜨려 놓으며, 한국가스안전공사 자료에 따르면 보일러실 환기구는 막지 말고 항상 열어 둬요."
+    },
+    {
+      "type": "match",
+      "question": "화재와 일산화탄소 사고를 막기 위한 약속이에요. 왼쪽 상황과 오른쪽 행동을 바르게 짝지어 보세요.",
+      "pairs": [
+        {
+          "left": "일산화탄소 경보기가 울리면",
+          "right": "즉시 창문을 열고 밖으로 대피해요"
+        },
+        {
+          "left": "119 신고 중에는",
+          "right": "소방관이 알았다고 할 때까지 전화를 끊지 않고 대답해요"
+        },
+        {
+          "left": "대피한 뒤에는",
+          "right": "불이 꺼져도 다시 들어가지 않아요"
+        },
+        {
+          "left": "숯·장작·조개탄 화로는",
+          "right": "텐트·차량·밀폐된 방 안에서 사용하지 않아요"
+        }
+      ],
+      "timeLimit": 60,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0,
+      "explanation": "행정안전부 자료에 따르면 일산화탄소 경보기가 울리면 즉시 창문을 열고 밖으로 대피하며, 119 신고 후에는 소방관이 알았다고 할 때까지 전화를 끊지 않고 질문에 대답해요. 대피한 뒤에는 불이 꺼져도 다시 들어가지 않고, 한국가스안전공사 자료에 따르면 숯·장작·조개탄 화로는 텐트·차량·밀폐된 방 안에서 사용하지 않아요."
+    },
+    {
+      "type": "order",
+      "question": "주방에서 요리하다가 앞치마에 불이 붙었어요. 이때 몸을 지키는 행동을 일어나는 차례대로 배열해 보세요.",
+      "items": [
+        "얼굴을 손으로 가려요.",
+        "몸을 바닥에 엎드려 뒹굴어요.",
+        "하던 일을 멈춰요."
+      ],
+      "answerOrder": [
+        2,
+        0,
+        1
+      ],
+      "timeLimit": 60,
+      "points": 1000,
+      "imageUrl": "",
+      "youtubeUrl": "",
+      "youtubeStart": 0,
+      "youtubeEnd": 0,
+      "explanationImageUrl": "",
+      "explanationYoutubeUrl": "",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 0,
+      "explanation": "행정안전부 자료에 따르면 옷에 불이 붙으면 멈추고, 얼굴을 손으로 가린 뒤, 바닥에 엎드려 몸을 뒹굴어요. 어린이는 불을 끄려고 하지 말고 안전한 곳으로 대피해요."
+    }
+  ]
+}
