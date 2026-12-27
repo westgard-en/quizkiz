@@ -2394,6 +2394,8 @@ body.rc-board-on #teacher-root.has-rc-v19 { padding-bottom: 0; }
 .laser-game .lg-arrow:active { transform: translateY(3px); box-shadow: 0 2px 0 rgba(30, 64, 175, .55); }
 .lg-controls-hint { flex: 0 1 auto; font-size: 11.5px; font-weight: 800; color: var(--muted); text-align: center; word-break: keep-all; }
 
+body.rc-board-on .rc-board { min-height: calc(100vh - 24px); }
+body.rc-board-on .topbar { display: none !important; }
 body.rc-board-on #present-helper { display: none !important; }
 
 /* ── v1.9 추가 규칙: 게임 제한시간(3~10분) · 라운드(R x/y) · 로봇 가속 · 라운드 재도전 배너 ── */
@@ -2431,3 +2433,8 @@ body.rc-board-on #present-helper { display: none !important; }
 .stu-round-flash.ok { background: linear-gradient(180deg, #34d399, #0e9f7a); }
 .stu-round-flash.fail { background: linear-gradient(180deg, #fb7185, #dc2626); }
 @keyframes rcFlashPop2 { 0% { transform: scale(.85); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+
+/* v1.9.1 보관함 접기/펼치기 */
+.lib-toggle { flex: 1; min-width: 0; background: none; border: 0; padding: 4px 0; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.lib-merge-check { width: 20px; height: 20px; flex: none; }
+.lib-detail[hidden] { display: none; }

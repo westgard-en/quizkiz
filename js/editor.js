@@ -54,6 +54,8 @@ function renderEditorAll() {
   const t = $('#editor-quiz-title'), d = $('#editor-quiz-desc');
   if (t) t.value = state.quiz.title || '';
   if (d) d.value = state.quiz.description || '';
+  const tg = $('#editor-quiz-tags');
+  if (tg && document.activeElement !== tg) tg.value = parseTags(state.quiz.tags).join(', ');
   const gSel = $('#editor-quiz-grade');
   if (gSel) gSel.value = GRADES.indexOf(state.quiz.grade || '') >= 0 ? state.quiz.grade : '';
   const dSel = $('#editor-quiz-difficulty');
@@ -620,6 +622,7 @@ function toUniversalQuiz(quiz) {
   };
   if (q.grade) out.grade = q.grade;
   if (q.difficulty) out.difficulty = q.difficulty;
+  if (q.tags.length) out.tags = q.tags;
   out.questions = q.questions.map(function (x) {
     const item = {
       type: x.type === 'choice' ? 'mc' : x.type,

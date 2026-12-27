@@ -276,6 +276,11 @@ function normalizeMetaValue(v, list) {
   return '';
 }
 
+// 태그(선택): 문자열 '#초3, 수학' 또는 배열 → 중복 없는 배열 (최대 8개)
+function parseTags(v) {
+  const list = Array.isArray(v) ? v : String(v || '').split(/[,\s]+/);
+  return Array.from(new Set(list.map(function (t) { return String(t).replace(/^#+/, '').trim().slice(0, 20); }).filter(Boolean))).slice(0, 8);
+}
 function normalizeQuiz(raw) {
   let src = raw;
   if (Array.isArray(src)) src = { questions: src };
@@ -290,6 +295,7 @@ function normalizeQuiz(raw) {
     grade: normalizeMetaValue(src.grade != null ? src.grade : src.gradeLevel, GRADES),
     difficulty: normalizeMetaValue(src.difficulty != null ? src.difficulty : src.level, DIFFICULTIES),
     subject: String(src.subject != null ? src.subject : (src.subjectName || '')).trim(),
+    tags: parseTags(src.tags),
     questions: questions,
   };
 }

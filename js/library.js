@@ -169,6 +169,7 @@ function makeQuizItem(quiz, opts) {
     grade: nq.grade || '',
     difficulty: nq.difficulty || '',
     subject: nq.subject || '',
+    tags: nq.tags,
     questions: questions,
     createdAt: Number(o.createdAt) || now,
     updatedAt: Number(o.updatedAt) || now,
@@ -179,6 +180,7 @@ function quizFromItem(item) {
     version: 1, title: (item && item.title) || '제목 없음', description: (item && item.description) || '',
     grade: (item && item.grade) || '', difficulty: (item && item.difficulty) || '',
     subject: (item && item.subject) || '',
+    tags: parseTags(item && item.tags),
     questions: clone((item && item.questions) || []),
   };
 }
@@ -199,6 +201,7 @@ function buildLibraryFromRaw(raw) {
         grade: nq.grade || '',
         difficulty: nq.difficulty || '',
         subject: nq.subject || '',
+        tags: nq.tags,
         questions: nq.questions,
         createdAt: Number(item.createdAt) || Date.now(),
         updatedAt: Number(item.updatedAt) || Date.now(),
@@ -289,7 +292,7 @@ function quizEntrySearchText(e) {
     for (let p = e.pageStart; p <= cap; p++) pages += ' ' + p;
     if (end > cap) pages += ' ' + end;
   }
-  return [e && e.title, e && e.description, e && e.grade, e && e.subject, e && e.file, pages]
+  return [e && e.title, e && e.description, e && e.grade, e && e.subject, e && e.file, ((e && e.tags) || []).map(function (t) { return '#' + t; }).join(' '), pages]
     .filter(Boolean).join(' ').toLowerCase();
 }
 // 로드된 퀴즈(보관함 + 저장소)에서 자동으로 뽑은 필터 칩 목록
@@ -321,6 +324,7 @@ function filterQuizEntries(entries, ui) {
     if (!!e.archived !== showArchived) return false;
     if (grade !== '전체' && e.grade !== grade) return false;
     if (subject !== '전체' && e.subject !== subject) return false;
+    if (u.tag && u.tag !== '전체' && (e.tags || []).indexOf(u.tag) < 0) return false;
     if (tokens.length) {
       const hay = quizEntrySearchText(e);
       for (let i = 0; i < tokens.length; i++) { if (hay.indexOf(tokens[i]) < 0) return false; }
@@ -390,6 +394,7 @@ function quizEntryFromLibraryItem(item) {
     grade: detectGrade(item), subject: detectSubject(item),
     pageStart: range ? range.start : null, pageEnd: range ? range.end : null,
     updatedAt: Number(item.updatedAt) || 0,
+    tags: parseTags(item.tags),
     questions: (item.questions || []).length,
     favorite: libFavSet.has(String(item.id)), archived: libArchSet.has(String(item.id)),
   };
@@ -409,6 +414,7 @@ function quizEntryFromRepoItem(r, idx) {
     pageStart: range ? range.start : null, pageEnd: range ? range.end : null,
     updatedAt: Number(quiz.updatedAt) || Number(r.updatedAt) || 0,
     order: idx,
+    tags: parseTags(quiz.tags || r.tags),
     questions: (r.questions != null) ? r.questions : ((quiz.questions || []).length),
     favorite: libFavSet.has(favId), archived: libArchSet.has(favId),
   };
@@ -423,20 +429,48 @@ function libChipButtonHTML(attr, value, current) {
   const active = value === current;
   return '<button type="button" class="lib-chip' + (active ? ' active' : '') + '" ' + attr + '="' + esc(value) + '" aria-pressed="' + (active ? 'true' : 'false') + '">' + esc(value) + '</button>';
 }
+function tagChipsHTML(tags) {
+  return (tags || []).map(function (t) { return '<span class="lib-tag">#' + esc(t) + '</span>'; }).join('');
+}
+let libExpandedKeys = [];
+let libMergeIds = [];
+function mergeLibraryQuizzes() {
+  const pair = libMergeIds.map(function (id) { return library.quizzes.find(function (q) { return q.id === id; }); }).filter(Boolean);
+  if (pair.length !== 2) return;
+  const a = pair[0], b = pair[1];
+  const title = window.prompt('합친 퀴즈의 새 제목을 입력해 주세요. (원본 2개는 그대로 남아요)', (a.title + ' + ' + b.title).slice(0, 60));
+  if (title === null) return;
+  if (!title.trim()) { toast('제목을 입력해 주세요.'); return; }
+  const same = function (k) { return a[k] === b[k] ? a[k] : ''; };
+  const questions = clone((a.questions || []).concat(b.questions || []));
+  questions.forEach(function (q) { q.id = 'q_' + uid(); });
+  library.quizzes.push(makeQuizItem({
+    title: title.trim().slice(0, 60), grade: same('grade'), subject: same('subject'), difficulty: same('difficulty'),
+    tags: (a.tags || []).concat(b.tags || []), questions: questions,
+  }));
+  libMergeIds = [];
+  saveLibrary();
+  renderLibraryPanel();
+  toast('두 퀴즈를 합쳐 새 세트로 저장했어요.');
+}
 function libCardHTML(item, entry) {
   if (!item || !entry) return '';
   const active = item.id === library.activeId;
   const id = esc(item.id);
+  const open = isRepoExpanded(libExpandedKeys, item.id);
   const pageTxt = (entry.pageStart != null)
     ? ((entry.pageEnd != null && entry.pageEnd !== entry.pageStart) ? (entry.pageStart + '~' + entry.pageEnd) : String(entry.pageStart)) + '쪽'
     : '';
   return '<div class="lib-item' + (active ? ' active' : '') + (entry.favorite ? ' fav' : '') + '" data-lib-id="' + id + '" data-lib-active="' + (active ? '1' : '0') + '">' +
     '<div class="lib-title-row">' +
     '<button type="button" class="lib-fav-btn' + (entry.favorite ? ' on' : '') + '" data-lib-action="fav" data-lib-id="' + id + '" aria-pressed="' + (entry.favorite ? 'true' : 'false') + '" aria-label="' + esc(item.title || '제목 없음') + ' 즐겨찾기 ' + (entry.favorite ? '해제' : '추가') + '" title="' + (entry.favorite ? '즐겨찾기 해제' : '즐겨찾기') + '">' + (entry.favorite ? '★' : '☆') + '</button>' +
-    '<span class="lib-title">' + esc(item.title || '제목 없음') + '</span>' +
+    '<input type="checkbox" class="lib-merge-check" data-lib-merge="' + id + '"' + (libMergeIds.indexOf(item.id) >= 0 ? ' checked' : '') + ' aria-label="' + esc(item.title || '제목 없음') + ' 합치기 선택" title="합치기 선택">' +
+    '<button type="button" class="lib-toggle" data-lib-toggle="' + id + '" aria-expanded="' + open + '"><span class="lib-title">' + esc(item.title || '제목 없음') + '</span> <span aria-hidden="true">' + (open ? '▴' : '▾') + '</span></button>' +
     (active ? '<span class="lib-active-badge">사용 중 ✓</span>' : '') +
     '</div>' +
+    '<div class="lib-detail"' + (open ? '' : ' hidden') + '>' +
     '<div class="lib-meta">' +
+    tagChipsHTML(entry.tags) +
     (entry.grade ? '<span class="lib-tag grade">' + esc(entry.grade) + '</span>' : '') +
     (entry.subject ? '<span class="lib-tag subj">' + esc(entry.subject) + '</span>' : '') +
     (pageTxt ? '<span class="lib-tag pages">' + esc(pageTxt) + '</span>' : '') +
@@ -450,6 +484,7 @@ function libCardHTML(item, entry) {
     '<button type="button" class="btn ghost sm" data-lib-action="dup" data-lib-id="' + id + '">⧉ 복제</button>' +
     '<button type="button" class="btn ghost sm" data-lib-action="archive" data-lib-id="' + id + '">' + (entry.archived ? '↩ 아카이브에서 꺼내기' : '🗂 아카이브(숨김)') + '</button>' +
     '<button type="button" class="btn danger-soft sm" data-lib-action="del" data-lib-id="' + id + '">🗑 삭제</button>' +
+    '</div>' +
     '</div>' +
     '</div>';
 }
@@ -486,7 +521,7 @@ function repoItemHTML(r, entry, expanded) {
     '</div>' +
     '<div class="repo-detail" id="' + detailId + '"' + (open ? '' : ' hidden') + '>' +
     (desc ? '<p class="repo-desc">' + esc(desc) + '</p>' : '') +
-    '<div class="repo-meta">' + metaBits.join('') + '</div>' +
+    '<div class="repo-meta">' + tagChipsHTML(entry.tags) + metaBits.join('') + '</div>' +
     '<div class="repo-actions">' +
     '<button type="button" class="btn ghost sm" data-repo-action="archive" data-repo-key="' + key + '">' + (entry.archived ? '↩ 꺼내기' : '🗂 숨기기') + '</button>' +
     '<button type="button" class="btn soft sm" data-repo-action="import" data-repo-key="' + key + '">📥 보관함에 저장</button>' +
@@ -517,6 +552,7 @@ function persistActiveQuiz() {
   item.grade = state.quiz.grade || '';
   item.difficulty = state.quiz.difficulty || '';
   item.subject = state.quiz.subject || '';
+  item.tags = parseTags(state.quiz.tags);
   item.questions = clone(state.quiz.questions || []);
   item.updatedAt = Date.now();
   saveLibrary();
@@ -582,6 +618,7 @@ function duplicateLibraryQuiz(id) {
   const copy = makeQuizItem({
     title: (item.title || '퀴즈') + ' (복사본)',
     description: item.description || '',
+    grade: item.grade, difficulty: item.difficulty, subject: item.subject, tags: item.tags,
     questions: clone(item.questions || []),
   });
   copy.title = copy.title.slice(0, 60);
@@ -626,7 +663,7 @@ async function deleteLibraryQuiz(id) {
 function importRepoQuiz(key) {
   const r = repoQuizzes.find(function (x) { return x.key === key; });
   if (!r) return;
-  const item = makeQuizItem({ title: r.title || r.quiz.title, description: r.description || r.quiz.description, grade: r.quiz.grade || '', difficulty: r.quiz.difficulty || '', subject: r.quiz.subject || '', questions: clone(r.quiz.questions) });
+  const item = makeQuizItem({ title: r.title || r.quiz.title, description: r.description || r.quiz.description, grade: r.quiz.grade || '', difficulty: r.quiz.difficulty || '', subject: r.quiz.subject || '', tags: r.quiz.tags || r.tags, questions: clone(r.quiz.questions) });
   item.questions.forEach(function (q) { q.id = 'q_' + uid(); });
   library.quizzes.push(item);
   saveLibrary();
@@ -726,7 +763,7 @@ function libFilteredView() {
 
 function libEmptyMessageHTML() {
   if (libUI.showArchived) return '아카이브에 숨긴 퀴즈가 없어요. 퀴즈 카드의 [🗂 아카이브(숨김)] 버튼으로 보관할 수 있어요.';
-  const filtering = libUI.grade !== '전체' || libUI.subject !== '전체' || String(libUI.query || '').trim();
+  const filtering = libUI.grade !== '전체' || libUI.subject !== '전체' || (libUI.tag && libUI.tag !== '전체') || String(libUI.query || '').trim();
   if (filtering) return '조건에 맞는 퀴즈가 없어요. 검색어나 필터를 바꿔 보세요.';
   return '아직 저장된 퀴즈가 없어요. [+ 새 퀴즈 만들기]로 시작해 보세요.';
 }
@@ -763,6 +800,12 @@ function updateLibraryResults() {
         '</div>';
     }
   }
+  const mergeBtn = $('#btn-lib-merge', root);
+  if (mergeBtn) {
+    libMergeIds = libMergeIds.filter(function (id) { return library.quizzes.some(function (q) { return q.id === id; }); });
+    mergeBtn.disabled = libMergeIds.length !== 2;
+    mergeBtn.textContent = '🔗 2개 합치기 (' + libMergeIds.length + '/2)';
+  }
   const hint = $('#lib-result-hint', root);
   if (hint) hint.textContent = '표시 ' + (view.libEntries.length + view.repoEntries.length) + '개';
   const arcTab = $('#lib-archive-toggle', root);
@@ -781,6 +824,9 @@ function renderLibraryPanel() {
   if (libUI.subject !== '전체' && opts.subjects.indexOf(libUI.subject) < 0) libUI.subject = '전체';
   const archivedCount = entries.filter(function (e) { return e.archived; }).length;
 
+  const tagList = Array.from(new Set([].concat.apply([], entries.map(function (e) { return e.tags || []; })))).sort();
+  if (libUI.tag && tagList.indexOf(libUI.tag) < 0) libUI.tag = '전체';
+
   const activeEl = document.activeElement;
   const wasSearch = !!(activeEl && activeEl.id === 'lib-search');
   const caret = (wasSearch && typeof activeEl.selectionStart === 'number') ? activeEl.selectionStart : null;
@@ -791,6 +837,7 @@ function renderLibraryPanel() {
     '<div class="lib-tools">' +
     '<button type="button" class="btn primary sm" id="btn-lib-new">＋ 새 퀴즈 만들기</button>' +
     '<button type="button" class="btn ghost sm" id="btn-lib-backup">📤 전체 백업</button>' +
+    '<button type="button" class="btn ghost sm" id="btn-lib-merge" disabled>🔗 2개 합치기</button>' +
     '<label class="btn ghost sm file-btn">📂 복원<input type="file" id="lib-restore-input" accept=".json,application/json" hidden></label>' +
     '</div></div>' +
     '<p class="hint">여러 퀴즈를 저장해 두고 골라서 수업 · 복습 · 편집할 수 있어요. (이 브라우저에 자동 저장)</p>' +
@@ -804,6 +851,8 @@ function renderLibraryPanel() {
     libChipButtonHTML('data-lib-subject', '전체', libUI.subject) +
     opts.subjects.map(function (s) { return libChipButtonHTML('data-lib-subject', s, libUI.subject); }).join('') +
     '</div>' +
+    (tagList.length ? '<div class="lib-chip-row" role="group" aria-label="태그 필터"><span class="lib-chip-label">태그</span>' +
+      ['전체'].concat(tagList).map(function (t) { return libChipButtonHTML('data-lib-tagf', t, libUI.tag || '전체'); }).join('') + '</div>' : '') +
     '<div class="lib-search-row">' +
     '<input type="search" id="lib-search" class="input lib-search" placeholder="🔍 제목·쪽수·키워드 검색 (예: 140, 풍습, 광복)" aria-label="퀴즈 검색" autocomplete="off" value="' + esc(libUI.query) + '">' +
     '<select id="lib-sort" class="input lib-sort" aria-label="정렬">' +
@@ -829,6 +878,18 @@ function renderLibraryPanel() {
     if (gradeBtn) { libUI.grade = gradeBtn.dataset.libGrade; renderLibraryPanel(); return; }
     const subjBtn = e.target.closest('[data-lib-subject]');
     if (subjBtn) { libUI.subject = subjBtn.dataset.libSubject; renderLibraryPanel(); return; }
+    const tagBtn = e.target.closest('[data-lib-tagf]');
+    if (tagBtn) { libUI.tag = tagBtn.dataset.libTagf; renderLibraryPanel(); return; }
+    if (e.target.closest('#btn-lib-merge')) { mergeLibraryQuizzes(); return; }
+    const libToggle = e.target.closest('[data-lib-toggle]');
+    if (libToggle) {
+      const lk = libToggle.dataset.libToggle;
+      libExpandedKeys = repoAccordionToggle(libExpandedKeys, lk);
+      updateLibraryResults();
+      const again = root.querySelector('[data-lib-toggle="' + lk + '"]');
+      if (again) again.focus();
+      return;
+    }
     if (e.target.closest('#btn-lib-new')) { createNewQuiz(true); return; }
     if (e.target.closest('#btn-lib-backup')) { backupLibrary(); return; }
     // v1.7: 저장소 퀴즈 아코디언 — 제목 줄을 누르면 상세가 펼쳐지고/접혀요 (여러 줄 동시에 OK · 버튼 클릭은 여기서 처리)
@@ -903,6 +964,14 @@ function renderLibraryPanel() {
     }
   };
   root.onchange = async function (e) {
+    const mid = e.target && e.target.dataset.libMerge;
+    if (mid) {
+      libMergeIds = libMergeIds.filter(function (x) { return x !== mid; });
+      if (e.target.checked) libMergeIds.push(mid);
+      if (libMergeIds.length > 2) libMergeIds.shift(); // 최근에 고른 2개만
+      updateLibraryResults();
+      return;
+    }
     if (e.target && e.target.id === 'lib-sort') {
       libUI.sort = e.target.value || 'recent';
       updateLibraryResults();

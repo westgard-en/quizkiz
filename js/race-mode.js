@@ -469,7 +469,7 @@ function rcRunnersHTML(room, rows) {
     const danger = !p.finished && pos < robotPos;
     return '<div class="rc-runner' + (danger ? ' danger' : '') + (p.finished ? ' finished' : '') + '" data-rc-pid="' + esc(pid) + '" data-rc-pos="' + Math.round(pos) + '" style="left:' + x.toFixed(2) + '%;top:' + top.toFixed(1) + '%;--rc-av:' + avSize + 'px">' +
       '<span class="rc-name">' + esc(p.name || '친구') + '</span>' +
-      '<span class="rc-av">' + avatarBadgeHTML(p.avatar, p.name, avSize) + '</span>' +
+      '<span class="rc-av">' + avatarBadgeHTML(p.avatar, p.avatar ? '' : p.name, avSize) + '</span>' +
       '</div>';
   }).join('');
 }

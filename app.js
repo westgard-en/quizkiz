@@ -473,6 +473,8 @@ function bindGlobalEvents() {
   // 편집기 정적 요소
   const quizTitle = $('#editor-quiz-title');
   if (quizTitle) quizTitle.addEventListener('input', function () { state.quiz.title = quizTitle.value; scheduleSaveQuiz(); });
+  const quizTags = $('#editor-quiz-tags');
+  if (quizTags) quizTags.addEventListener('input', function () { state.quiz.tags = parseTags(quizTags.value); scheduleSaveQuiz(); });
   const quizDesc = $('#editor-quiz-desc');
   if (quizDesc) quizDesc.addEventListener('input', function () { state.quiz.description = quizDesc.value; scheduleSaveQuiz(); });
   const gradeSel = $('#editor-quiz-grade');
