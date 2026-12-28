@@ -91,7 +91,7 @@ function rosterButtonHTML(quiz, ref) {
 function rosterMappingText(names, maxN, rand) {
   const clean = rosterCleanNames(names);
   const mx = Math.floor(Number(maxN) || 0);
-  if (!clean.length && !mx) return '저장된 이름 0명 · 바워 두어도 수업에선 가상 이름 20종으로 자동으로 채워요';
+  if (!clean.length && !mx) return '저장된 이름 0명 · 비워 두어도 수업에선 가상 이름 20종으로 자동으로 채워요';
   const n = Math.max(clean.length, mx, 1);
   const list = rosterResolveNames(clean, Math.min(n, 20), rand);
   const shown = list.slice(0, 8).map(function (nm, i) { return (i + 1) + '번 ' + nm + ' → {학생' + (i + 1) + '}'; });
