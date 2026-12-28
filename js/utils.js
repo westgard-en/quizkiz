@@ -14,7 +14,7 @@
 
 
 /* ───────────────────────── 상수 & 유틸 ───────────────────────── */
-const APP_VERSION = '2.0.1'; // Quizkiz v2.0.1 (첫 진입 시 교사 홈 깜빡임 제거)
+const APP_VERSION = '2.2.0'; // Quizkiz v2.2.0
 const QUIZ_KEY = 'quizkiz.quiz.v1';
 const LIBRARY_KEY = 'quizkiz.library.v1';
 const LIBRARY_FAV_KEY = 'quizkiz.library.favorites.v1'; // v1.5: ★ 즐겨찾기 (퀴즈 ID 목록)

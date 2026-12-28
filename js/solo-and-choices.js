@@ -345,7 +345,7 @@ function computeRanking(players) {
     return {
       id: p.id || '',
       name: p.name || '이름 없음',
-      score: Number(p.score) || 0,
+      score: Math.max(Number(p.score) || 0, Number(p.bestScore) || 0),
       correctCount: Number(p.correctCount) || 0,
       joinedAt: Number(p.joinedAt) || 0,
     };
@@ -1168,7 +1168,7 @@ function soloQrUrlWithOpts(repoId, opts) {
   return url;
 }
 function soloQrImageSrc(url) {
-  return 'https://api.qrserver.com/v1/create-qr-code/?size=280x280&margin=12&data=' + encodeURIComponent(url);
+  return 'https://api.qrserver.com/v1/create-qr-code/?size=560x560&margin=12&data=' + encodeURIComponent(url);
 }
 function currentSoloQrUrlFromModal() {
   const modal = document.querySelector('#solo-qr-modal');

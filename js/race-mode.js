@@ -594,11 +594,15 @@ function chaseTimeUpOrRoundEnd(room, now) {
 function chaseContact(meta, now) {
   const robot = $('#rc-robot');
   if (!robot || meta.state === 'podium' || now - (Number(meta.roundStartedAt) || now) < 3000) return false;
-  const front = robot.getBoundingClientRect().right;
-  return front > 0 && $$('.rc-runner:not(.finished)').some(function (el) {
-    const r = el.getBoundingClientRect();
+  const front = (robot.querySelector('.rc-robot-svg') || robot).getBoundingClientRect().right;
+  const touch = front > 0 && $$('.rc-runner:not(.finished)').some(function (el) {
+    const r = (el.querySelector('.rc-av') || el).getBoundingClientRect();
     return r.width > 0 && front >= r.left;
   });
+  if (touch) return true;
+  // 화면 크기와 상관없이 추월 못 하게: 출발 간격(+15)만큼 앞서면 잡힘
+  const left = T.room ? computeChaseV19(T.room).filter(function (x) { return !x.finished; }) : [];
+  return left.length > 0 && chaseRobotPos(T.room, now) >= Math.min.apply(null, left.map(function (x) { return x.pos; })) + 15;
 }
 async function finishChaseGame() {
   const room = T.room;

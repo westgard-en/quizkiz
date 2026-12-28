@@ -713,7 +713,7 @@ function renderTeacherLobby(room) {
   const root = $('#teacher-root');
   const pin = room.meta.pin || T.pin;
   const joinUrl = buildJoinUrl(pin);
-  const qrSrc = 'https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=12&data=' + encodeURIComponent(joinUrl);
+  const qrSrc = 'https://api.qrserver.com/v1/create-qr-code/?size=480x480&margin=12&data=' + encodeURIComponent(joinUrl);
   const isFile = location.protocol === 'file:';
   const mode = normalizeTeacherMode(room.meta.mode);
   const modeInfo = quizModeInfo(state.quiz.questions, mode);
@@ -1009,6 +1009,7 @@ async function restartRoom() {
   };
   Object.keys(room.players || {}).forEach(function (pid) {
     patch['players/' + pid + '/score'] = 0;
+    patch['players/' + pid + '/bestScore'] = null;
     patch['players/' + pid + '/correctCount'] = 0;
     patch['players/' + pid + '/answers'] = null;
   });

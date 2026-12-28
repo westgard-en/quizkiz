@@ -229,12 +229,23 @@ async function joinStudent() {
       if (avatar && JSON.stringify(oldAvatar || null) !== JSON.stringify(avatar)) patch.avatar = avatar;
       if (Object.keys(patch).length) await adapter.update(pin, 'players/' + pid, patch);
     } else {
-      const clash = Object.values(players).some(function (p) { return normName(p.name) === normName(name); });
-      if (clash) { toast('같은 닉네임이 이미 있어요. 뒤에 번호를 붙여 주세요 (예: 지우2).'); nameEl.focus(); return; }
+      const same = Object.values(players).find(function (p) { return normName(p.name) === normName(name); });
+      const resume = !!same && !!room.meta && room.meta.state !== 'lobby' && window.confirm('튕겼다가 다시 들어온 ' + same.name + ' 본인이 맞나요?\n확인을 누르면 점수와 위치를 이어받아요.');
+      if (same && !resume) { toast('같은 닉네임이 이미 있어요. 뒤에 번호를 붙여 주세요 (예: 지우2).'); nameEl.focus(); return; }
+      if (resume) {
+        pid = same.id;
+        if (same.avatar) avatar = normalizePlayerAvatar(same.avatar);
+      } else {
       pid = 'p_' + uid();
       const player = { id: pid, name: name, joinedAt: Date.now(), score: 0, correctCount: 0 };
       if (avatar) player.avatar = avatar;
+      if (room.meta && room.meta.state !== 'lobby' && room.meta.roundStartedAt) {
+        const others = computeChaseV19(room).map(function (x) { return x.pos; });
+        player.joinBase = Number(room.meta.roundBaseQ) || 0;
+        player.joinPos = Math.max(chaseRobotPos(room, Date.now()) + 10, others.length ? Math.min.apply(null, others) : 0);
+      }
       await adapter.set(pin, 'players/' + pid, player);
+      }
     }
   } catch (e) {
     console.error(e);
@@ -365,6 +376,12 @@ function updateStudentRankChip(room) {
 }
 
 function onStudentRoom(room) {
+  if (room && room.meta && room.meta.kickedId && room.meta.kickedId === S.playerId) {
+    toast('선생님이 내보냈어요. 다시 들어오면 0점부터 시작해요.');
+    leaveStudent(false);
+    renderStudentJoin(room.meta.pin || '', '');
+    return;
+  }
   if (S.phase !== 'in') return;
   if (!room) {
     if (!S.roomClosedShown) {
@@ -1400,7 +1417,8 @@ function renderStudentPracticeDone(root) {
     '</div>' +
     '<div class="card practice-final-rank-card"><div class="card-head-row"><h3>🏆 우리 반 순위</h3><span class="pill-soft">' + total + '문제</span></div>' +
     '<ol class="practice-rank-list" id="practice-final-rank">' + practiceRankListHTML(S.room) + '</ol></div>' +
-    '<div class="final-done-note" id="stu-practice-note" role="status">모든 문제를 풀었어요! 선생님의 안내를 기다려 주세요</div>' +
+    '<div class="final-done-note" id="stu-practice-note" role="status">다시 풀면 더 높은 점수만 순위에 남아요</div>' +
+    '<div class="stage-actions center"><button type="button" class="btn primary xl" id="btn-practice-retry">🔁 다시 풀기</button></div>' +
     '</div>';
 }
 

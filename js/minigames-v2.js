@@ -28,10 +28,12 @@ function startPoopGame(room, meta, q, qIndex, key) {
     e.preventDefault();
     g.dir = e.type === 'keydown' ? d : 0;
   };
+  let lastX = null;
   const point = function (e) {
-    if (e.type === 'pointermove' && !e.buttons) return;
-    const r = stage.getBoundingClientRect();
-    g.x = clamp((e.clientX - r.left) / r.width * 100, 6, 94);
+    if (e.type === 'pointerdown') { lastX = e.clientX; stage.setPointerCapture(e.pointerId); return; }
+    if (lastX === null || !e.buttons) return;
+    g.x = clamp(g.x + (e.clientX - lastX) / stage.clientWidth * 100, 6, 94);
+    lastX = e.clientX;
   };
   const release = function () { g.dir = 0; };
   window.addEventListener('keydown', keys); window.addEventListener('keyup', keys); window.addEventListener('pointerup', release);

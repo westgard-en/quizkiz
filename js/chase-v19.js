@@ -122,6 +122,7 @@ function computeChaseV19(room, opts) {
       if (r.kind === 'coin') { coins += r.coins; pos += Math.min(COIN_MAX_BOOST, r.coins * COIN_BOOST_PER); }
       else if (r.kind === 'laser') { dodged += r.dodged; hit += r.hit; pos += (r.dodged - r.hit) * LASER_BOOST_PER; }
     });
+    if (!o.all && p.joinBase === baseQ) pos += Number(p.joinPos) || 0; // 중간 입장한 라운드만
     pos = clamp(Math.round(pos), 0, RACE_FINISH);
     return {
       id: pid, name: p.name || '친구', avatar: p.avatar || null, pos: pos, finished: pos >= RACE_FINISH,
