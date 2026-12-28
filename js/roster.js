@@ -90,7 +90,9 @@ function rosterButtonHTML(quiz, ref) {
 /* 저장된 인원수 + 매핑 미리보기 문구 — 예: 저장 4명 · 1번 지민 → {학생1} · 2번 서준 → {학생2} */
 function rosterMappingText(names, maxN, rand) {
   const clean = rosterCleanNames(names);
-  const n = Math.max(clean.length, Math.floor(Number(maxN) || 0), 1);
+  const mx = Math.floor(Number(maxN) || 0);
+  if (!clean.length && !mx) return '저장된 이름 0명 · 바워 두어도 수업에선 가상 이름 20종으로 자동으로 채워요';
+  const n = Math.max(clean.length, mx, 1);
   const list = rosterResolveNames(clean, Math.min(n, 20), rand);
   const shown = list.slice(0, 8).map(function (nm, i) { return (i + 1) + '번 ' + nm + ' → {학생' + (i + 1) + '}'; });
   let txt = '저장된 이름 ' + clean.length + '명 · ' + shown.join(' · ');
@@ -120,8 +122,9 @@ function openRoster(ref) {
   const keep = function () { try { localStorage.setItem(ROSTER_KEY, JSON.stringify(names())); } catch (e) { toast('명단을 저장하지 못했어요.'); } };
   const refreshInfo = function () {
     if (!countEl) return;
-    const mx = quiz ? Math.max(rosterMaxIndex(quiz), names().length) : names().length;
-    countEl.innerHTML = '✅ ' + esc(rosterMappingText(names(), mx));
+    const list = names();
+    const mx = quiz ? Math.max(rosterMaxIndex(quiz), list.length) : 0;
+    countEl.innerHTML = '✅ ' + esc(rosterMappingText(list, mx));
   };
   const mix = function () {
     refreshInfo();
