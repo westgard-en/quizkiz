@@ -148,7 +148,7 @@ function renderJoinAvatarPanel() {
     const g = mod.groups[i];
     const on = group === g.id;
     groups += '<button type="button" class="av-group-chip' + (on ? ' on' : '') + '" data-av-group="' + esc(g.id) + '" aria-pressed="' + (on ? 'true' : 'false') + '" title="' + esc(g.name) + ' 무리에서 랜덤 뽑기">' +
-      '<span class="av-group-ico" aria-hidden="true">' + esc(g.icon) + '</span><b>' + esc(g.name) + '</b><small>' + g.chars.length + '종</small></button>';
+      '<span class="av-group-ico" aria-hidden="true">' + esc(g.icon) + '</span><span class="av-group-txt"><b>' + esc(g.name) + '</b><small>' + g.chars.length + '종</small></span></button>';
   }
 
   let decorateHtml = '';
@@ -207,7 +207,7 @@ function renderJoinAvatarPanel() {
   panel.innerHTML = '<div class="av-build-head"><b>🧸 내 아바타</b>' +
     '<button type="button" class="btn primary sm" id="av-random">🎲 다시 뽑기</button></div>' +
     '<div class="av-build-body">' +
-    '<div class="av-preview" id="av-preview">' + mod.html(av, { size: 96 }) + '<span class="av-preview-name" id="av-preview-name">' + esc(mod.displayName(av)) + '</span></div>' +
+    '<div class="av-preview" id="av-preview">' + mod.html(av, { size: 88 }) + '<span class="av-preview-name" id="av-preview-name">' + esc(mod.displayName(av)) + '</span></div>' +
     '<div class="av-parts">' +
     '<div class="av-group-chips" id="av-groups" role="group" aria-label="아바타 그룹 고르기">' + groups + '</div>' +
     tf +
