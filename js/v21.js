@@ -39,3 +39,21 @@ document.addEventListener('click', function (e) {
     arm();
   });
 })();
+
+/* v2.1: 수업·게임 진행 중 교사 강제 종료(방 닫기) */
+(function () {
+  const btn = document.createElement('button');
+  btn.type = 'button'; btn.id = 'btn-force-close'; btn.textContent = '⏹ 방 닫기'; btn.hidden = true;
+  document.body.appendChild(btn);
+  const running = function () {
+    const state = T.room && T.room.meta && T.room.meta.state;
+    return currentScreen === 'teacher' && !!T.pin && !!state && state !== 'lobby' && state !== 'podium'; // 대기실·결과 화면엔 이미 버튼이 있어요
+  };
+  btn.onclick = async function () {
+    const ok = await confirmDialog({ title: '지금 강제 종료할까요?', message: '결과 화면 없이 방이 바로 닫히고, 학생 화면도 함께 닫혀요.', okText: '방 닫기', cancelText: '계속하기' });
+    if (!ok) return;
+    await closeTeacherRoom();
+    goHome();
+  };
+  setInterval(function () { btn.hidden = !running(); }, 300);
+})();

@@ -2501,3 +2501,5 @@ body.booting .boot-note { display: block; }
 @keyframes rcQuake { 25% { transform: translate(-9px, 3px); } 75% { transform: translate(9px, -3px); } }
 @keyframes rcFall { 60% { transform: rotate(95deg) translateY(-8px); } 100% { transform: rotate(85deg); } }
 @keyframes rcGiant { from { transform: translateX(-50%) scale(1); } to { transform: translateX(-20%) scale(2.8); } }
+#btn-force-close { position: fixed; left: 12px; bottom: 12px; z-index: 120; padding: 8px 14px; border: 2px solid #ef4444; border-radius: 99px; background: #fff; color: #b91c1c; font-weight: 800; cursor: pointer; }
+#btn-force-close[hidden] { display: none; }
