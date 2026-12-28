@@ -1,0 +1,457 @@
+{
+  "title": "초5 안전교육 겨울방학 — 03~04 (쉬움) 교통·야외놀이 / 실종·유괴·생활",
+  "description": "겨울방학안전_03·04 — 초5 겨울방학 안전교육 03 교통·겨울철 야외놀이 안전, 04 실종·유괴 예방·생활 안전 · 쉬움 30문제 (근거: 겨울방학안전_03, 겨울방학안전_04)",
+  "grade": "초5",
+  "subject": "안전교육",
+  "difficulty": "쉬움",
+  "tags": [
+    "안전교육",
+    "겨울방학",
+    "교통안전",
+    "야외놀이",
+    "실종유괴",
+    "생활안전",
+    "승강기",
+    "03-04"
+  ],
+  "questions": [
+    {
+      "type": "choice",
+      "question": "횡단보도 신호가 초록불로 바뀌었어요. 바른 행동은?",
+      "options": [
+        "{학생1}(은/는) 초록불이니까 좌우를 보지 않고 바로 건너요.",
+        "{학생2}(은/는) 초록불이어도 차가 멈췄는지 확인하고 건너요.",
+        "{학생3}(은/는) 초록불이 깜빡이면 뛰어서 빨리 건너요.",
+        "{학생4}(은/는) 횡단보도 앞 차도에 바짝 붙어서 기다려요."
+      ],
+      "answerIndex": 1,
+      "timeLimit": 30,
+      "points": 1000,
+      "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/dc/Pedestrian_crossing_in_Seoul%2C_KOREA.jpg/960px-Pedestrian_crossing_in_Seoul%2C_KOREA.jpg",
+      "explanation": "초록불이어도 우회전 차가 보행자 앞으로 들어올 수 있어 차가 멈췄는지 꼭 확인하고 걸어야 해요. 횡단보도 앞에서는 한 걸음 뒤에서 기다리고, 초록불이 깜빡이면 무리해서 뛰지 말고 다음 신호를 기다려요. (사진: Wikimedia Commons, 'Pedestrian crossing in Seoul, KOREA' · CC BY-SA 4.0, AhmedAlElq)",
+      "explanationYoutubeUrl": "https://www.youtube.com/embed/DFzHl3hhexs",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 30
+    },
+    {
+      "type": "ox",
+      "question": "겨울철 빙판길에서는 보폭을 크게 해서 성큼성큼 걸어요.",
+      "options": [
+        "O",
+        "X"
+      ],
+      "answerIndex": 1,
+      "timeLimit": 30,
+      "points": 1000,
+      "explanation": "틀렸어요. 빙판길에서는 보폭을 줄여 천천히 걸어야 넘어지지 않아요. 주머니에서 손을 빼고 스마트폰·이어폰도 쓰지 않아요."
+    },
+    {
+      "type": "choice",
+      "question": "자전거와 전동킥보드를 안전하게 타는 방법은?",
+      "options": [
+        "{학생1}(은/는) 전동킥보드는 초등학생도 도로에서 탈 수 있어요.",
+        "{학생2}(은/는) 전동킥보드는 두 사람이 함께 타도 돼요.",
+        "{학생3}(은/는) 자전거를 탈 때도 안전모를 꼭 써요.",
+        "{학생4}(은/는) 자전거는 횡단보도를 탄 채로 건너요."
+      ],
+      "answerIndex": 2,
+      "timeLimit": 30,
+      "points": 1000,
+      "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/3/32/Child_Bike_Helmet.png",
+      "explanation": "자전거를 탈 때도 안전모와 보호대·장갑을 써야 해요. 전동킥보드는 만 16세 이상이고 운전면허가 있어야 도로에서 탈 수 있어 초등학생은 타면 안 되고, 1인 승차가 원칙이에요. 자전거는 횡단보도에서 내려서 끌고 건너고, 눈이나 얼음이 있는 길에서는 자전거·킥보드를 타지 않아요. (사진: Wikimedia Commons, 'Child Bike Helmet' · Public domain, CPSC)"
+    },
+    {
+      "type": "ox",
+      "question": "사람이 걷는 보도가 있으면 그곳으로 걸어요.",
+      "options": [
+        "O",
+        "X"
+      ],
+      "answerIndex": 0,
+      "timeLimit": 30,
+      "points": 1000,
+      "explanation": "맞아요. 사람이 걷는 보도가 있으면 그곳으로 걸어요. 보도가 없는 길에서는 차를 마주 보며 길 가장자리로 걸어요."
+    },
+    {
+      "type": "choice",
+      "question": "눈썰매를 탈 때 지켜야 할 자세는?",
+      "options": [
+        "{학생1}(은/는) 썰매 끈을 두 손으로 잡고 양발을 밖으로 들어요.",
+        "{학생2}(은/는) 썰매 끈을 한 손으로만 잡아요.",
+        "{학생3}(은/는) 앞사람 바로 뒤에 붙어서 내려와요.",
+        "{학생4}(은/는) 완전히 멈추기 전에 몸을 일으켜요."
+      ],
+      "answerIndex": 0,
+      "timeLimit": 30,
+      "points": 1000,
+      "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ad/Children_Sledding_in_Kentucky_%2846754088121%29.jpg/960px-Children_Sledding_in_Kentucky_%2846754088121%29.jpg",
+      "explanation": "눈썰매를 탈 때는 끈을 두 손으로 잡고 양발을 밖으로 든 채 앞사람과 안전거리를 지켜요. 끝나는 지점에서 속도를 줄여 멈추고, 완전히 멈춘 뒤에 주변을 확인하고 일어나요. (사진: Wikimedia Commons, 'Children Sledding in Kentucky' · CC BY 2.0, PEO ACWA)"
+    },
+    {
+      "type": "blank",
+      "question": "초록불이 깜빡이면 무리해서 뛰지 말고 다음 **를 기다려요.",
+      "acceptedAnswers": [
+        "신호"
+      ],
+      "timeLimit": 30,
+      "points": 1000,
+      "explanation": "빈칸에는 '신호'가 들어가요. 초록불이 깜빡이기 시작하면 무리해서 뛰지 말고 다음 신호를 기다려요."
+    },
+    {
+      "type": "short",
+      "question": "해가 진 뒤 길을 걸을 때 운전자가 나를 잘 보도록 가방이나 옷에 다는 것은?",
+      "acceptedAnswers": [
+        "반사 소재",
+        "반사소재",
+        "반사 테이프",
+        "반사테이프",
+        "반사판",
+        "반사 스티커",
+        "반사재"
+      ],
+      "timeLimit": 30,
+      "points": 1000,
+      "explanation": "정답은 반사 소재예요. 어두운 시간대에는 밝은색 옷이나 반사 소재가 있는 가방·소품을 챙기면 운전자가 나를 더 쉽게 볼 수 있어요."
+    },
+    {
+      "type": "match",
+      "question": "공이 차도로 굴러가요. 큰 차가 후진해요. 정차한 차들 사이예요. 무엇을 해야 할까요?",
+      "pairs": [
+        {
+          "left": "공이 차도로 굴러가요",
+          "right": "쫓아가지 말고 어른에게 알려요"
+        },
+        {
+          "left": "큰 차가 후진해요",
+          "right": "가까이 가지 않아요"
+        },
+        {
+          "left": "정차한 차들 사이예요",
+          "right": "걷거나 뛰지 않아요"
+        }
+      ],
+      "timeLimit": 60,
+      "points": 1000,
+      "explanation": "버스·트럭 같은 큰 차 주변에는 운전자가 보지 못하는 사각지대가 있어요. 공이 차도로 굴러가면 절대 쫓아가지 말고 어른에게 알리고, 큰 차가 후진할 때는 가까이 가지 않으며, 정차한 차 사이를 걷거나 뛰지 않아요."
+    },
+    {
+      "type": "order",
+      "question": "건널목을 건너는 다섯 단계를 바른 순서로 늘어놓아 보세요.",
+      "items": [
+        "천천히 걸어요",
+        "한 걸음 뒤에 서요",
+        "손을 들어요",
+        "차가 멈췄는지 확인해요",
+        "왼쪽, 오른쪽, 왼쪽을 살펴요"
+      ],
+      "answerOrder": [
+        1,
+        4,
+        2,
+        3,
+        0
+      ],
+      "timeLimit": 60,
+      "points": 1000,
+      "explanation": "횡단보도 앞에서는 한 걸음 뒤에 서서 왼쪽, 오른쪽, 왼쪽을 살펴요. 손을 들어 건너겠다고 알리고 차가 멈췄는지 확인한 뒤 천천히 걸어요.",
+      "explanationYoutubeUrl": "https://www.youtube.com/embed/V9BllPLYcIs",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 169
+    },
+    {
+      "type": "choice",
+      "question": "스케이트를 탈 때 안전한 행동을 고른 것은?",
+      "options": [
+        "{학생1}(은/는) 정해진 방향과 반대로 타요.",
+        "{학생2}(은/는) 앞사람을 손으로 밀어요.",
+        "{학생3}(은/는) 스케이트 날을 손으로 만져 봐요.",
+        "{학생4}(은/는) 안전모와 무릎보호대를 착용해요."
+      ],
+      "answerIndex": 3,
+      "timeLimit": 30,
+      "points": 1000,
+      "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/ec/Children_ice-skating.jpg/960px-Children_ice-skating.jpg",
+      "explanation": "스케이트는 정해진 방향으로 타고 안전모와 무릎보호대를 착용해요. 날카로운 날(엣지)은 만지지 않고, 역주행이나 밀치기를 하지 않아요. (사진: Wikimedia Commons, 'Children ice-skating' · CC BY-SA 4.0, Fjmustak)"
+    },
+    {
+      "type": "ox",
+      "question": "얼음이 두꺼워 보여도 어른 없이 올라가 놀아도 돼요.",
+      "options": [
+        "O",
+        "X"
+      ],
+      "answerIndex": 1,
+      "timeLimit": 30,
+      "points": 1000,
+      "explanation": "틀렸어요. 얼음 두께는 겉으로 알 수 없고 얼음이 깨지면 물에 빠질 수 있어요. 보호자나 안전요원이 없는 호수·강·비탈면의 얼음 위에서는 놀지 않아요."
+    },
+    {
+      "type": "choice",
+      "question": "큰 버스 옆을 지나갈 때 가장 안전한 행동은?",
+      "options": [
+        "{학생1}(은/는) 버스 바로 옆에서 친구와 놀아요.",
+        "{학생2}(은/는) 버스와 충분히 떨어져서 지나가요.",
+        "{학생3}(은/는) 버스 앞을 가로질러 뛰어가요.",
+        "{학생4}(은/는) 버스가 후진할 때 뒤로 가까이 가요."
+      ],
+      "answerIndex": 1,
+      "timeLimit": 30,
+      "points": 1000,
+      "explanation": "큰 버스나 트럭 주변에는 운전자가 보지 못하는 사각지대가 있어요. 큰 차 옆을 지날 때는 충분히 떨어지고, 차 앞·뒤로 뛰어 건너지 않아요."
+    },
+    {
+      "type": "blank",
+      "question": "자전거를 탈 때는 밤에 **등과 후미등을 켜요.",
+      "acceptedAnswers": [
+        "전조"
+      ],
+      "timeLimit": 30,
+      "points": 1000,
+      "explanation": "빈칸에는 '전조'가 들어가요. 자료에 따르면 야간에는 자전거의 전조등과 후미등을 켜고, 밝은 옷을 입어요."
+    },
+    {
+      "type": "short",
+      "question": "스키장에서 슬로프에 오르기 전, 근육을 풀려고 준비운동을 몇 분 이상 해야 할까요?",
+      "acceptedAnswers": [
+        "15분",
+        "15분 이상",
+        "15분이상",
+        "15",
+        "십오분"
+      ],
+      "timeLimit": 30,
+      "points": 1000,
+      "explanation": "정답은 15분 이상이에요. 스키·스노보드를 타기 전에는 15분 이상 준비운동을 하고, 겨울 스포츠는 15~30분 준비운동으로 근육과 관절을 풀고 시작해요."
+    },
+    {
+      "type": "match",
+      "question": "골목길을 나올 때, 보도가 없는 길, 스마트폰 사용. 세 가지 약속을 이어 보세요.",
+      "pairs": [
+        {
+          "left": "골목길에서 큰길로 나올 때",
+          "right": "멈춰서 좌우를 확인해요"
+        },
+        {
+          "left": "걸으며 스마트폰을 봐야 할 때",
+          "right": "안전한 곳에 멈춰 서서 봐요"
+        },
+        {
+          "left": "보도가 없는 길",
+          "right": "차를 마주 보며 가장자리로 걸어요"
+        }
+      ],
+      "timeLimit": 60,
+      "points": 1000,
+      "explanation": "골목길에서 큰길로 나올 때는 일단 멈춰 좌우에서 차가 오는지 확인해요. 걷는 동안 스마트폰을 봐야 하면 안전한 곳에 멈춰 서서 보고, 보도가 없는 길에서는 차를 마주 보며 길 가장자리로 걸어요."
+    },
+    {
+      "type": "choice",
+      "question": "밖에 나가기 전에 보호자에게 꼭 알려야 하는 것은?",
+      "options": [
+        "{학생2}(은/는) 어디에 가는지만 말하고 언제 돌아올지는 말하지 않아요.",
+        "{학생3}(은/는) 아무에게도 알리지 않고 몰래 나가요.",
+        "{학생1}(은/는) 가는 곳과 함께 가는 사람, 돌아올 때를 보호자에게 말해요.",
+        "{학생4}(은/는) 보호자가 물어볼 때만 가는 곳을 말해요."
+      ],
+      "answerIndex": 2,
+      "timeLimit": 30,
+      "points": 1000,
+      "explanation": "밖에 나갈 때는 보호자에게 누구와, 어디에, 무엇을 하러, 언제 돌아올지 알려요. 미리 알리면 위험한 일이 생겼을 때 빠르게 도움을 받을 수 있어요."
+    },
+    {
+      "type": "ox",
+      "question": "길을 묻는 낯선 사람에게는 그 자리에서 알려만 주고 따라가지 않아요.",
+      "options": [
+        "O",
+        "X"
+      ],
+      "answerIndex": 0,
+      "timeLimit": 30,
+      "points": 1000,
+      "explanation": "맞아요. 어른은 어린이에게 길을 묻거나 도움을 요청하지 않아요. 모르는 사람이 길을 물으면 \"저는 잘 모르니 저기 지나가는 어른에게 물어보세요.\"라고 그 자리에서 말하고 따라가지 않아요."
+    },
+    {
+      "type": "choice",
+      "question": "위험한 상황에서 큰 소리로 외치는 말로 알맞은 것은?",
+      "options": [
+        "{학생3}(은/는) \"싫어요! 안돼요! 도와주세요!\"라고 외쳐요.",
+        "{학생1}(은/는) \"괜찮아요, 제가 알아서 할게요.\"라고 조용히 말해요.",
+        "{학생2}(은/는) 아무 말도 하지 않고 가만히 있어요.",
+        "{학생4}(은/는) \"잠깐만 기다려 주세요.\"라고 작게 말해요."
+      ],
+      "answerIndex": 0,
+      "timeLimit": 30,
+      "points": 1000,
+      "explanation": "위험할 때는 '싫어요! 안돼요! 도와주세요!', '살려주세요! 경찰 불러주세요!'라고 큰 소리로 외쳐요. 소리가 들리면 주변 사람들이 도와줄 수 있어요."
+    },
+    {
+      "type": "ox",
+      "question": "데리러 온 어른이 아는 사람이어도 부모님께 먼저 확인해요.",
+      "options": [
+        "O",
+        "X"
+      ],
+      "answerIndex": 0,
+      "timeLimit": 30,
+      "points": 1000,
+      "explanation": "맞아요. 아는 어른이나 도움을 요청하는 어른도 보호자 허락 없이 따라가지 않아요. 부모님은 모르는 사람에게 나를 데려오라고 부탁하지 않으므로 부모님께 꼭 확인해요."
+    },
+    {
+      "type": "choice",
+      "question": "집에 나 혼자 있는데 누군가 택배 좀 받아 달라고 문을 두드려요. 어떡하죠?",
+      "options": [
+        "{학생1}(은/는) 문을 열고 택배를 받아요.",
+        "{학생2}(은/는) \"집에 혼자 있어요.\"라고 말하며 문을 열어요.",
+        "{학생3}(은/는) 창문으로 밖을 보려고 문을 살짝 열어요.",
+        "{학생4}(은/는) 문을 열지 않고 \"문 앞에 두고 가주세요.\"라고 말해요."
+      ],
+      "answerIndex": 3,
+      "timeLimit": 30,
+      "points": 1000,
+      "explanation": "혼자 집에 있을 때는 현관문을 꼭 잠그고 가족에게만 문을 열어 줘요. 모르는 사람이 택배를 가져왔다고 하면 문을 열지 않고 '문 앞에 두고 가주세요' 또는 '경비실에 맡겨주세요'라고 말해요."
+    },
+    {
+      "type": "short",
+      "question": "아이가 사라졌어요. 실종아동찾기센터에 알리는 전화번호는?",
+      "acceptedAnswers": [
+        "182",
+        "일팔이",
+        "백팔십이"
+      ],
+      "timeLimit": 30,
+      "points": 1000,
+      "explanation": "정답은 182예요. 경찰청 자료에 따르면 위급할 때는 112에 신고하고, 실종 아동 신고는 182(실종아동찾기센터)를 이용해요."
+    },
+    {
+      "type": "ox",
+      "question": "에스컬레이터에서 뛰어 올라가면 빨리 도착해서 안전해요.",
+      "options": [
+        "O",
+        "X"
+      ],
+      "answerIndex": 1,
+      "timeLimit": 30,
+      "points": 1000,
+      "explanation": "틀렸어요. 에스컬레이터에서는 걷거나 뛰지 말고 노란 안전선 안에서 손잡이를 꼭 잡고 가만히 서 있어요."
+    },
+    {
+      "type": "choice",
+      "question": "에스컬레이터를 안전하게 이용하는 방법은?",
+      "options": [
+        "{학생1}(은/는) 노란 안전선 밖에 서서 타요.",
+        "{학생3}(은/는) 노란 안전선 안에서 손잡이를 꼭 잡아요.",
+        "{학생2}(은/는) 디딤판에 앉아서 내려가요.",
+        "{학생4}(은/는) 옷자락을 길게 늘어뜨리고 타요."
+      ],
+      "answerIndex": 1,
+      "timeLimit": 30,
+      "points": 1000,
+      "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/42/Copenhagen_Metro_escalators.jpg/960px-Copenhagen_Metro_escalators.jpg",
+      "explanation": "에스컬레이터는 노란 안전선 안에 서고 손잡이를 꼭 잡아요. 걷거나 뛰지 않고, 디딤판에 앉거나 장난치지 않으며 옷자락·끈이 틈에 끼지 않게 해요. (사진: Wikimedia Commons, 'Copenhagen Metro escalators' · CC BY 2.0, Stig Nygaard)"
+    },
+    {
+      "type": "blank",
+      "question": "엘리베이터에 갇히면 119에 신고하거나 비상통화 **을 눌러요.",
+      "acceptedAnswers": [
+        "버튼"
+      ],
+      "timeLimit": 30,
+      "points": 1000,
+      "explanation": "빈칸에는 '버튼'이 들어가요. 엘리베이터에 갇히면 비상통화 버튼을 누르거나 119에 신고하고, 문을 억지로 열지 말고 기다려요."
+    },
+    {
+      "type": "short",
+      "question": "엘리베이터 안에 적힌 번호로, 갇혔을 때 119에 말해 주는 것은?",
+      "acceptedAnswers": [
+        "관리번호",
+        "관리 번호"
+      ],
+      "timeLimit": 30,
+      "points": 1000,
+      "explanation": "정답은 관리번호예요. 엘리베이터에 갇히면 비상통화 버튼을 누르거나 119에 신고하고, 주소를 모르면 엘리베이터에 붙은 관리번호를 알려요."
+    },
+    {
+      "type": "choice",
+      "question": "엘리베이터를 안전하게 타는 방법은?",
+      "options": [
+        "{학생1}(은/는) 문이 열리기 전에 안으로 뛰어들어가요.",
+        "{학생3}(은/는) 엘리베이터 안에서 친구와 공놀이를 해요.",
+        "{학생2}(은/는) 문 앞에서 한 걸음 뒤로 서서 기다려요.",
+        "{학생4}(은/는) 손을 문 틈에 넣고 문을 열어요."
+      ],
+      "answerIndex": 2,
+      "timeLimit": 30,
+      "points": 1000,
+      "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/35/Buttons_of_the_elevator_at_Huron_University_college_library.jpg/960px-Buttons_of_the_elevator_at_Huron_University_college_library.jpg",
+      "explanation": "엘리베이터는 문 앞에서 한 걸음 뒤로 서서 기다리고, 문이 완전히 열린 뒤 타요. 안에서 뛰거나 장난치지 않고 손이 문 틈에 끼지 않게 해요. 낯선 사람과 단둘이 타지 않도록 하고, 갇히면 비상통화 버튼을 누르거나 119에 신고해요. (사진: Wikimedia Commons, 'Buttons of the elevator at Huron University college library' · CC BY 4.0, Gogerr)",
+      "explanationYoutubeUrl": "https://www.youtube.com/embed/IeTgiy4Czh0",
+      "explanationYoutubeStart": 0,
+      "explanationYoutubeEnd": 126
+    },
+    {
+      "type": "order",
+      "question": "길을 잃었어요. 멈추고, 생각하고, 도움을 요청하려면 어떤 차례일까요?",
+      "items": [
+        "믿을 만한 어른에게 도와달라고 해요",
+        "제자리에 멈춰요",
+        "어디서 왔는지 기억나는 정보를 생각해요"
+      ],
+      "answerOrder": [
+        1,
+        2,
+        0
+      ],
+      "timeLimit": 60,
+      "points": 1000,
+      "explanation": "길을 잃었을 때는 STOP(제자리에 멈춰요) → THINK(어디서 왔는지, 부모님 전화번호·주소 등 기억나는 정보를 생각해요) → HELP(가게 점원·경찰·아동안전지킴이집 같은 믿을 만한 어른에게 도와달라고 해요) 순서예요."
+    },
+    {
+      "type": "blank",
+      "question": "낯선 사람이 따라오면 사람이 많은 ** 안으로 들어가요.",
+      "acceptedAnswers": [
+        "가게"
+      ],
+      "timeLimit": 30,
+      "points": 1000,
+      "explanation": "빈칸에는 '가게'가 들어가요. 누군가 따라오면 밝은 곳이나 사람이 많은 가게·편의점 안으로 들어가 112에 도움을 요청해요."
+    },
+    {
+      "type": "match",
+      "question": "낯선 사람이 이렇게 말해요. 바른 대응은 무엇일까요?",
+      "pairs": [
+        {
+          "left": "\"엄마가 병원에 입원했어. 내가 데려다줄게.\"",
+          "right": "\"안돼요! 싫어요!\"라고 말하고 멀어져요"
+        },
+        {
+          "left": "\"택배 왔어요. 문 열어 주세요.\"",
+          "right": "\"문 앞에 두고 가주세요.\"라고 말해요"
+        },
+        {
+          "left": "차 안에서 \"이리 와 봐.\" 하고 불러요",
+          "right": "팔이 닿지 않을 만큼 떨어져서 이야기해요"
+        }
+      ],
+      "timeLimit": 60,
+      "points": 1000,
+      "explanation": "부모님은 모르는 사람에게 나를 데려오라고 부탁하지 않으므로 \"안돼요! 싫어요!\"라고 말하고 멀어져요. 혼자 있는데 택배를 가져왔다고 하면 문을 열지 않고 \"문 앞에 두고 가주세요.\"라고 말해요. 차에 탄 사람이 부르면 그 사람의 팔이 닿지 않을 만큼 떨어져서 이야기해요."
+    },
+    {
+      "type": "order",
+      "question": "위험할 때 어떻게 몸을 지킬까요? 세 가지 행동을 차례대로 놓아 보세요.",
+      "items": [
+        "어른이나 경찰(112)에게 알려요",
+        "큰 소리로 \"싫어요! 안돼요! 도와주세요!\"라고 외쳐요",
+        "사람이 많은 가게 안으로 가요"
+      ],
+      "answerOrder": [
+        1,
+        2,
+        0
+      ],
+      "timeLimit": 60,
+      "points": 1000,
+      "explanation": "위험하면 먼저 \"싫어요! 안돼요! 도와주세요!\"라고 큰 소리로 외쳐요. 사람이 많은 가게나 편의점 안으로 가고, 어른이나 경찰(112)에게 알려요."
+    }
+  ]
+}
