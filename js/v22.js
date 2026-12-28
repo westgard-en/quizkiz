@@ -58,5 +58,5 @@ document.addEventListener('click', function (e) {
   if (e.target.closest('#btn-practice-retry')) practiceRetry();
 });
 document.addEventListener('contextmenu', function (e) {
-  if (e.target.closest('.dd-stage, .dd-btns, .mole-grid')) e.preventDefault();
+  if (e.target.closest('.dd-stage')) e.preventDefault();
 });

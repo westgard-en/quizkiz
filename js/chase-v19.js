@@ -3,7 +3,7 @@
    ───────────────────────────────────────────────────────────────────
    · 게임 제한시간 3~10분 (교사가 프리셋/직접 지정)
    · 라운드 수: 3분=1R · 4~5분=2R · 6~7분=3R · 8~10분=4R  (라운드 길이 = 전체/라운드 수)
-   · 로봇 가속: 라운드가 올라가고 시간이 흐를수록 로봇이 더 빨리 결승을 향해 추격
+   · 로봇 속도: 모든 라운드 동일
    · 라운드 종료 시 로봇에게 잡힌(끝까지 못 도망친) 친구가 한 명이라도 있으면
      → 게임이 끝나는 게 아니라 전원 같은 라운드 다시 도전 (전체 제한시간이 0이 될 때까지)
    · 문제는 한 바퀴 다 풀면 다시 랜덤 셔플해서 제한시간 종료까지 무한 출제
@@ -43,7 +43,7 @@ function chaseTimeSummary(min) {
   const m = clampGameMinutes(min);
   const rc = chaseRoundCountForMinutes(m);
   const per = Math.round(m * 60 / rc);
-  return m + '분 · ' + rc + '라운드 (라운드마다 ' + Math.floor(per / 60) + '분 ' + (per % 60 ? (per % 60) + '초' : '') + ') · 라운드가 올라갈수록 로봇 가속!';
+  return m + '분 · ' + rc + '라운드 (라운드마다 ' + Math.floor(per / 60) + '분 ' + (per % 60 ? (per % 60) + '초' : '') + ') · 모든 라운드 같은 속도!';
 }
 
 /* 로봇 추격 모드의 문제 찾기 — 문제 바퀴를 넘어가면 처음부터 다시 (무한 출제, quiz/questions는 바퀴마다 재셔플) */
@@ -69,12 +69,9 @@ async function chaseMaybeReshuffle(room, nextIdx) {
 }
 
 /* 로봇 가속도 — 라운드 ↑ · 게임 경과시간 ↑ → 더 빠르게 */
-function chaseRobotAccel(meta, now) {
-  const round = Math.max(1, Number(meta && meta.round) || 1);
-  const gs = Number(meta && meta.gameStartedAt) || 0;
-  const ge = Number(meta && meta.gameEndsAt) || 0;
-  const gf = (ge > gs) ? clamp((now - gs) / (ge - gs), 0, 1) : 0;
-  return 0.86 + (round - 1) * 0.09 + gf * 0.10;
+const CHASE_ACCEL = 0.86; // v2.5.0: 모든 라운드·경과시간에 같은 속도
+function chaseRobotAccel() {
+  return CHASE_ACCEL;
 }
 /* 현재 시각의 로봇 위치 (0~100%) — 라운드 시작 0% → 라운드가 끝날 때쯤 결승선을 향해 */
 function chaseRobotPos(room, now) {

@@ -412,9 +412,9 @@ if (typeof setInterval === 'function') setInterval(raceFreeWatchdog, 500);
 
 /* ── 개인 미니게임 ── */
 function raceFreePickMini(rf) {
-  // 3종(똥피하기 · 아바타 대쉬 · 두더지 팡팡)을 3개씩 섞은 보따리에서 하나씩 → 균등 순환 + 랜덤
+  // 2종(똥피하기 · 가시를 피해서)을 섞은 보따리에서 하나씩 → 균등 순환 + 랜덤
   if (!Array.isArray(rf.miniBag) || !rf.miniBag.length) {
-    const bag = ['poop', 'dash', 'mole'];
+    const bag = ['poop', 'dash'];
     for (let i = bag.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       const t = bag[i]; bag[i] = bag[j]; bag[j] = t;
@@ -425,8 +425,7 @@ function raceFreePickMini(rf) {
   const seed = Math.floor(Math.random() * 1e9);
   const qIdx = rf.qIdx;
   if (kind === 'poop') return { kind: 'poop', miniKind: 'laser', miniMode: 0, key: 'l' + qIdx, seed: seed, emoji: '💩', title: '다음 게임: 똥피하기!', sub: '방향키로 똥을 피해요!' };
-  if (kind === 'mole') return { kind: 'mole', miniKind: 'coin', miniMode: 5, key: 'c' + qIdx, seed: seed, emoji: '🔨', title: '다음 게임: 두더지 팡팡!', sub: '두더지를 잡으세요!' };
-  return { kind: 'dash', miniKind: 'coin', miniMode: 1, key: 'c' + qIdx, seed: seed, emoji: '🏃', title: '다음 게임: 아바타 대쉬!', sub: '가시를 점프로 피하세요!' };
+  return { kind: 'dash', miniKind: 'coin', miniMode: 1, key: 'c' + qIdx, seed: seed, emoji: '🌵', title: '다음 게임: 가시를 피해서!', sub: '가시를 점프로 피하세요!' };
 }
 /* 적응형 난이도 — 현재 실시간 순위(computeChaseV19, 로봇과의 거리) 상위 35%(최대 3위)에게만 1.15~1.25배 */
 function raceFreeDiffMult(room) {

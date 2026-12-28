@@ -237,7 +237,7 @@ function rcTimeCardHTML() {
     '<label class="rc-time-num-wrap">직접 지정 <input type="number" id="rc-time-num" class="input rc-time-num" min="3" max="10" step="1" inputmode="numeric" value="' + mins + '" aria-label="게임 제한시간 직접 입력 (3~10분)">분</label>' +
     '</div>' +
     '<div class="rc-time-summary" id="rc-time-summary">' + esc(chaseTimeSummary(mins)) + '</div>' +
-    '<p class="helper">라운드가 끝날 때 로봇에게 잡힌 친구가 있으면 <b>전원 같은 라운드 다시 도전</b>! 전체 제한시간이 0이 될 때까지 계속 달려요. (로봇은 라운드·시간이 지날수록 가속 🚀)</p>' +
+    '<p class="helper">라운드가 끝날 때 로봇에게 잡힌 친구가 있으면 <b>전원 같은 라운드 다시 도전</b>! 전체 제한시간이 0이 될 때까지 계속 달려요. (로봇은 모든 라운드 같은 속도)</p>' +
     '</div>';
 }
 function bindRcTimeControls() {
@@ -619,7 +619,7 @@ function lobbyModeCardHTML(room, info) {
     note = '<p class="gm-note">🏫 일반 수업용 — 설명 시간 → 카운트다운 풀이 → 정답 분포 → 해설 → 시상식. 발표형 문제도 그대로 진행해요.</p>';
   } else if (mode === 'race') {
     const rmin = clampGameMinutes((room.meta && room.meta.gameMinutes) || T.gameMinutes || loadGameMinutes());
-    note = '<p class="gm-note">🤖 로봇 추격 모드 — 제한시간 <b>' + rmin + '분 · ' + chaseRoundCountForMinutes(rmin) + '라운드</b>. 교사 화면은 전자칠판 현황판(문제 제시·다음 버튼 없음). 학생은 <b>전원 대기 없이 자기 속도로</b> 문제를 풀고(무한 순환), <b>2연속 정답 또는 다 틀려도 3문제째</b>마다 본인 화면에 8초 개인 미니게임(💩 똥피하기 · 🏃 아바타 대쉬 · 🔨 두더지 팡팡)이 떠서 로봇을 따돌려요. 상위 랭킹 친구는 미니게임 도전 배율(×1.15~1.25)이 살짝 붙어요. 라운드가 끝날 때 로봇에게 잡힌 친구가 있으면 <b>전원 같은 라운드 다시 도전</b>, 로봇은 라운드가 올라갈수록 가속!</p>';
+    note = '<p class="gm-note">🤖 로봇 추격 모드 — 제한시간 <b>' + rmin + '분 · ' + chaseRoundCountForMinutes(rmin) + '라운드</b>. 교사 화면은 전자칠판 현황판(문제 제시·다음 버튼 없음). 학생은 <b>전원 대기 없이 자기 속도로</b> 문제를 풀고(무한 순환), <b>2연속 정답 또는 다 틀려도 3문제째</b>마다 본인 화면에 8초 개인 미니게임(💩 똥피하기 · 🌵 가시를 피해서)이 떠서 로봇을 따돌려요. 상위 랭킹 친구는 미니게임 도전 배율(×1.15~1.25)이 살짝 붙어요. 라운드가 끝날 때 로봇에게 잡힌 친구가 있으면 <b>전원 같은 라운드 다시 도전</b>, 로봇은 라운드가 올라갈수록 가속!</p>';
   } else if (mode === 'solo') {
     note = '<p class="gm-note">🔁 반복 모드 — 학생마다 자기 속도로 풀고 바로 정답·해설을 확인해요. 교사 화면에서 진행 상황·점수·순위(TOP 10)를 실시간으로 봐요. (발표형 자동 제외)</p>';
   } else {

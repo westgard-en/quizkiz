@@ -33,20 +33,18 @@ const SP_ARROWS = [
    miniSeed % 5 === 0 → 레이저 피하기(4칸) · 나머지 1~4 → 「가시를 피해서」 4가지 모드 중 하나 */
 function raceV19MiniPick(seed) {
   const s = Math.abs(Math.floor(Number(seed) || 0));
-  const r = s % 3; // v2.0.2: 똥피하기 · 아바타 대쉬(기본 가시 피하기) · 두더지 팡팡 균등
+  const r = s % 2; // v2.5.0: 똥피하기 · 가시를 피해서 2종
   if (r === 0) return { kind: 'laser', mode: 0, duration: LASER_TOTAL_MS };
-  return { kind: 'coin', mode: r === 1 ? 1 : 5, duration: COIN_RUNNER_MS };
+  return { kind: 'coin', mode: 1, duration: COIN_RUNNER_MS };
 }
 function spikeMiniModeFor(meta) {
   const mm = Number(meta && meta.miniMode);
-  if (mm === 5) return MOLE_MODE;
   if (mm >= 1 && mm <= 4) return SPIKE_MODES[mm - 1];
   const seed = Math.abs(Math.floor(Number(meta && meta.miniSeed) || 0));
   return SPIKE_MODES[0];
 }
 function spikeMiniLabel(meta) {
   const m = spikeMiniModeFor(meta);
-  return m.key === 'mole' ? '🔨 두더지 팡팡' : '🏃 아바타 대쉬 · ' + m.name;
 }
 
 /* ── 랜덤 레벨 생성 ── */
@@ -198,7 +196,6 @@ function startSpikeGame(room, meta, q, qIndex, key) {
   const root = $('#student-root');
   if (!root) return;
   const mode = spikeMiniModeFor(meta);
-  if (mode.key === 'mole') { startMoleGame(room, meta, key); return; }
   if (!window.__qkNoMiniBanner) miniBanner('다음 게임: 아바타 대쉬! 가시를 점프로 피하세요!');
   const doubled = meta.freePersonal ? false : !!raceV18RoundReward(room, qIndex, 'coin')[S.playerId];
   // v2.3.0: 적응형 난이도 — 상위 랭킹 학생은 속도·밀도 배율(1.15~1.25, 상한 1.25)
@@ -215,10 +212,11 @@ function startSpikeGame(room, meta, q, qIndex, key) {
     '<span class="sp-hud-mode">' + mode.ico + ' ' + esc(mode.name) + '</span>' +
     '<span class="sp-hud-coins">🪙 <b id="sp-coin-count">0</b>' + (doubled ? ' <small class="cr-x2">×2</small>' : '') + '</span>' +
     '</div>' +
-    '<div class="sp-stage" id="sp-stage">' +
+    '<div class="sp-wrap" id="sp-wrap"><div class="sp-stage" id="sp-stage">' +
     '<canvas id="sp-canvas" class="sp-canvas" aria-label="가시를 피해서 ' + esc(mode.name) + ' 게임 화면"></canvas>' +
     '<div class="sp-stun" id="spike-stun" hidden><b>쨍그랑!</b><small>남은 시간 동안 멈춤…</small></div>' +
     '</div>' + arrowBtns +
+    '</div><div class="neon-colors">' + NEON_COLORS.map(function (c) { return '<button type="button" data-neon="' + c.id + '" aria-label="' + c.id + '" style="background:' + c.main + '"></button>'; }).join('') + '</div>' +
     '<p class="sp-hint">' + esc(mode.hint) + '</p>' +
     '</div>');
   const cv = $('#sp-canvas');
@@ -230,7 +228,7 @@ function startSpikeGame(room, meta, q, qIndex, key) {
   const col = (av && mod && mod.colorOf) ? mod.colorOf(av) : { ring: '#fb7185', ringDark: '#c94459', bg: '#ffe6e2' };
   const avatarImg = new Image();
   const avatarLayers = [];
-  const seedBase = String(Number(meta.miniSeed) || 0) + '|' + mode.id + '|' + (S.playerId || '');
+  const seedBase = String(Number(meta.miniSeed) || 0) + '|' + mode.id + '|' + (S.playerId || '') + '|' + Date.now() + '|' + Math.random(); // 매 판 새 맵
   const rnd = mulberry32(hashStr('sp19|' + seedBase));
   const durMs = Math.max(4000, ((Number(meta.miniEndsAt) || 0) - startAt) || COIN_RUNNER_MS);
   const g = {
@@ -290,7 +288,7 @@ function startSpikeGame(room, meta, q, qIndex, key) {
   S.spikeGame = g;
 
   // 입력 — 화면 아무 곳이나 탭/꾹 누르기 + 키보드(Space/↑) · 화살표 모드는 ← → ↑ ↓ + 화면 버튼
-  const stage = $('#sp-stage') || cv;
+  const stage = $('#sp-wrap') || cv;
   const onDown = function (e) {
     if (e && e.cancelable) e.preventDefault();
     const gg = S.spikeGame; if (!gg || gg.done) return;

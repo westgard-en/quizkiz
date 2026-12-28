@@ -623,7 +623,7 @@ async function finishChaseGame() {
   catch (e) { console.error(e); }
   T.busy = false;
 }
-/* 라운드 종료 — 잡힌 친구가 있으면 전원 같은 라운드 다시 도전, 모두 도망쳤으면 다음 라운드 (로봇 가속) */
+/* 라운드 종료 — 잡힌 친구가 있으면 전원 같은 라운드 다시 도전, 모두 도망쳤으면 다음 라운드 (로봇 속도 동일) */
 async function chaseEndRound(now, contact) {
   const room = T.room;
   if (!room || !room.meta || T.busy || T.roundBusy) return;
