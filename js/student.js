@@ -274,6 +274,7 @@ function leaveStudent(removeFromLobby) {
   stopStudentTimer();
   stopStudentMiniGames();
   stopStudentPracticeTimer();
+  if (typeof stopStudentRaceFree === 'function') stopStudentRaceFree();
   S.practice = null;
   if (S.unsub) { try { S.unsub(); } catch (e) {} S.unsub = null; }
   if (removeFromLobby && S.pin && S.playerId) {
@@ -396,6 +397,9 @@ function onStudentRoom(room) {
   syncRoomPinBar();
   // v1.8.4: 🔁 반복 모드 방(mode: 'solo') — 학생마다 자기 속도로 풀고 바로 정답·해설을 보는 전용 흐름
   if (room.meta && room.meta.state === 'practice') { handleStudentPracticeRoom(room); return; }
+  // v2.3.0: 🤖 로봇 추격 모드 — 개인 자유 속도(전원 대기 없음) + 개인 미니게임 + 적응형 난이도
+  if (typeof isRaceFreeRoom === 'function' && isRaceFreeRoom(room)) { handleStudentRaceFree(room); return; }
+  if (S.raceFree) { if (typeof stopStudentRaceFree === 'function') stopStudentRaceFree(); S.raceFree = null; }
   const meta = room.meta || {};
   const st = meta.state;
   const qIndex = meta.qIndex || 0;
@@ -941,6 +945,7 @@ function getStudentDraft(qIndex, q) {
 function refreshStudentAnswerArea() {
   const root = $('#student-root');
   if (!root) return;
+  if (typeof isRaceFreeActive === 'function' && isRaceFreeActive()) { raceFreeRefreshAnswerArea(); return; }
   const room = S.room;
   if (!room || !room.meta || room.meta.state !== 'question') return;
   const qIndex = room.meta.qIndex;
@@ -991,8 +996,15 @@ function buildAnswerPayload(q, d, root) {
   return null;
 }
 
+// v2.3.0: 지금 답해야 하는 내 문제 번호 (개인 자유 속도면 내 qIdx, 아니면 방의 qIndex)
+function studentActiveQIndex() {
+  if (typeof isRaceFreeActive === 'function' && isRaceFreeActive()) return S.raceFree.qIdx;
+  return (S.room && S.room.meta) ? S.room.meta.qIndex : 0;
+}
+
 function handleAnswerSubmit(scope) {
   if (scope === 'student') {
+    if (typeof isRaceFreeActive === 'function' && isRaceFreeActive()) { raceFreeHandleSubmit(); return; }
     const room = S.room;
     if (!room || !room.meta || room.meta.state !== 'question') return;
     const qIndex = room.meta.qIndex;
@@ -1047,6 +1059,11 @@ function handleAnswerAreaClick(e) {
     const item = leftEl || rightEl;
     if (item.disabled || item.getAttribute('disabled') !== null) return true;
     if (studentRoot) {
+      // v2.3.0: 🤖 로봇 추격 모드 개인 자유 속도 — 선잇기 선택
+      if (typeof isRaceFreeActive === 'function' && isRaceFreeActive()) {
+        raceFreeMatchClick(leftEl ? Number(leftEl.dataset.leftIndex) : null, rightEl ? Number(rightEl.dataset.rightIndex) : null);
+        return true;
+      }
       // v1.8.4: 🔁 반복 모드 방 — 선잇기 선택
       if (isStudentPractice()) {
         const P = S.practice; const q = practiceCurrentQuestion();
@@ -1083,6 +1100,8 @@ function handleAnswerAreaClick(e) {
     if (orderEl.disabled || orderEl.getAttribute('disabled') !== null) return true;
     const idx = Number(orderEl.dataset.itemIndex);
     if (studentRoot) {
+      // v2.3.0: 🤖 로봇 추격 모드 개인 자유 속도 — 순서형 선택
+      if (typeof isRaceFreeActive === 'function' && isRaceFreeActive()) { raceFreeOrderClick(idx); return true; }
       // v1.8.4: 🔁 반복 모드 방 — 순서형 선택
       if (isStudentPractice()) {
         const P = S.practice; const q = practiceCurrentQuestion();

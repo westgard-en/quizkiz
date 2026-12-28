@@ -618,7 +618,7 @@ function lobbyModeCardHTML(room, info) {
     note = '<p class="gm-note">🏫 일반 수업용 — 설명 시간 → 카운트다운 풀이 → 정답 분포 → 해설 → 시상식. 발표형 문제도 그대로 진행해요.</p>';
   } else if (mode === 'race') {
     const rmin = clampGameMinutes((room.meta && room.meta.gameMinutes) || T.gameMinutes || loadGameMinutes());
-    note = '<p class="gm-note">🤖 로봇 추격 모드 — 제한시간 <b>' + rmin + '분 · ' + chaseRoundCountForMinutes(rmin) + '라운드</b>. 교사 화면은 전자칠판 현황판(문제 제시·다음 버튼 없음). 학생은 제한시간 종료까지 문제를 무한 반복(바퀴마다 재셔플)으로 풀고 매 라운드 랜덤 미니게임(🌵 가시 피하기 4모드 / ⚡ 4칸 레이저 피하기)으로 로봇을 따돌려요. 라운드가 끝날 때 로봇에게 잡힌 친구가 있으면 <b>전원 같은 라운드 다시 도전</b>, 로봇은 라운드가 올라갈수록 가속!</p>';
+    note = '<p class="gm-note">🤖 로봇 추격 모드 — 제한시간 <b>' + rmin + '분 · ' + chaseRoundCountForMinutes(rmin) + '라운드</b>. 교사 화면은 전자칠판 현황판(문제 제시·다음 버튼 없음). 학생은 <b>전원 대기 없이 자기 속도로</b> 문제를 풀고(무한 순환), <b>2연속 정답 또는 다 틀려도 3문제째</b>마다 본인 화면에 8초 개인 미니게임(💩 똥피하기 · 🏃 아바타 대쉬 · 🔨 두더지 팡팡)이 떠서 로봇을 따돌려요. 상위 랭킹 친구는 미니게임 도전 배율(×1.15~1.25)이 살짝 붙어요. 라운드가 끝날 때 로봇에게 잡힌 친구가 있으면 <b>전원 같은 라운드 다시 도전</b>, 로봇은 라운드가 올라갈수록 가속!</p>';
   } else if (mode === 'solo') {
     note = '<p class="gm-note">🔁 반복 모드 — 학생마다 자기 속도로 풀고 바로 정답·해설을 확인해요. 교사 화면에서 진행 상황·점수·순위(TOP 10)를 실시간으로 봐요. (발표형 자동 제외)</p>';
   } else {
@@ -882,6 +882,8 @@ async function startClass() {
   if (isRace) {
     Object.assign(startPatch, {
       'meta/infinite': true,
+      // v2.3.0: 🤖 로봇 추격 모드 — 전원 대기 없이 개인 자유 속도 + 개인 미니게임 + 적응형 난이도
+      'meta/freeSpeed': true,
       'meta/gameMinutes': raceMinutes, 'meta/roundCount': raceRoundCount,
       'meta/round': 1, 'meta/attempt': 1, 'meta/roundBaseQ': 0,
       'meta/gameStartedAt': now, 'meta/gameEndsAt': now + raceTotalMs,
@@ -1004,6 +1006,7 @@ async function restartRoom() {
     answers: {},
     mini: null,
     'meta/state': 'lobby', 'meta/qIndex': 0,
+    'meta/freeSpeed': false,
     'meta/miniKind': null, 'meta/miniKey': null, 'meta/miniQ': null,
     'meta/questionStartedAt': 0, 'meta/questionEndsAt': 0, 'meta/updatedAt': Date.now(),
   };
@@ -1021,6 +1024,8 @@ async function restartRoom() {
 function processNewAnswers(room) {
   const meta = room.meta || {};
   if (meta.state !== 'question' && !(meta.state === 'minigame' && meta.miniKind === 'coin')) return;
+  // v2.3.0: 🤖 로봇 추격 모드 개인 자유 속도 — 학생마다 다른 문제 번호를 모두 채점
+  if (meta.freeSpeed === true && normalizeTeacherMode(meta.mode) === 'race' && typeof processRaceFreeAnswers === 'function') { processRaceFreeAnswers(room); return; }
   const qIndex = meta.qIndex;
   const q = quizQuestionAt(room, qIndex);
   if (!q) return;

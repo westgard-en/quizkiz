@@ -199,8 +199,10 @@ function startSpikeGame(room, meta, q, qIndex, key) {
   if (!root) return;
   const mode = spikeMiniModeFor(meta);
   if (mode.key === 'mole') { startMoleGame(room, meta, key); return; }
-  miniBanner('다음 게임: 아바타 대쉬! 가시를 점프로 피하세요!');
-  const doubled = !!raceV18RoundReward(room, qIndex, 'coin')[S.playerId];
+  if (!window.__qkNoMiniBanner) miniBanner('다음 게임: 아바타 대쉬! 가시를 점프로 피하세요!');
+  const doubled = meta.freePersonal ? false : !!raceV18RoundReward(room, qIndex, 'coin')[S.playerId];
+  // v2.3.0: 적응형 난이도 — 상위 랭킹 학생은 속도·밀도 배율(1.15~1.25, 상한 1.25)
+  const diffMult = meta.freePersonal ? clamp(Number(meta.diff) || 1, 1, 1.25) : 1;
   const startAt = Number(meta.miniStartedAt) || Date.now();
   const arrowBtns = mode.key === 'arrow'
     ? '<div class="sp-arrows" id="sp-arrows" role="group" aria-label="화살표 버튼">' +
@@ -241,11 +243,11 @@ function startSpikeGame(room, meta, q, qIndex, key) {
     stunned: false, stunAt: 0, stunReason: '', shake: 0, flash: 0, hitFlash: 0,
     particles: [], floaters: [], avatarImg: avatarImg, avatarReady: false, avatarColor: col,
     doubled: doubled, done: false, raf: 0, cleanup: null, dustAcc: 0,
-    arrowFlash: 0, arrowFlashKey: '', arrowFlashOk: true
+    arrowFlash: 0, arrowFlashKey: '', arrowFlashOk: true, diffMult: diffMult
   };
   const startX = g.px + U * 6.5;
   const estSpeed = Math.max(245, Math.min(315, U * 6.8));
-  const endX = startX + estSpeed * (durMs / 1000) + U * 6;
+  const endX = startX + estSpeed * diffMult * (durMs / 1000) + U * 6;
   if (mode.key === 'basic') {
     g.level = spikeRunBasicLevel(rnd, U, startX, endX);
     g.coins = g.level.coins;
@@ -455,7 +457,7 @@ function spStepBasic(g, dt, now) {
   if (g.buffer > 0) g.buffer = Math.max(0, g.buffer - dt);
   if (g.coyote > 0) g.coyote = Math.max(0, g.coyote - dt);
   const frac = clamp(g.elapsed / g.duration, 0, 1);
-  g.speed = Math.max(245, Math.min(315, U * 6.8)) * (1 + frac * 0.10) * (g.w / 560 < 1 ? 0.82 : 1);
+  g.speed = Math.max(245, Math.min(315, U * 6.8)) * (1 + frac * 0.10) * (g.w / 560 < 1 ? 0.82 : 1) * (Number(g.diffMult) || 1);
   g.scrollX += g.speed * dt;
 
   const jumpH = U * CR_JUMP_H;

@@ -493,7 +493,7 @@ function teacherRaceBoardInnerHTML(room) {
     '<span class="rc-logo">Quiz<b>kiz</b></span>' +
     '<span class="rc-pin" title="길 잃은 학생 재입장용 입장 번호">입장 번호 <b>' + esc(pin) + '</b></span>' +
     '<span class="rc-round" id="rc-round">R <b>' + round + '</b> / ' + roundCount + '</span>' +
-    '<span class="rc-qbadge" id="rc-qbadge" title="이번 라운드에서 몇 번째 문제인지">Q <b>' + qInRound + '</b></span>' +
+    '<span class="rc-qbadge" id="rc-qbadge" title="이번 라운드에서 몇 번째 문제인지">' + (meta.freeSpeed ? '자유 속도' : ('Q <b>' + qInRound + '</b>')) + '</span>' +
     '<div class="rc-progress" aria-hidden="true"><div class="rc-progress-fill" id="rc-progress-fill" style="width:' + pct + '%"></div>' +
     '<span class="rc-progress-runner" id="rc-progress-runner" style="left:' + pct + '%">🏃</span><span class="rc-progress-flag">🏁</span></div>' +
     '<span class="rc-mini-chip" id="rc-mini-chip"' + (isMini ? '' : ' hidden') + '>' + esc(miniName) + '</span>' +
@@ -540,7 +540,7 @@ function patchTeacherRace(room) {
   const roundCount = Math.max(1, Number(meta.roundCount) || 1);
   const qInRound = chaseQInRound(meta, Number(meta.qIndex) || 0);
   const rb = $('#rc-round'); if (rb) rb.innerHTML = 'R <b>' + round + '</b> / ' + roundCount;
-  const qb = $('#rc-qbadge'); if (qb) qb.innerHTML = 'Q <b>' + qInRound + '</b>';
+  const qb = $('#rc-qbadge'); if (qb) qb.innerHTML = meta.freeSpeed ? '자유 속도' : ('Q <b>' + qInRound + '</b>');
   const chip = $('#rc-mini-chip');
   if (chip) {
     const nm = isMini ? raceV19MiniName(meta) : '';
@@ -626,12 +626,15 @@ async function chaseEndRound(now, contact) {
     const roundCount = Math.max(1, Number(meta.roundCount) || 1);
     const totalMs = Math.max(1, (Number(meta.gameEndsAt) || now) - (Number(meta.gameStartedAt) || now));
     const roundDur = Math.round(totalMs / roundCount);
-    const nextBaseQ = (Number(meta.qIndex) || 0) + 1;
+    // v2.3.0: 개인 자유 속도면 학생마다 다른 qIdx → 이번 라운드에서 가장 멀리 간 답안·미니게임 다음부터 새 라운드
+    const nextBaseQ = (meta.freeSpeed && typeof raceFreeNextBaseQ === 'function')
+      ? raceFreeNextBaseQ(room, meta)
+      : ((Number(meta.qIndex) || 0) + 1);
     const ok = !contact && verdict.ok;
     const nextRound = ok ? Math.min(roundCount, round + 1) : round;
     const roundEndAt = Math.min(Number(meta.gameEndsAt) || (now + roundDur), now + roundDur);
     T.lastTickSec = null; T.autoRevealKey = null;
-    await chaseMaybeReshuffle(room, nextBaseQ);
+    if (!meta.freeSpeed) await chaseMaybeReshuffle(room, nextBaseQ); // 자유 속도: 진행 중 문제가 바뀌지 않게 순서 유지(처음 섞인 순서로 무한 순환)
     const nq = quizQuestionAt(room, nextBaseQ) || {};
     await adapter.update(T.pin, 'meta', {
       state: 'question', qIndex: nextBaseQ, round: nextRound,
@@ -647,6 +650,8 @@ async function chaseEndRound(now, contact) {
 }
 function raceTeacherQuestionTick(room) {
   const meta = room.meta || {};
+  // v2.3.0: 🤖 로봇 추격 모드 개인 자유 속도 — 전원 대기·전역 문제 타이머 없이 라운드/로봇 접촉만 확인
+  if (meta.freeSpeed === true && typeof raceFreeTeacherTick === 'function') { raceFreeTeacherTick(room); return; }
   const now = Date.now();
   if (chaseTimeUpOrRoundEnd(room, now)) return;
   updateChaseClockUI(room, now);

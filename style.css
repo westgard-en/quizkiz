@@ -2516,3 +2516,17 @@ body.booting .boot-note { display: block; }
 .qr-img { width: min(90vw, 376px); height: auto; aspect-ratio: 1 / 1; }
 .qr-solo-wrap .qr-solo-img { width: min(100%, 480px); }
 .qr-modal { width: min(100%, 540px); }
+
+/* v2.3.0 (#7-6 = #8-1): 🤖 로봇 추격 모드 개인 자유 속도 · 개인 미니게임 · 적응형 난이도 */
+.rf-meta { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 8px; }
+.rf-chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 12px; border-radius: 999px; background: #eef2ff; color: #3730a3; font-weight: 800; font-size: 13px; }
+.rf-chip b { font-weight: 900; }
+.rf-chip.hot { background: #ffedd5; color: #c2410c; }
+.rf-preview-card { position: fixed; inset: 0; z-index: 205; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; text-align: center; background: rgba(17, 24, 39, .92); color: #fde047; pointer-events: none; animation: rfPreviewIn .28s ease-out; }
+.rf-pv-emoji { font-size: clamp(64px, 18vw, 130px); line-height: 1; animation: rfBounce .6s ease-in-out infinite alternate; }
+.rf-pv-title { font-size: clamp(28px, 8vw, 56px); font-weight: 900; color: #fde047; }
+.rf-pv-sub { font-size: clamp(16px, 4.4vw, 26px); font-weight: 800; color: #fff; }
+.rf-pv-boost { margin-top: 6px; padding: 6px 16px; border-radius: 999px; background: #fb7185; color: #fff; font-weight: 900; font-size: clamp(14px, 3.8vw, 20px); }
+.rf-pv-soon { margin-top: 8px; font-size: 14px; font-weight: 700; color: #fca5a5; letter-spacing: .04em; }
+@keyframes rfPreviewIn { from { opacity: 0; transform: scale(.92); } to { opacity: 1; transform: scale(1); } }
+@keyframes rfBounce { from { transform: translateY(0); } to { transform: translateY(-10px); } }

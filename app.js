@@ -412,6 +412,8 @@ function bindGlobalEvents() {
       if (tile.closest('#student-root')) {
         // v1.8.4: 🔁 반복 모드 방 — 즉시 채점 피드백
         if (isStudentPractice()) { answerPracticeChoice(choice); return; }
+        // v2.3.0: 🤖 로봇 추격 모드 개인 자유 속도 — 내 문제에 바로 답하기
+        if (typeof isRaceFreeActive === 'function' && isRaceFreeActive()) { raceFreeSubmitPayload({ choice: choice }); return; }
         submitStudentAnswer({ choice: choice }); return;
       }
     }
@@ -436,12 +438,15 @@ function bindGlobalEvents() {
       if (pbtn) pbtn.disabled = !t.value.trim();
       return;
     }
+    const qIdxNow = stuRoot
+      ? (typeof studentActiveQIndex === 'function' ? studentActiveQIndex() : (S.room && S.room.meta ? S.room.meta.qIndex : 0))
+      : SO.idx;
     const q = stuRoot
-      ? (S.room && S.room.meta && S.room.quiz ? quizQuestionAt(S.room, S.room.meta.qIndex) : null)
+      ? (S.room && S.room.meta && S.room.quiz ? quizQuestionAt(S.room, qIdxNow) : null)
       : SO.questions[SO.idx];
     if (q && (q.type === 'short' || q.type === 'blank')) {
       if (soloRoot) { const d = soloDraftFor(q); d.text = t.value; }
-      else { const d = getStudentDraft(S.room.meta.qIndex, q); d.text = t.value; }
+      else { const d = getStudentDraft(qIdxNow, q); d.text = t.value; }
     }
     const btn = root.querySelector('#btn-answer-submit');
     if (btn) btn.disabled = !t.value.trim();

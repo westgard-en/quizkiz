@@ -15,11 +15,14 @@ function startPoopGame(room, meta, q, qIndex, key) {
     '<div class="dd-stage" id="dd-stage"><div class="dd-robot">' + rcRobotSVG() + '</div><div class="dd-me" id="dd-me">' + avatarBadgeHTML(S.avatar, S.avatar ? '' : S.name, 52) + '</div><b class="dd-info" id="dd-info"></b></div>' +
     '<div class="dd-btns"><button type="button" data-dd="-1">◀</button><button type="button" data-dd="1">▶</button></div>');
   startMiniCountdown(room, key);
-  miniBanner('다음 게임: 똥피하기! 방향키로 똥을 피해요!');
+  if (!window.__qkNoMiniBanner) miniBanner('다음 게임: 똥피하기! 방향키로 똥을 피해요!');
+  // v2.3.0: 개인 자유 속도 미니게임 — 적응형 난이도 배율(1.15~1.25, 상한 1.25) · 예외 보상 없음(동일 보너스)
+  const diffMult = meta.freePersonal ? clamp(Number(meta.diff) || 1, 1, 1.25) : 1;
+  const firstDropAt = meta.freePersonal ? 400 : 1500;
   const stage = $('#dd-stage'), me = $('#dd-me'), info = $('#dd-info'), robot = stage.querySelector('.dd-robot');
   const startAt = Number(meta.miniStartedAt) || Date.now(), endAt = startAt + LASER_TOTAL_MS;
   const g = { key: key, x: 50, dir: 0, hit: 0, dodged: 3, done: false, raf: 0,
-    shield: !!raceV18RoundReward(room, qIndex, 'shield')[S.playerId], shieldUsed: false };
+    shield: meta.freePersonal ? false : !!raceV18RoundReward(room, qIndex, 'shield')[S.playerId], shieldUsed: false };
   S.laserGame = g;
   let drops = [], last = performance.now(), next = 0, slowUntil = 0;
   const keys = function (e) {
@@ -51,8 +54,8 @@ function startPoopGame(room, meta, q, qIndex, key) {
     me.style.left = g.x + '%';
     robot.style.left = (50 + Math.sin(now / 500) * 35) + '%';
     stage.dataset.sky = p < 0.34 ? 'morning' : (p < 0.67 ? 'sunset' : 'night');
-    if (t > 1500 && now > next /* 배너 직후 바로 첫 똥 */) {
-      next = now + 520 - 320 * p;
+    if (t > firstDropAt && now > next /* 배너 직후 바로 첫 똥 */) {
+      next = now + (520 - 320 * p) / diffMult;
       const r = Math.random();
       const type = r < 0.06 ? 'gold' : (r < 0.11 ? 'rainbow' : (r < 0.15 ? 'umbrella' : 'poop'));
       const el = document.createElement('span');
@@ -61,7 +64,7 @@ function startPoopGame(room, meta, q, qIndex, key) {
       stage.appendChild(el);
       drops.push({ el: el, type: type, x: 8 + Math.random() * 84, y: 8 });
     }
-    const speed = (45 + 45 * p) * (now < slowUntil ? 0.5 : 1);
+    const speed = (45 + 45 * p) * diffMult * (now < slowUntil ? 0.5 : 1);
     drops = drops.filter(function (d) {
       d.y += speed * dt;
       d.el.style.left = d.x + '%'; d.el.style.top = d.y + '%';
@@ -85,10 +88,12 @@ function startPoopGame(room, meta, q, qIndex, key) {
 }
 function startMoleGame(room, meta, key) {
   const root = $('#student-root');
-  const doubled = !!raceV18RoundReward(room, Number(meta.miniQ) || 0, 'coin')[S.playerId];
+  const doubled = meta.freePersonal ? false : !!raceV18RoundReward(room, Number(meta.miniQ) || 0, 'coin')[S.playerId];
+  // v2.3.0: 개인 자유 속도 미니게임 — 적응형 난이도 배율(1.15~1.25, 상한 1.25)
+  const diffMult = meta.freePersonal ? clamp(Number(meta.diff) || 1, 1, 1.25) : 1;
   root.innerHTML = miniShellHTML(room, 'coin', '<b class="mole-score">🪙 <span id="mole-score">0</span></b><div class="mole-grid">' + ('<button type="button" aria-label="구멍">' + MOLE_SVG + '</button>').repeat(9) + '</div>');
   startMiniCountdown(room, key);
-  miniBanner('다음 게임: 두더지 팡팡! 두더지를 잡으세요!');
+  if (!window.__qkNoMiniBanner) miniBanner('다음 게임: 두더지 팡팡! 두더지를 잡으세요!');
   const holes = $$('.mole-grid button'), endAt = (Number(meta.miniStartedAt) || Date.now()) + COIN_RUNNER_MS;
   const g = { key: key, mode: MOLE_MODE, collected: 0, combo: 0, doubled: doubled, stunned: false, done: false, raf: 0, prompts: [] };
   S.spikeGame = g;
@@ -115,16 +120,16 @@ function startMoleGame(room, meta, key) {
     h.className = 'peek';
     h.t = later(function () {
       h.className = zombie ? 'up z' : 'up';
-      h.t = later(function () { if (!zombie) g.combo = 0; hide(h); }, 450 + Math.random() * 500);
-    }, 180 + Math.random() * 320);
+      h.t = later(function () { if (!zombie) g.combo = 0; hide(h); }, (450 + Math.random() * 500) / diffMult);
+    }, (180 + Math.random() * 320) / diffMult);
   };
   const tick = function () {
     if (g.done) return;
     spawn();
     if (holes.filter(function (h) { return h.className; }).length < 2) spawn();
-    later(tick, 250 + Math.random() * 300);
+    later(tick, (250 + Math.random() * 300) / diffMult);
   };
-  later(tick, 1500);
+  later(tick, meta.freePersonal ? 300 : 1500);
   const end = setTimeout(function () { if (!g.done) finishSpikeGame(); }, Math.max(0, endAt - Date.now()));
   g.cleanup = function () { timers.forEach(clearTimeout); clearTimeout(end); holes.forEach(hide); };
 }
