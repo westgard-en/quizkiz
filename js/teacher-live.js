@@ -581,7 +581,7 @@ function patchTeacherDynamic(room) {
     const slot = $('#lobby-team-preview-slot', root);
     if (slot) slot.innerHTML = (normalizeTeacherMode(meta.mode) === 'team') ? lobbyTeamPreviewHTML(room) : '';
     const avatarDesc = $('#avatar-choose-desc', root);
-    if (avatarDesc) avatarDesc.textContent = meta.avatarChoose ? '학생이 입장할 때 캐릭터 12종·배경 링 10색을 직접 골라요' : '입장하면 자동으로 랜덤 배정해요';
+    if (avatarDesc) avatarDesc.textContent = meta.avatarChoose ? '학생이 입장할 때 캐릭터 80종·악세서리 80종·코스튬 80종을 직접 골라 꾸며요' : '입장하면 랜덤 배정 — 입장 화면에서 남자·여자·동물 칩으로 그룹만 고를 수 있어요';
   } else if (meta.state === 'intro' || meta.state === 'distribution' || meta.state === 'explanation') {
     const total = Object.keys(room.players || {}).length;
     $$('[data-total]', root).forEach(function (el) { el.textContent = String(total); });
@@ -661,9 +661,9 @@ function lobbyV18SettingsHTML(room) {
     '<h3>🧸 캐릭터 아바타 직접 고르기</h3>' +
     '<div class="avatar-toggle-row">' +
     '<button type="button" class="switch-btn' + (avatarChoose ? ' on' : '') + '" id="avatar-choose-toggle" role="switch" aria-checked="' + (avatarChoose ? 'true' : 'false') + '" aria-label="아바타 직접 고르기 ON/OFF"><span class="switch-knob" aria-hidden="true"></span><b>' + (avatarChoose ? 'ON' : 'OFF') + '</b></button>' +
-    '<span class="avatar-toggle-desc" id="avatar-choose-desc">' + (avatarChoose ? '학생이 입장할 때 캐릭터 12종·배경 링 10색을 직접 골라요' : '입장하면 자동으로 랜덤 배정해요') + '</span>' +
+    '<span class="avatar-toggle-desc" id="avatar-choose-desc">' + (avatarChoose ? '학생이 입장할 때 캐릭터 80종·악세서리 80종·코스튬 80종을 직접 골라 꾸며요' : '입장하면 랜덤 배정 — 입장 화면에서 남자·여자·동물 칩으로 그룹만 고를 수 있어요') + '</span>' +
     '</div>' +
-    '<p class="helper">귀여운 2D 캐릭터 12종(토끼·고양이·시바견·곰·오리·펭귄·공룡·여우·판다·개구리·병아리·우주인) × 배경 링 10색 = 120가지! 대기실·순위표·시상식엔 전체 닉네임, 레이스 트랙에선 머리 위 2글자 배지로 보여요.</p>' +
+    '<p class="helper">4배 오일파스텔 스티커 아바타: 캐릭터 80종(남 20·여 20·동물 40) + 악세서리 80종 + 코스튬 80종 = <b>524,880</b>가지! 기본은 기본 옷 착용이고, 대기실·순위표·시상식엔 전체 닉네임, 레이스 트랙에선 머리 위 2글자 배지로 보여요.</p>' +
     '</div>' +
     '</div>';
 }

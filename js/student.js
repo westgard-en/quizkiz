@@ -2,7 +2,7 @@
    Quizkiz (퀴즈키즈) · js/student.js  (v1.8.2 모듈 분리 · app.js에서 그대로 옮김)
    ───────────────────────────────────────────────────────────────────
    · 학생 입장 · 아바타 빌더 · 실시간 풀이 · 답안 초안 · 피드백/최종
-   · PIN+닉네임 입장 · 2D 캐릭터 아바타 고르기(12종×10색) · 입장 직전 방 확인
+   · PIN+닉네임 입장 · 4배 오일파스텔 아바타(80/80/80, 남·여·동물 3칩 + 꾸미기) · 입장 직전 방 확인
    · 학생 문제 화면(설명/풀이/정답 공개/피드백/최종) · 내 순위 칩 · 미니게임 셸(카운트다운)
    · 유형별 답안 초안(draft) & 제출 · 발표형(present) 제외 규칙은 solo-and-choices.js의 buildSoloQuestions
    · 불러오는 순서 (index.html): utils → audio → quiz-data → firebase-sync → library →
@@ -116,69 +116,152 @@ function scheduleJoinRoomProbe() {
 function updateJoinAvatarPanel() {
   const panel = $('#stu-avatar-panel');
   if (!panel) return;
-  const show = S.phase === 'join' && S.avatarChooseKnown && S.joinAvatarChoose === true;
+  // v2.4.0: 입장 화면에는 항상 「👦 남자 · 👧 여자 · 🐾 동물」 3칩(그룹 안 랜덤)을 보여 주고,
+  // 교사가 '아바타 직접 고르기 ON' 일 때만 캐릭터·악세서리·코스튬 꾸미기까지 펼쳐요.
+  const show = S.phase === 'join';
   panel.hidden = !show;
-  panel.dataset.avatarChoose = show ? 'on' : 'off';
+  panel.dataset.avatarChoose = S.joinAvatarChoose === true ? 'on' : 'off';
   if (show) renderJoinAvatarPanel();
   else panel.innerHTML = '';
 }
-/* ── v1.8.1: 학생 입장 화면 — 귀여운 2D 캐릭터 12종 × 배경 링 10색 고르기 ── */
+/* ── v2.4.0: 학생 입장 화면 — 3칩 그룹 + 랜덤 + 꾸미기(캐릭터 80 · 악세서리 80 · 코스튬 80) ── */
+let joinAccCat = 'all';
+function joinAvatarGroupOf(mod, av) {
+  if (!mod || !mod.isV2(av)) return '';
+  return mod.groupOfChar(mod.v2Parts(av).char);
+}
 function renderJoinAvatarPanel() {
   const panel = $('#stu-avatar-panel');
   if (!panel) return;
   const mod = AV();
   if (!mod) { panel.hidden = true; return; }
   if (!S.avatarDraft) S.avatarDraft = loadSavedAvatar() || mod.randomAvatar();
-  const av = mod.normalizeAvatar(S.avatarDraft);
+  let av = mod.normalizeAvatar(S.avatarDraft);
+  if (!mod.isV2(av)) av = mod.randomAvatar(); // 옛 v1 저장값은 새 80종 아바타로 새로 시작
   S.avatarDraft = av;
-  let chars = '';
-  for (let i = 0; i < mod.CHARS.length; i++) {
-    const c = mod.CHARS[i];
-    const tmp = Object.assign({}, av); tmp.f = i;
-    const on = Number(av.f) === i;
-    chars += '<button type="button" class="av-opt av-char' + (on ? ' on' : '') + '" data-av-part="f" data-av-idx="' + i + '" data-char-id="' + c.id + '" aria-label="' + esc(c.name) + ' 캐릭터" aria-pressed="' + (on ? 'true' : 'false') + '" title="' + esc(c.name) + '">' +
-      '<span class="av-opt-av">' + mod.svg(tmp) + '</span>' +
-      '<span class="av-opt-name">' + esc(c.name) + '</span></button>';
+  const p = mod.v2Parts(av);
+  const group = mod.groupOfChar(p.char);
+  const decorate = S.joinAvatarChoose === true;
+
+  let groups = '';
+  for (let i = 0; i < mod.groups.length; i++) {
+    const g = mod.groups[i];
+    const on = group === g.id;
+    groups += '<button type="button" class="av-group-chip' + (on ? ' on' : '') + '" data-av-group="' + esc(g.id) + '" aria-pressed="' + (on ? 'true' : 'false') + '" title="' + esc(g.name) + ' 무리에서 랜덤 뽑기">' +
+      '<span class="av-group-ico" aria-hidden="true">' + esc(g.icon) + '</span><b>' + esc(g.name) + '</b><small>' + g.chars.length + '종</small></button>';
   }
-  let colors = '';
-  for (let i = 0; i < mod.COLORS.length; i++) {
-    const col = mod.COLORS[i];
-    const on = Number(av.c) === i;
-    colors += '<button type="button" class="av-color' + (on ? ' on' : '') + '" data-av-part="c" data-av-idx="' + i + '" data-color-id="' + col.id + '" aria-label="배경 링 ' + esc(col.name) + '" aria-pressed="' + (on ? 'true' : 'false') + '" title="' + esc(col.name) + '" style="background:' + col.bg + ';box-shadow:inset 0 0 0 4px ' + col.ring + '"></button>';
+
+  let decorateHtml = '';
+  if (decorate) {
+    let chars = '';
+    const list = mod.charsOfGroup(group);
+    for (let i = 0; i < list.length; i++) {
+      const cid = list[i];
+      const c = mod.manifest.char[cid];
+      if (!c) continue;
+      const on = cid === p.char;
+      chars += '<button type="button" class="av-pick av-pick-char' + (on ? ' on' : '') + '" data-av-char="' + esc(cid) + '" aria-pressed="' + (on ? 'true' : 'false') + '" title="' + esc(c.name) + '" aria-label="' + esc(c.name) + '">' +
+        '<span class="av-pick-av">' + mod.html(mod.v2Build(cid, '', ''), { size: 46 }) + '</span></button>';
+    }
+
+    let cats = '<button type="button" class="av-cat' + (joinAccCat === 'all' ? ' on' : '') + '" data-av-acccat="all">전체</button>';
+    for (let i = 0; i < mod.categories.length; i++) {
+      const k = mod.categories[i];
+      cats += '<button type="button" class="av-cat' + (joinAccCat === k.id ? ' on' : '') + '" data-av-acccat="' + esc(k.id) + '">' + esc(k.name) + '</button>';
+    }
+    let accs = '<button type="button" class="av-pick av-pick-none' + (!p.acc ? ' on' : '') + '" data-av-acc="none" aria-pressed="' + (!p.acc ? 'true' : 'false') + '" title="악세서리 없음"><span class="av-pick-none-ico" aria-hidden="true">🚫</span><span class="av-pick-name">없음</span></button>';
+    for (let i = 0; i < mod.allAccs.length; i++) {
+      const aid = mod.allAccs[i];
+      const a = mod.manifest.acc[aid];
+      if (!a) continue;
+      if (joinAccCat !== 'all' && a.category !== joinAccCat) continue;
+      const on = p.acc === aid;
+      accs += '<button type="button" class="av-pick' + (on ? ' on' : '') + '" data-av-acc="' + esc(aid) + '" aria-pressed="' + (on ? 'true' : 'false') + '" title="' + esc(a.name) + '">' +
+        '<img class="av-pick-img" src="' + esc(mod.assetUrl('acc', aid)) + '" alt="" loading="lazy" draggable="false"><span class="av-pick-name">' + esc(a.name) + '</span></button>';
+    }
+
+    let cos = '<button type="button" class="av-pick av-pick-none' + (!p.cos ? ' on' : '') + '" data-av-cos="none" aria-pressed="' + (!p.cos ? 'true' : 'false') + '" title="기본 옷 착용"><span class="av-pick-none-ico" aria-hidden="true">👕</span><span class="av-pick-name">없음</span></button>';
+    for (let i = 0; i < mod.allCostumes.length; i++) {
+      const cid2 = mod.allCostumes[i];
+      const c2 = mod.manifest.costume[cid2];
+      if (!c2) continue;
+      const on = p.cos === cid2;
+      cos += '<button type="button" class="av-pick' + (on ? ' on' : '') + '" data-av-cos="' + esc(cid2) + '" aria-pressed="' + (on ? 'true' : 'false') + '" title="' + esc(c2.name) + '">' +
+        '<img class="av-pick-img" src="' + esc(mod.assetUrl('costume', cid2)) + '" alt="" loading="lazy" draggable="false"><span class="av-pick-name">' + esc(c2.name) + '</span></button>';
+    }
+
+    decorateHtml = '<div class="av-decor">' +
+      '<div class="av-section-label">캐릭터 ' + list.length + '종 <small>(' + ((group === 'boy' ? '남자' : group === 'girl' ? '여자' : '동물')) + ')</small></div>' +
+      '<div class="av-grid av-grid-char" id="av-chars" role="group" aria-label="캐릭터 고르기">' + chars + '</div>' +
+      '<div class="av-section-label">악세서리 80종</div>' +
+      '<div class="av-cats" id="av-acccats" role="group" aria-label="악세서리 분류">' + cats + '</div>' +
+      '<div class="av-grid av-grid-item" id="av-accs" role="group" aria-label="악세서리 고르기">' + accs + '</div>' +
+      '<div class="av-section-label">코스튬 80종 <small>(기본 옷 위에 덧입혀요)</small></div>' +
+      '<div class="av-grid av-grid-item" id="av-coss" role="group" aria-label="코스튬 고르기">' + cos + '</div>' +
+      '</div>';
   }
-  const chName = mod.CHARS[av.f] ? mod.CHARS[av.f].name : '';
-  const colName = mod.COLORS[av.c] ? mod.COLORS[av.c].name : '';
-  panel.innerHTML = '<div class="av-build-head"><b>🧸 내 캐릭터 아바타 고르기</b>' +
-    '<button type="button" class="btn primary sm" id="av-random">🎲 랜덤</button></div>' +
+
+  const tf = decorate
+    ? '<p class="helper">캐릭터 80 × 악세서리 81 × 코스튬 81 = <b>524,880</b>가지 조합! 기본은 <b>기본 옷 착용</b>이에요. 안 고르고 그냥 입장해도 고른 그룹 안에서 랜덤으로 정해져요.</p>'
+    : '<p class="helper">칩을 누르면 그 무리(남자·여자·동물) 안에서 랜덤으로 뽑아요. 그냥 입장해도 랜덤으로 정해져요.</p>';
+  panel.innerHTML = '<div class="av-build-head"><b>🧸 내 아바타</b>' +
+    '<button type="button" class="btn primary sm" id="av-random">🎲 다시 뽑기</button></div>' +
     '<div class="av-build-body">' +
-    '<div class="av-preview" id="av-preview">' + mod.html(av, { size: 92 }) + '<span class="av-preview-name" id="av-preview-name">' + esc(chName) + ' · ' + esc(colName) + '</span></div>' +
+    '<div class="av-preview" id="av-preview">' + mod.html(av, { size: 96 }) + '<span class="av-preview-name" id="av-preview-name">' + esc(mod.displayName(av)) + '</span></div>' +
     '<div class="av-parts">' +
-    '<div class="av-section-label">캐릭터 12종</div>' +
-    '<div class="av-chars" id="av-chars" role="group" aria-label="캐릭터 고르기">' + chars + '</div>' +
-    '<div class="av-section-label">배경 링 10색</div>' +
-    '<div class="av-colors" id="av-colors" role="group" aria-label="배경 링 색 고르기">' + colors + '</div>' +
-    '<p class="helper">캐릭터 12 × 배경 링 10색 = 120가지! 그냥 입장해도 랜덤으로 정해져요.</p>' +
+    '<div class="av-group-chips" id="av-groups" role="group" aria-label="아바타 그룹 고르기">' + groups + '</div>' +
+    tf +
     '</div>' +
-    '</div>';
+    '</div>' + decorateHtml;
 }
 function onAvatarBuilderClick(e) {
   const root = e.target.closest('#stu-avatar-panel');
   if (!root) return false;
   const mod = AV();
   if (!mod) return true;
+  const cur = mod.normalizeAvatar(S.avatarDraft || mod.randomAvatar());
+  const p = mod.isV2(cur) ? mod.v2Parts(cur) : { char: mod.randomCharId(), cos: '', acc: '' };
+  const group = mod.groupOfChar(p.char);
   if (e.target.closest('#av-random')) {
-    S.avatarDraft = mod.randomAvatar();
+    S.avatarDraft = (S.joinAvatarChoose === true) ? mod.randomFullAvatar(null, group) : mod.randomAvatar(null, group);
     renderJoinAvatarPanel();
     audio.sfx('pop');
     return true;
   }
-  const opt = e.target.closest('[data-av-part]');
-  if (opt) {
-    const part = opt.dataset.avPart;
-    const idx = Number(opt.dataset.avIdx);
-    const av = mod.normalizeAvatar(S.avatarDraft || mod.randomAvatar());
-    if (part === 'f' || part === 'c') av[part] = idx;
-    S.avatarDraft = av;
+  const gBtn = e.target.closest('[data-av-group]');
+  if (gBtn) {
+    const g = gBtn.dataset.avGroup;
+    S.avatarDraft = mod.v2Build(mod.randomCharId(g), p.cos, p.acc);
+    renderJoinAvatarPanel();
+    audio.sfx('pop');
+    return true;
+  }
+  const cBtn = e.target.closest('[data-av-char]');
+  if (cBtn) {
+    S.avatarDraft = mod.v2Build(cBtn.dataset.avChar, p.cos, p.acc);
+    renderJoinAvatarPanel();
+    audio.sfx('pop');
+    return true;
+  }
+  const aBtn = e.target.closest('[data-av-acc]');
+  if (aBtn) {
+    const v = aBtn.dataset.avAcc;
+    S.avatarDraft = mod.v2Build(p.char, p.cos, v === 'none' ? '' : v);
+    renderJoinAvatarPanel();
+    audio.sfx('pop');
+    return true;
+  }
+  const bBtn = e.target.closest('[data-av-cos]');
+  if (bBtn) {
+    const v = bBtn.dataset.avCos;
+    S.avatarDraft = mod.v2Build(p.char, v === 'none' ? '' : v, p.acc);
+    renderJoinAvatarPanel();
+    audio.sfx('pop');
+    return true;
+  }
+  const catBtn = e.target.closest('[data-av-acccat]');
+  if (catBtn) {
+    joinAccCat = catBtn.dataset.avAcccat || 'all';
     renderJoinAvatarPanel();
     audio.sfx('pop');
     return true;
@@ -213,7 +296,10 @@ async function joinStudent() {
   } else if (chooseOn && S.avatarDraft) {
     avatar = normalizePlayerAvatar(S.avatarDraft);
   } else {
-    avatar = randomPlayerAvatar();
+    // v2.4.0: 교사가 자동 랜덤(OFF)일 때도 학생이 고른 3칩 그룹 안에서 기본 옷 차림으로 랜덤 배정
+    const avMod = AV();
+    const grp = avMod ? joinAvatarGroupOf(avMod, avMod.normalizeAvatar(S.avatarDraft || avMod.randomAvatar())) : '';
+    avatar = (avMod && avMod.randomAvatar) ? avMod.randomAvatar(null, grp) : randomPlayerAvatar();
   }
   try {
     if (saved && saved.pin === pin && saved.playerId && players[saved.playerId]) {

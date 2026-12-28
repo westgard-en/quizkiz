@@ -1724,7 +1724,7 @@ body[data-screen="teacher"]:has(#teacher-root.has-team-board) #toast-root { bott
 /* 2) 발표 도우미 — click 이벤트로 동작 (touch-action: manipulation) */
 .present-helper { touch-action: manipulation; }
 
-/* 3) 귀여운 2D 캐릭터 아바타 12종 × 배경 링 10색 (avatars.js v1.8.1) */
+/* 3) 귀여운 2D 캐릭터 아바타 12종 × 배경 링 10색 (avatars.js v1.8.1 레거시) */
 .qa { position: relative; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; line-height: 0; vertical-align: middle; }
 .qa-disc { border-radius: 50%; overflow: hidden; display: flex; align-items: center; justify-content: center; box-sizing: border-box; background: #fff; }
 .qa-img { width: 88%; height: 88%; object-fit: contain; display: block; pointer-events: none; user-select: none; -webkit-user-drag: none; }
@@ -1740,35 +1740,60 @@ body[data-screen="teacher"]:has(#teacher-root.has-team-board) #toast-root { bott
 .player-chip .qa { margin-right: 2px; }
 .td-name .qa { vertical-align: middle; }
 
-/* 학생 입장 화면 — 캐릭터 12종 · 배경 링 10색 고르기 */
+/* 3-b) v2.4.0 4배 오일파스텔 아바타 80/80/80 — 3층 레이어 합성(뒤·캐릭터·코스튬·악세서리/효과) */
+.qa.qa-v2 { display: inline-block; position: relative; overflow: visible; }
+.qa-v2 .qa-v2-bg {
+  position: absolute; left: 5%; top: 7%; width: 90%; height: 86%;
+  border-radius: 50%; box-sizing: border-box; display: block; z-index: 0;
+}
+.qa-v2 .qa-v2-layer {
+  position: absolute; height: auto; max-width: none; display: block;
+  pointer-events: none; user-select: none; -webkit-user-drag: none;
+}
+.qa-v2 .qa-badge { z-index: 9; }
+
+/* 학생 입장 화면 — 3칩 그룹 + 꾸미기 (v2.4.0) */
 .avatar-panel {
   margin: 6px 0 2px; padding: 12px; border-radius: 16px;
   border: 2px solid #cfd3ff; background: #f6f8ff; text-align: left;
 }
 .av-build-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; font-size: 14.5px; }
 .av-build-body { display: flex; gap: 12px; align-items: flex-start; }
-.av-preview { flex: 0 0 auto; padding: 8px 10px; border-radius: 16px; background: #fff; box-shadow: var(--shadow-sm); display: flex; flex-direction: column; align-items: center; gap: 6px; }
-.av-preview-name { font-size: 12px; font-weight: 900; color: var(--ink-2); white-space: nowrap; }
+.av-preview { flex: 0 0 auto; padding: 8px 10px; border-radius: 16px; background: #fff; box-shadow: var(--shadow-sm); display: flex; flex-direction: column; align-items: center; gap: 6px; max-width: 200px; }
+.av-preview-name { font-size: 12px; font-weight: 900; color: var(--ink-2); text-align: center; line-height: 1.25; word-break: keep-all; }
 .av-parts { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 7px; }
-.av-section-label { font-size: 11.5px; font-weight: 900; color: var(--muted); }
-.av-chars { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }
-.av-opt {
-  display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 2px;
-  border-radius: 12px; border: 2px solid transparent; background: #fff; min-width: 0;
+.av-group-chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.av-group-chip {
+  flex: 1 1 96px; display: flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 48px; padding: 6px 10px; border-radius: 14px; border: 2px solid #cfd3ff;
+  background: #fff; font-weight: 900; font-size: 15px; color: var(--ink-2); cursor: pointer;
 }
-.av-opt.on { border-color: var(--primary); background: var(--primary-soft); box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.16); }
-.av-opt-av { width: 42px; height: 42px; display: block; }
-.av-opt-av .qa-disc { width: 100%; height: 100%; }
-.av-opt-name { font-size: 10.5px; font-weight: 800; color: var(--ink-2); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.av-colors { display: flex; flex-wrap: wrap; gap: 7px; padding: 2px; }
-.av-color { width: 34px; height: 34px; border-radius: 50%; border: 2px solid #fff; padding: 0; flex: 0 0 auto; cursor: pointer; }
-.av-color.on { outline: 3px solid var(--primary); outline-offset: 2px; transform: scale(1.06); }
+.av-group-chip small { font-size: 11px; font-weight: 800; color: var(--muted); }
+.av-group-chip .av-group-ico { font-size: 22px; line-height: 1; }
+.av-group-chip.on { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.16); }
+.av-decor { margin-top: 10px; padding-top: 10px; border-top: 2px dashed #d7dbff; display: flex; flex-direction: column; gap: 6px; }
+.av-section-label { font-size: 11.5px; font-weight: 900; color: var(--muted); }
+.av-section-label small { font-weight: 800; color: var(--muted); }
+.av-cats { display: flex; flex-wrap: wrap; gap: 5px; }
+.av-cat { padding: 4px 10px; border-radius: 999px; border: 1.5px solid #cfd3ff; background: #fff; font-weight: 900; font-size: 12px; color: var(--ink-2); cursor: pointer; }
+.av-cat.on { background: var(--primary); border-color: var(--primary); color: #fff; }
+.av-grid { display: grid; gap: 5px; overflow-y: auto; padding: 6px; border-radius: 12px; background: #fff; border: 1.5px solid #e3e6ff; scrollbar-width: thin; }
+.av-grid-char { grid-template-columns: repeat(10, minmax(0, 1fr)); max-height: 168px; }
+.av-grid-item { grid-template-columns: repeat(8, minmax(0, 1fr)); max-height: 178px; }
+.av-pick {
+  display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 3px 2px;
+  border-radius: 10px; border: 2px solid transparent; background: #fff; min-width: 0; cursor: pointer;
+}
+.av-pick.on { border-color: var(--primary); background: var(--primary-soft); box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.16); }
+.av-pick-av { width: 46px; height: 46px; display: block; }
+.av-pick-img { width: 100%; max-width: 46px; height: 40px; object-fit: contain; display: block; pointer-events: none; }
+.av-pick-name { font-size: 9.5px; font-weight: 800; color: var(--ink-2); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.av-pick-none .av-pick-none-ico { width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; font-size: 22px; }
 @media (max-width: 640px) {
   .av-build-body { flex-direction: column; align-items: stretch; }
   .av-preview { align-self: center; }
-  .av-chars { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .av-opt-av { width: 46px; height: 46px; }
-  .av-color { width: 32px; height: 32px; }
+  .av-grid-char { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .av-grid-item { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 }
 
 /* 4) 교사 대기실 v1.8 설정 카드 — 로봇 얼굴 + 아바타 직접 고르기 */
