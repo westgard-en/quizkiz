@@ -196,7 +196,7 @@ function startSpikeGame(room, meta, q, qIndex, key) {
   const root = $('#student-root');
   if (!root) return;
   const mode = spikeMiniModeFor(meta);
-  if (!window.__qkNoMiniBanner) miniBanner('다음 게임: 아바타 대쉬! 가시를 점프로 피하세요!');
+  if (!window.__qkNoMiniBanner) miniBanner('다음 게임: 가시를 피해서! 가시를 점프로 피하세요!');
   const doubled = meta.freePersonal ? false : !!raceV18RoundReward(room, qIndex, 'coin')[S.playerId];
   // v2.3.0: 적응형 난이도 — 상위 랭킹 학생은 속도·밀도 배율(1.15~1.25, 상한 1.25)
   const diffMult = meta.freePersonal ? clamp(Number(meta.diff) || 1, 1, 1.25) : 1;

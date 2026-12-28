@@ -68,7 +68,7 @@ async function chaseMaybeReshuffle(room, nextIdx) {
   catch (e) { console.warn('문제 순서 재섞기 실패', e); return false; }
 }
 
-/* 로봇 가속도 — 라운드 ↑ · 게임 경과시간 ↑ → 더 빠르게 */
+/* v2.5.0: 로봇 속도 — 모든 라운드·경과시간에 같은 고정 배율(CHASE_ACCEL) */
 const CHASE_ACCEL = 0.86; // v2.5.0: 모든 라운드·경과시간에 같은 속도
 function chaseRobotAccel() {
   return CHASE_ACCEL;
