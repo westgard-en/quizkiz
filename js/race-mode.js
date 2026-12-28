@@ -498,6 +498,7 @@ function teacherRaceBoardInnerHTML(room) {
     '<span class="rc-progress-runner" id="rc-progress-runner" style="left:' + pct + '%">🏃</span><span class="rc-progress-flag">🏁</span></div>' +
     '<span class="rc-mini-chip" id="rc-mini-chip"' + (isMini ? '' : ' hidden') + '>' + esc(miniName) + '</span>' +
     '<span class="rc-timer">⏱ <b data-rc-timer>' + rcFmtClock(remainMs) + '</b></span>' +
+    '<button type="button" class="btn ghost sm" id="btn-rc-end">게임 끝내기</button>' +
     '</div>' +
     '<div class="rc-scene' + (robotPos >= 80 ? ' rc-danger' : '') + '" id="rc-scene">' +
     '<div class="rc-sky" aria-hidden="true">' + bunting + confetti +
@@ -562,6 +563,8 @@ function updateChaseClockUI(room, now) {
   const rp = chaseRobotPos(room, now);
   const robot = $('#rc-robot'); if (robot) robot.style.left = (3 + rp * 0.70).toFixed(2) + '%';
   const scene = $('#rc-scene'); if (scene) scene.classList.toggle('rc-danger', rp >= 80);
+  const failScene = $('#rc-scene');
+  if (failScene) failScene.classList.toggle('rc-fail', !meta.roundFlashOk && !!meta.roundFlashAt && now - meta.roundFlashAt < 2000);
   const flash = $('#rc-flash');
   if (flash) {
     const fa = Number(meta.roundFlashAt) || 0;
@@ -584,7 +587,18 @@ function chaseTimeUpOrRoundEnd(room, now) {
   if (meta.state === 'podium') return true;
   if (Number(meta.gameEndsAt) && now >= Number(meta.gameEndsAt)) { finishChaseGame(); return true; }
   if (Number(meta.roundEndsAt) && now >= Number(meta.roundEndsAt)) { chaseEndRound(now); return true; }
+  if (chaseContact(meta, now)) { chaseEndRound(now, true); return true; }
   return false;
+}
+// 화면에서 로봇 오른쪽 끝이 꼴찌의 왼쪽 끝에 닿는 순간 (라운드 시작 3초는 보호)
+function chaseContact(meta, now) {
+  const robot = $('#rc-robot');
+  if (!robot || meta.state === 'podium' || now - (Number(meta.roundStartedAt) || now) < 3000) return false;
+  const front = robot.getBoundingClientRect().right;
+  return front > 0 && $$('.rc-runner:not(.finished)').some(function (el) {
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && front >= r.left;
+  });
 }
 async function finishChaseGame() {
   const room = T.room;
@@ -596,7 +610,7 @@ async function finishChaseGame() {
   T.busy = false;
 }
 /* 라운드 종료 — 잡힌 친구가 있으면 전원 같은 라운드 다시 도전, 모두 도망쳤으면 다음 라운드 (로봇 가속) */
-async function chaseEndRound(now) {
+async function chaseEndRound(now, contact) {
   const room = T.room;
   if (!room || !room.meta || T.busy || T.roundBusy) return;
   if (room.meta.state === 'podium') return;
@@ -609,7 +623,7 @@ async function chaseEndRound(now) {
     const totalMs = Math.max(1, (Number(meta.gameEndsAt) || now) - (Number(meta.gameStartedAt) || now));
     const roundDur = Math.round(totalMs / roundCount);
     const nextBaseQ = (Number(meta.qIndex) || 0) + 1;
-    const ok = verdict.ok;
+    const ok = !contact && verdict.ok;
     const nextRound = ok ? Math.min(roundCount, round + 1) : round;
     const roundEndAt = Math.min(Number(meta.gameEndsAt) || (now + roundDur), now + roundDur);
     T.lastTickSec = null; T.autoRevealKey = null;

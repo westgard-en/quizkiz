@@ -199,7 +199,7 @@ function startSpikeGame(room, meta, q, qIndex, key) {
   if (!root) return;
   const mode = spikeMiniModeFor(meta);
   if (mode.key === 'mole') { startMoleGame(room, meta, key); return; }
-  miniBanner('가시를 점프로 피하세요!');
+  miniBanner('다음 게임: 아바타 대쉬! 가시를 점프로 피하세요!');
   const doubled = !!raceV18RoundReward(room, qIndex, 'coin')[S.playerId];
   const startAt = Number(meta.miniStartedAt) || Date.now();
   const arrowBtns = mode.key === 'arrow'

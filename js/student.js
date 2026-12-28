@@ -1139,6 +1139,8 @@ async function submitStudentAnswer(payload) {
     }
     await adapter.set(S.pin, 'answers/' + qIndex + '/' + S.playerId, data);
     audio.sfx('pop');
+    const fq = quizQuestionAt(room, qIndex);
+    if (fq) answerFlash(gradeAnswer(fq, data));
   } catch (e) {
     console.error(e);
     toast('답을 보내지 못했어요. 다시 눌러 주세요.');

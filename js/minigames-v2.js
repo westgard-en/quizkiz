@@ -6,7 +6,7 @@ function miniBanner(text) {
   const el = document.createElement('div');
   el.className = 'mg-banner'; el.textContent = text;
   document.body.appendChild(el);
-  setTimeout(function () { el.remove(); }, 1000);
+  setTimeout(function () { el.remove(); }, 1500);
 }
 function startPoopGame(room, meta, q, qIndex, key) {
   const root = $('#student-root');
@@ -15,7 +15,7 @@ function startPoopGame(room, meta, q, qIndex, key) {
     '<div class="dd-stage" id="dd-stage"><div class="dd-robot">' + rcRobotSVG() + '</div><div class="dd-me" id="dd-me">' + avatarBadgeHTML(S.avatar, S.avatar ? '' : S.name, 52) + '</div><b class="dd-info" id="dd-info"></b></div>' +
     '<div class="dd-btns"><button type="button" data-dd="-1">◀</button><button type="button" data-dd="1">▶</button></div>');
   startMiniCountdown(room, key);
-  miniBanner('방향키로 똥을 피해요!');
+  miniBanner('다음 게임: 똥피하기! 방향키로 똥을 피해요!');
   const stage = $('#dd-stage'), me = $('#dd-me'), info = $('#dd-info'), robot = stage.querySelector('.dd-robot');
   const startAt = Number(meta.miniStartedAt) || Date.now(), endAt = startAt + LASER_TOTAL_MS;
   const g = { key: key, x: 50, dir: 0, hit: 0, dodged: 3, done: false, raf: 0,
@@ -49,7 +49,7 @@ function startPoopGame(room, meta, q, qIndex, key) {
     me.style.left = g.x + '%';
     robot.style.left = (50 + Math.sin(now / 500) * 35) + '%';
     stage.dataset.sky = p < 0.34 ? 'morning' : (p < 0.67 ? 'sunset' : 'night');
-    if (t > 1000 && now > next /* 배너 직후 바로 첫 똥 */) {
+    if (t > 1500 && now > next /* 배너 직후 바로 첫 똥 */) {
       next = now + 520 - 320 * p;
       const r = Math.random();
       const type = r < 0.06 ? 'gold' : (r < 0.11 ? 'rainbow' : (r < 0.15 ? 'umbrella' : 'poop'));
@@ -86,7 +86,7 @@ function startMoleGame(room, meta, key) {
   const doubled = !!raceV18RoundReward(room, Number(meta.miniQ) || 0, 'coin')[S.playerId];
   root.innerHTML = miniShellHTML(room, 'coin', '<b class="mole-score">🪙 <span id="mole-score">0</span></b><div class="mole-grid">' + ('<button type="button" aria-label="구멍">' + MOLE_SVG + '</button>').repeat(9) + '</div>');
   startMiniCountdown(room, key);
-  miniBanner('두더지를 잡으세요!');
+  miniBanner('다음 게임: 두더지 팡팡! 두더지를 잡으세요!');
   const holes = $$('.mole-grid button'), endAt = (Number(meta.miniStartedAt) || Date.now()) + COIN_RUNNER_MS;
   const g = { key: key, mode: MOLE_MODE, collected: 0, combo: 0, doubled: doubled, stunned: false, done: false, raf: 0, prompts: [] };
   S.spikeGame = g;
@@ -122,7 +122,7 @@ function startMoleGame(room, meta, key) {
     if (holes.filter(function (h) { return h.className; }).length < 2) spawn();
     later(tick, 250 + Math.random() * 300);
   };
-  later(tick, 1000);
+  later(tick, 1500);
   const end = setTimeout(function () { if (!g.done) finishSpikeGame(); }, Math.max(0, endAt - Date.now()));
   g.cleanup = function () { timers.forEach(clearTimeout); clearTimeout(end); holes.forEach(hide); };
 }
