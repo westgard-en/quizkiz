@@ -14,7 +14,7 @@
 
 
 /* ───────────────────────── 상수 & 유틸 ───────────────────────── */
-const APP_VERSION = '2.4.0'; // Quizkiz v2.4.0
+const APP_VERSION = '2.4.1'; // Quizkiz v2.4.1
 const QUIZ_KEY = 'quizkiz.quiz.v1';
 const LIBRARY_KEY = 'quizkiz.library.v1';
 const LIBRARY_FAV_KEY = 'quizkiz.library.favorites.v1'; // v1.5: ★ 즐겨찾기 (퀴즈 ID 목록)
@@ -391,11 +391,12 @@ function randomPlayerAvatar() {
   const mod = AV();
   return mod ? mod.randomAvatar() : null;
 }
-// 아바타 + 머리 위 2글자 배지 (레이스 트랙용). 아바타가 없으면 동그라미로 폴백
+// 아바타 + 머리 위 2글자 배지 (레이스 트랙·미니게임용). 아바타가 없으면 동그라미로 폴백
+// v2.4.1: name 이 비었을 때 '?' 배지가 끼지 않게 badge 를 아예 넣지 않아요
 function avatarBadgeHTML(avatar, name, size) {
   const mod = AV();
   const sz = Number(size) || 40;
-  if (mod && avatar) return mod.html(avatar, { size: sz, badge: avatarShort(name) });
+  if (mod && avatar) return mod.html(avatar, { size: sz, badge: name ? avatarShort(name) : '' });
   return '<span class="avatar-fallback" style="width:' + sz + 'px;height:' + sz + 'px;background:' + avatarColor(name) + '">' + esc(avatarShort(name)) + '</span>';
 }
 // 아바타 + 전체 닉네임 (대기실·순위표·시상식용)

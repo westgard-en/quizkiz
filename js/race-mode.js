@@ -455,8 +455,13 @@ function rcRunnersHTML(room, rows) {
   const ids = Object.keys(room.players || {});
   const n = ids.length;
   if (!n) return '<div class="rc-empty">아직 입장한 친구가 없어요.<br>친구들이 입장하면 트랙 위에 달려 나와요!</div>';
-  const rowsN = clamp(Math.ceil(n / 4), 1, 5);
-  const avSize = n > 20 ? 46 : (n > 12 ? 54 : 64);
+  // v2.4.1: 전자칠판 달리기 아바타 약 2배(64→약 120) — 화면 높이와 줄 수에 맞춰 트랙에 안 넘치게 자동 조절
+  const rowsN = clamp(Math.ceil(n / 4), 1, 4);
+  const vh = Math.max(420, Number(window.innerHeight) || 768);
+  const trackH = Math.max(300, Math.min(820, vh - 84 - 70)) * 0.72; // .rc-track 높이(72%) 어림값
+  const rowGap = rowsN > 1 ? (trackH * 0.76) / (rowsN - 1) : trackH;
+  const avMax = n > 20 ? 96 : (n > 12 ? 110 : 128);
+  const avSize = clamp(Math.round(Math.min(rowGap - 30, avMax)), 60, 128);
   const byId = {};
   (rows || []).forEach(function (p) { byId[p.id] = p; });
   const robotPos = chaseRobotPos(room, Date.now());
@@ -464,10 +469,15 @@ function rcRunnersHTML(room, rows) {
     const p = byId[pid] || { id: pid, name: '친구', pos: 0, avatar: null };
     const pos = clamp(Number(p.pos) || 0, 0, 100);
     const row = i % rowsN;
-    const top = rowsN === 1 ? 44 : (8 + row * (78 / (rowsN - 1)));
+    const top = rowsN === 1 ? 50 : (12 + row * (76 / (rowsN - 1)));
     const x = 22 + pos * 0.70; // 22%(로봇 바로 앞) ~ 92%(결승선 앞)
     const danger = !p.finished && pos < robotPos;
-    return '<div class="rc-runner' + (danger ? ' danger' : '') + (p.finished ? ' finished' : '') + '" data-rc-pid="' + esc(pid) + '" data-rc-pos="' + Math.round(pos) + '" style="left:' + x.toFixed(2) + '%;top:' + top.toFixed(1) + '%;--rc-av:' + avSize + 'px">' +
+    // v2.4.1: 달리기 모션 — 학생마다 박자가 다르게 (pid 해시로 animation-delay·duration)
+    let hv = 0;
+    for (let k = 0; k < pid.length; k++) hv = (hv * 31 + pid.charCodeAt(k)) % 997;
+    const delay = ((-(hv % 60)) / 100).toFixed(2);
+    const dur = (0.46 + (hv % 9) * 0.02).toFixed(2);
+    return '<div class="rc-runner' + (danger ? ' danger' : '') + (p.finished ? ' finished' : '') + '" data-rc-pid="' + esc(pid) + '" data-rc-pos="' + Math.round(pos) + '" style="left:' + x.toFixed(2) + '%;top:' + top.toFixed(1) + '%;--rc-av:' + avSize + 'px;--rc-delay:' + delay + 's;--rc-dur:' + dur + 's">' +
       '<span class="rc-name">' + esc(p.name || '친구') + '</span>' +
       '<span class="rc-av">' + avatarBadgeHTML(p.avatar, p.avatar ? '' : p.name, avSize) + '</span>' +
       '</div>';

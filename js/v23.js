@@ -20,6 +20,9 @@
 
 const RF_FLASH_MS = 1000;      // 답 제출 → 다음 문제까지 (0.8~1.1초)
 const RF_PREVIEW_MS = 1500;    // 미니게임 예고 카드
+const RF_MINI_MS = 8000;       // v2.4.1: 개인 미니게임 길이(똥피하기·아바타 대쉬·두더지 모두 8초) — 예전엔 이 상수가 없어서 예고 카드 뒤에 ReferenceError 로 멈췄어요!
+const RF_MINI_GRACE_MS = 4000; // v2.4.1: 미니게임 종료 시각이 지나도 안 끝나면 강제로 다음 문제로
+const RF_STALL_MS = 1500;      // v2.4.1: 타이머가 사라진 채 멈춘 단계를 복구하기까지 기다리는 시간
 const RF_DONE_MS = 1300;       // 미니게임 결과 → 다음 문제
 const RF_MINI_STREAK = 2;      // 연속 정답 2번이면 미니게임
 const RF_MINI_EVERY = 3;       // 다 틀려도 3문제째면 미니게임
@@ -167,6 +170,7 @@ function raceFreeStartQuestion(room) {
   if (!rf) return;
   if (rf.timerId) { clearInterval(rf.timerId); rf.timerId = null; }
   if (rf.pendingTimer) { clearTimeout(rf.pendingTimer); rf.pendingTimer = null; }
+  rf.stallAt = 0;
   stopStudentTimer();
   const meta = (room && room.meta) || {};
   if (Number(meta.gameEndsAt) && Date.now() >= Number(meta.gameEndsAt)) { rf.phase = 'idle'; return; }
@@ -179,15 +183,39 @@ function raceFreeStartQuestion(room) {
   rf.lastTickSec = null;
   const root = $('#student-root');
   if (!root) return;
-  root.innerHTML = raceFreeQuestionHTML(room, q, rf.qIdx);
-  bindBrokenImages(root);
-  drawMatchLines(root);
-  updateTimerUI(root, rf.qEndsAt - Date.now(), (q.timeLimit || 30) * 1000);
+  try {
+    root.innerHTML = raceFreeQuestionHTML(room, q, rf.qIdx);
+    bindBrokenImages(root);
+    drawMatchLines(root);
+    updateTimerUI(root, rf.qEndsAt - Date.now(), (q.timeLimit || 30) * 1000);
+    rf.renderFails = 0;
+  } catch (e) {
+    // v2.4.1: 문제 화면을 못 그려도 멈추지 않게 — 잠시 뒤 다음 문제로 (5번 넘게 실패하면 잠시 멈춤)
+    console.warn('자유 속도 문제 화면 오류', e);
+    rf.renderFails = (Number(rf.renderFails) || 0) + 1;
+    if (rf.renderFails > 5) { rf.phase = 'idle'; return; }
+    rf.pendingTimer = setTimeout(function () {
+      rf.pendingTimer = null;
+      if (S.raceFree !== rf || !isRaceFreeActive()) return;
+      rf.qIdx += 1;
+      raceFreeStartQuestion(S.room);
+    }, 600);
+    return;
+  }
   rf.timerId = setInterval(raceFreeTick, 100);
   audio.sfx('pop');
 }
 
 function raceFreeTick() {
+  try { raceFreeTickInner(); S.raceFree && (S.raceFree.tickErrs = 0); } catch (e) {
+    console.warn('자유 속도 틱 오류 — 복구합니다', e);
+    const rf = S.raceFree;
+    if (!rf) return;
+    rf.tickErrs = (Number(rf.tickErrs) || 0) + 1;
+    if (rf.phase === 'mini' || rf.tickErrs >= 3) raceFreeForceNext(rf, '틱 오류');
+  }
+}
+function raceFreeTickInner() {
   const rf = S.raceFree;
   if (!rf || !isRaceFreeActive()) {
     if (rf && rf.timerId) { clearInterval(rf.timerId); rf.timerId = null; }
@@ -307,11 +335,80 @@ function raceFreeFinishAnswer(payload, isTimeout, elapsed) {
   rf.pendingTimer = setTimeout(function () {
     rf.pendingTimer = null;
     if (S.raceFree !== rf || !isRaceFreeActive()) return;
-    const needMini = rf.streak >= RF_MINI_STREAK || rf.sinceMini >= RF_MINI_EVERY;
-    if (needMini) raceFreeStartMini(room, rf.qIdx);
-    else { rf.qIdx += 1; raceFreeStartQuestion(S.room); }
+    try {
+      const needMini = rf.streak >= RF_MINI_STREAK || rf.sinceMini >= RF_MINI_EVERY;
+      if (needMini) raceFreeStartMini(room, rf.qIdx);
+      else { rf.qIdx += 1; raceFreeStartQuestion(S.room); }
+    } catch (e) { raceFreeAbortMini(rf, e); }
   }, RF_FLASH_MS);
 }
+
+/* v2.4.1: 어떤 예외가 나도 멈추지 않게 — 미니게임을 건너뛰고 카운터를 비운 뒤 다음 문제로 */
+function raceFreeAbortMini(rf, err) {
+  if (!rf) rf = S.raceFree;
+  if (err) console.warn('개인 미니게임을 건너뛰고 다음 문제로 이어가요', err);
+  if (rf) {
+    if (rf.timerId) { try { clearInterval(rf.timerId); } catch (e) {} rf.timerId = null; }
+    if (rf.pendingTimer) { try { clearTimeout(rf.pendingTimer); } catch (e) {} rf.pendingTimer = null; }
+  }
+  try { if (typeof stopStudentMiniGames === 'function') stopStudentMiniGames(); } catch (e) {}
+  const pv = document.getElementById('rf-preview');
+  if (pv && pv.parentNode) pv.remove();
+  window.__qkNoMiniBanner = false;
+  if (!rf) return;
+  rf.streak = 0; rf.sinceMini = 0;
+  rf.stallAt = 0;
+  rf.phase = 'miniDone';
+  rf.qIdx += 1;
+  if (rf.pendingTimer) { try { clearTimeout(rf.pendingTimer); } catch (e) {} }
+  rf.pendingTimer = setTimeout(function () {
+    rf.pendingTimer = null;
+    if (S.raceFree !== rf || !isRaceFreeActive()) return;
+    raceFreeStartQuestion(S.room);
+  }, 150);
+}
+/* v2.4.1: 멈춘 단계를 강제로 넘겨 다음 문제로 되살려요 */
+function raceFreeForceNext(rf, why) {
+  if (!rf) return;
+  console.warn('자유 속도 진행 멈춤을 복구해요:', why || '');
+  if (rf.timerId) { try { clearInterval(rf.timerId); } catch (e) {} rf.timerId = null; }
+  if (rf.pendingTimer) { try { clearTimeout(rf.pendingTimer); } catch (e) {} rf.pendingTimer = null; }
+  if (rf.phase === 'mini' || rf.phase === 'preview') { try { if (typeof stopStudentMiniGames === 'function') stopStudentMiniGames(); } catch (e) {} }
+  const pv = document.getElementById('rf-preview');
+  if (pv && pv.parentNode) pv.remove();
+  window.__qkNoMiniBanner = false;
+  rf.streak = 0; rf.sinceMini = 0;
+  rf.stallAt = 0;
+  rf.qIdx += 1;
+  rf.phase = 'question';
+  if (S.raceFree === rf && isRaceFreeActive()) raceFreeStartQuestion(S.room);
+}
+/* v2.4.1: 0.5초마다 감시 — 타이머가 사라진 단계·끝나지 않는 미니게임을 다음 문제로 넘겨요 */
+function raceFreeWatchdog() {
+  const rf = S.raceFree;
+  if (!rf || !isRaceFreeActive()) return;
+  const now = Date.now();
+  if (rf.phase === 'question') {
+    rf.stallAt = 0;
+    if (!rf.timerId) { try { rf.timerId = setInterval(raceFreeTick, 100); } catch (e) {} }
+    return;
+  }
+  if (rf.phase === 'flash' || rf.phase === 'preview' || rf.phase === 'miniDone') {
+    if (rf.pendingTimer) { rf.stallAt = 0; return; }
+    if (!rf.stallAt) { rf.stallAt = now; return; }
+    if (now - rf.stallAt >= RF_STALL_MS) raceFreeForceNext(rf, rf.phase + ' 단계 타이머 없음');
+    return;
+  }
+  if (rf.phase === 'mini') {
+    rf.stallAt = 0;
+    if (!rf.timerId) { try { rf.timerId = setInterval(raceFreeTick, 100); } catch (e) {} }
+    const active = !!(S.spikeGame || S.laserGame);
+    if (S.miniDoneKey === rf.miniKey && !active) { raceFreeMiniFinished(); return; }
+    const end = Number(rf.miniEndsAt) || 0;
+    if (end && now > end + RF_MINI_GRACE_MS) raceFreeForceNext(rf, '미니게임이 끝나지 않음');
+  }
+}
+if (typeof setInterval === 'function') setInterval(raceFreeWatchdog, 500);
 
 /* ── 개인 미니게임 ── */
 function raceFreePickMini(rf) {
@@ -376,26 +473,29 @@ function raceFreeStartMini(room, afterQIdx) {
   rf.pendingTimer = setTimeout(function () {
     rf.pendingTimer = null;
     if (S.raceFree !== rf || !isRaceFreeActive()) return;
-    const cur = S.room || room;
-    if (Number(cur.meta && cur.meta.gameEndsAt) && Date.now() >= Number(cur.meta.gameEndsAt)) { rf.phase = 'idle'; return; }
-    if (!isRaceFreeRoom(cur)) return;
-    const now = Date.now();
-    const pmeta = {
-      state: 'minigame', miniKind: pick.miniKind, miniMode: pick.miniMode, miniKey: pick.key,
-      miniQ: afterQIdx, miniSeed: pick.seed, miniStartedAt: now, miniEndsAt: now + RF_MINI_MS,
-      diff: mult, freePersonal: true,
-    };
-    rf.phase = 'mini';
-    rf.miniEndsAt = pmeta.miniEndsAt;
-    S.miniDoneKey = null; S.miniLocal = null;
-    const fakeRoom = { meta: pmeta, players: cur.players, quiz: cur.quiz, mini: cur.mini };
-    const q = quizQuestionAt(cur, afterQIdx) || {};
-    window.__qkNoMiniBanner = true;
     try {
-      if (pick.miniKind === 'laser') startPoopGame(fakeRoom, pmeta, q, afterQIdx, pick.key);
-      else startSpikeGame(fakeRoom, pmeta, q, afterQIdx, pick.key);
-    } finally { window.__qkNoMiniBanner = false; }
-    rf.timerId = setInterval(raceFreeTick, 100);
+      const cur = S.room || room;
+      if (Number(cur.meta && cur.meta.gameEndsAt) && Date.now() >= Number(cur.meta.gameEndsAt)) { rf.phase = 'idle'; return; }
+      if (!isRaceFreeRoom(cur)) return;
+      const now = Date.now();
+      const pmeta = {
+        state: 'minigame', miniKind: pick.miniKind, miniMode: pick.miniMode, miniKey: pick.key,
+        miniQ: afterQIdx, miniSeed: pick.seed, miniStartedAt: now, miniEndsAt: now + RF_MINI_MS,
+        diff: mult, freePersonal: true,
+      };
+      rf.phase = 'mini';
+      rf.miniEndsAt = pmeta.miniEndsAt;
+      S.miniDoneKey = null; S.miniLocal = null;
+      const fakeRoom = { meta: pmeta, players: cur.players, quiz: cur.quiz, mini: cur.mini };
+      const q = quizQuestionAt(cur, afterQIdx) || {};
+      window.__qkNoMiniBanner = true;
+      try {
+        if (pick.miniKind === 'laser') startPoopGame(fakeRoom, pmeta, q, afterQIdx, pick.key);
+        else startSpikeGame(fakeRoom, pmeta, q, afterQIdx, pick.key);
+      } finally { window.__qkNoMiniBanner = false; }
+      if (!(S.laserGame || S.spikeGame)) throw new Error('미니게임 화면이 만들어지지 않았어요');
+      rf.timerId = setInterval(raceFreeTick, 100);
+    } catch (e) { raceFreeAbortMini(rf, e); }
   }, RF_PREVIEW_MS);
 }
 function raceFreeMiniFinished() {
@@ -416,7 +516,14 @@ function raceFreeMiniFinished() {
     rf.pendingTimer = null;
     if (S.raceFree !== rf || !isRaceFreeActive()) return;
     rf.qIdx += 1;
-    raceFreeStartQuestion(S.room);
+    try { raceFreeStartQuestion(S.room); }
+    catch (e) {
+      console.warn('자유 속도 다음 문제 시작 오류', e);
+      rf.pendingTimer = setTimeout(function () {
+        rf.pendingTimer = null;
+        if (S.raceFree === rf && isRaceFreeActive()) raceFreeStartQuestion(S.room);
+      }, 400);
+    }
   }, RF_DONE_MS);
 }
 

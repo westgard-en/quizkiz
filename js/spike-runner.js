@@ -229,6 +229,7 @@ function startSpikeGame(room, meta, q, qIndex, key) {
   const av = mod ? mod.normalizeAvatar(playerAvatarOf(room, S.playerId) || S.avatar) : null;
   const col = (av && mod && mod.colorOf) ? mod.colorOf(av) : { ring: '#fb7185', ringDark: '#c94459', bg: '#ffe6e2' };
   const avatarImg = new Image();
+  const avatarLayers = [];
   const seedBase = String(Number(meta.miniSeed) || 0) + '|' + mode.id + '|' + (S.playerId || '');
   const rnd = mulberry32(hashStr('sp19|' + seedBase));
   const durMs = Math.max(4000, ((Number(meta.miniEndsAt) || 0) - startAt) || COIN_RUNNER_MS);
@@ -241,7 +242,7 @@ function startSpikeGame(room, meta, q, qIndex, key) {
     speed: 0, scrollX: 0, animT: 0, elapsed: 0, lastTs: 0, lastCoinSfx: 0,
     level: null, coins: [], collected: 0, hearts: 3, prompts: [],
     stunned: false, stunAt: 0, stunReason: '', shake: 0, flash: 0, hitFlash: 0,
-    particles: [], floaters: [], avatarImg: avatarImg, avatarReady: false, avatarColor: col,
+    particles: [], floaters: [], avatarImg: avatarImg, avatarReady: false, avatarLayers: avatarLayers, avatarColor: col,
     doubled: doubled, done: false, raf: 0, cleanup: null, dustAcc: 0,
     arrowFlash: 0, arrowFlashKey: '', arrowFlashOk: true, diffMult: diffMult
   };
@@ -266,9 +267,25 @@ function startSpikeGame(room, meta, q, qIndex, key) {
     g.py = g.groundY - U * 1.25;
   }
   if (mod && mod.url && av) {
-    avatarImg.onload = function () { g.avatarReady = true; };
-    avatarImg.onerror = function () { g.avatarReady = false; };
-    avatarImg.src = mod.url(av);
+    // v2.4.1: 캐릭터 단독 webp 대신 3층 레이어(코스튬·악세서리 포함)를 그대로 캔버스에 그려요
+    const layers = (typeof mod.layoutLayers === 'function') ? mod.layoutLayers(av) : [];
+    if (layers.length && mod.v2Base) {
+      layers.forEach(function (L) {
+        const im = new Image();
+        const lay = { img: im, left: L.left, top: L.top, width: L.width, z: L.z, clip: L.clip || '', ready: false };
+        im.onload = function () {
+          lay.ready = true;
+          g.avatarReady = avatarLayers.every(function (x) { return x.ready; });
+        };
+        im.onerror = function () { g.avatarReady = false; };
+        im.src = mod.v2Base + L.file;
+        avatarLayers.push(lay);
+      });
+    } else {
+      avatarImg.onload = function () { g.avatarReady = true; };
+      avatarImg.onerror = function () { g.avatarReady = false; };
+      avatarImg.src = mod.url(av);
+    }
   }
   S.spikeGame = g;
 
@@ -645,7 +662,27 @@ function spDrawAvatar(ctx, g, cx, cy, size, rot) {
   ctx.scale(g.scaleX, g.scaleY);
   const col = g.avatarColor || { ring: '#fb7185', bg: '#ffe6e2' };
   ctx.shadowColor = col.ring + 'aa'; ctx.shadowBlur = 12;
-  if (g.avatarReady && g.avatarImg) {
+  if (g.avatarLayers && g.avatarLayers.length) {
+    // v2.4.1: 3층 레이어 합성(z 오름차순 · split 은 inset 클립을 사각형으로)
+    const half = size / 2;
+    for (let i = 0; i < g.avatarLayers.length; i++) {
+      const L = g.avatarLayers[i];
+      if (!L.ready) continue;
+      const lw = L.width * size, lx = -half + L.left * size, ly = -half + L.top * size;
+      ctx.save();
+      if (L.clip) {
+        const m = /inset\(([\d.]+)%\s+([\d.]+)%\s+([\d.]+)%\s+([\d.]+)%\)/.exec(L.clip);
+        if (m) {
+          const ct = parseFloat(m[1]) / 100, cr = parseFloat(m[2]) / 100, cb = parseFloat(m[3]) / 100, cl = parseFloat(m[4]) / 100;
+          ctx.beginPath();
+          ctx.rect(lx + cl * lw, ly + ct * lw, lw * (1 - cl - cr), lw * (1 - ct - cb));
+          ctx.clip();
+        }
+      }
+      ctx.drawImage(L.img, lx, ly, lw, lw);
+      ctx.restore();
+    }
+  } else if (g.avatarReady && g.avatarImg) {
     ctx.drawImage(g.avatarImg, -size / 2, -size / 2, size, size);
   } else {
     ctx.fillStyle = col.bg; ctx.beginPath(); ctx.arc(0, 0, size * 0.42, 0, Math.PI * 2); ctx.fill();

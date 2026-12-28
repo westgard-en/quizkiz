@@ -2372,17 +2372,30 @@ body.rc-board-on #teacher-root.has-rc-v19 { padding-bottom: 0; }
 .rc-hill { position: absolute; bottom: 34%; width: 56%; height: 110px; border-radius: 50% 50% 0 0; background: #bdebd2; opacity: .7; }
 .rc-hill1 { left: -8%; }
 .rc-hill2 { right: -10%; background: #cfe1fb; }
-.rc-track { position: absolute; left: 0; right: 0; bottom: 0; height: 62%; background: linear-gradient(180deg, #f3e6fb 0%, #f8e7f1 55%, #fdeee9 100%); border-top: 5px solid #fff; overflow: hidden; }
+.rc-track { position: absolute; left: 0; right: 0; bottom: 0; height: 72%; background: linear-gradient(180deg, #f3e6fb 0%, #f8e7f1 55%, #fdeee9 100%); border-top: 5px solid #fff; overflow: hidden; }
 .rc-lane { position: absolute; left: 0; right: 0; height: 2px; background: rgba(255, 255, 255, .92); }
 .rc-lane.ln1 { top: 20%; } .rc-lane.ln2 { top: 40%; } .rc-lane.ln3 { top: 60%; } .rc-lane.ln4 { top: 80%; }
 .rc-finish { position: absolute; right: 0; top: 0; bottom: 0; width: 44px; background: repeating-conic-gradient(#2c3550 0% 25%, #fff 0% 50%) 50% / 26px 26px; opacity: .9; border-left: 4px solid #fff; }
-.rc-runners { position: absolute; left: 0; right: 0; top: 38%; bottom: 0; }
-.rc-runner { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 2px; transition: left .55s cubic-bezier(.3, .9, .4, 1); z-index: 2; }
-.rc-name { background: #fff; border-radius: 999px; padding: 2px clamp(7px, .8vw, 14px); font-weight: 900; font-size: clamp(11px, 1.05vw, 17px); color: #334155; box-shadow: 0 3px 8px rgba(51, 65, 85, .16); white-space: nowrap; max-width: 22vw; overflow: hidden; text-overflow: ellipsis; }
-.rc-av { display: inline-flex; line-height: 0; filter: drop-shadow(0 6px 6px rgba(51, 65, 85, .18)); animation: rcBounce .9s ease-in-out infinite; }
+.rc-runners { position: absolute; left: 0; right: 0; top: 28%; bottom: 0; }
+.rc-runner { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 4px; transition: left .55s cubic-bezier(.3, .9, .4, 1); z-index: 2; }
+.rc-name { background: #fff; border-radius: 999px; padding: 2px clamp(8px, .8vw, 14px); font-weight: 900; font-size: clamp(12px, 1.05vw, 19px); color: #334155; box-shadow: 0 3px 8px rgba(51, 65, 85, .16); white-space: nowrap; max-width: 22vw; overflow: hidden; text-overflow: ellipsis; }
+/* v2.4.1: 달리기 모션 — 통통 바운스(-6~-9px) + 살랑 기울기(±4deg), 학생마다 박자(--rc-delay·--rc-dur)가 달라요 */
+.rc-av { display: inline-flex; line-height: 0; filter: drop-shadow(0 7px 7px rgba(51, 65, 85, .2)); animation: rcRunHop var(--rc-dur, .54s) ease-in-out var(--rc-delay, 0s) infinite alternate; transform-origin: 50% 100%; will-change: transform; }
+@keyframes rcRunHop {
+  0% { transform: translateY(0) rotate(-4deg) scaleY(.98); }
+  45% { transform: translateY(-9px) rotate(0deg) scaleY(1.04); }
+  100% { transform: translateY(-2px) rotate(4deg) scaleY(.97); }
+}
 @keyframes rcBounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
 .rc-robot { position: absolute; bottom: 2%; z-index: 3; width: clamp(110px, 16vw, 250px); transform: translateX(-50%); transition: left .6s cubic-bezier(.3, .9, .4, 1); pointer-events: none; }
-.rc-robot-svg { display: block; width: 100%; height: auto; filter: drop-shadow(0 10px 12px rgba(154, 52, 18, .25)); animation: rcRobotShake .45s ease-in-out infinite; }
+/* v2.4.1: 로봇도 살짝 무겁게 쿵쿵 뛰는 모션 */
+.rc-robot-svg { display: block; width: 100%; height: auto; filter: drop-shadow(0 10px 12px rgba(154, 52, 18, .25)); animation: rcRobotStomp .56s ease-in-out infinite; transform-origin: 50% 100%; }
+@keyframes rcRobotStomp {
+  0%, 100% { transform: translateY(0) rotate(-1.5deg) scale(1, 1); }
+  25% { transform: translateY(-6px) rotate(1deg) scale(1.02, .99); }
+  50% { transform: translateY(0) rotate(1.5deg) scale(1.02, .97); }
+  75% { transform: translateY(-4px) rotate(-1deg) scale(1, 1); }
+}
 @keyframes rcRobotShake { 0%, 100% { transform: translateY(0) rotate(-1.5deg); } 50% { transform: translateY(-4px) rotate(1.5deg); } }
 .rc-bolt { position: absolute; font-size: clamp(16px, 2vw, 30px); animation: rcBoltFlash 1.1s infinite; }
 .rc-bolt.b1 { left: -12%; top: 18%; } .rc-bolt.b2 { right: -14%; top: 34%; animation-delay: .4s; }
@@ -2449,6 +2462,11 @@ body.rc-board-on #present-helper { display: none !important; }
 .rc-runner.danger .rc-av { animation: rcShake .3s ease-in-out infinite; }
 @keyframes rcShake { 0%, 100% { transform: translateX(-2px); } 50% { transform: translateX(2px); } }
 .rc-runner.finished .rc-name { background: #dcfce7; color: #166534; }
+/* v2.4.1: 움직임 줄이기 설정을 존중 — 달리기·로봇 모션을 꺼요 */
+@media (prefers-reduced-motion: reduce) {
+  .rc-av, .rc-robot-svg, .rf-pv-emoji, .rc-confetti, .rc-dust, .rc-bolt { animation: none !important; }
+  .rc-runner, .rc-robot { transition: none !important; }
+}
 .rc-scene.rc-danger .rc-track { box-shadow: inset 0 0 0 6px rgba(239, 68, 68, .35); }
 .rc-scene.rc-danger::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 0% 100%, rgba(239, 68, 68, .22), transparent 55%); animation: rcDangerPulse 1s ease-in-out infinite; }
 @keyframes rcDangerPulse { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }

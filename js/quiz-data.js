@@ -319,7 +319,7 @@ function buildActiveQuestions(questions, opts) {
     list.push(nq);
   });
   const ordered = o.shuffleQuestions ? shuffleArray(list) : list;
-  return ordered.map(function (q) {
+  const built = ordered.map(function (q) {
     if (q.type === 'choice' && o.shuffleOptions) {
       const pairs = q.options.map(function (text, i) { return { text: text, correct: i === q.correctIndex }; });
       shuffleArray(pairs);
@@ -328,6 +328,8 @@ function buildActiveQuestions(questions, opts) {
     }
     return q;
   });
+  // v2.4.1: {학생N} → 우리 반 이름(명단이 비면 가상 이름) 자동 치환 — 수업 · 로봇 추격 자유 속도 · 팀 · 혼자 반복 · ?solo= 모두 여기를 지나요
+  return (typeof rosterApplyQuestions === 'function') ? rosterApplyQuestions(built) : built;
 }
 
 function choiceLabel(q, idx) {

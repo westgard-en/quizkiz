@@ -345,12 +345,13 @@ async function openTeacherRoom() {
     const hostId = 'h_' + uid();
     const room = {
       meta: {
-        pin: pin, hostId: hostId, quizTitle: state.quiz.title || '퀴즈',
+        pin: pin, hostId: hostId, quizTitle: (typeof rosterApplyText === 'function' ? rosterApplyText(state.quiz.title || '퀴즈') : (state.quiz.title || '퀴즈')),
         state: 'lobby', qIndex: 0, total: state.quiz.questions.length,
         mode: mode, teamSeed: 0,
         // v1.8.4: 교사가 고른 섞기 설정을 방 meta에 저장 → 접속한 모든 학생에게 똑같이 적용
         shuffleQuestions: !!settings.shuffleQuestions, shuffleOptions: !!settings.shuffleOptions,
-        avatarChoose: false,
+        // v2.4.1: 기본값 ON — 학생이 입장할 때 캐릭터·악세서리·코스튬을 직접 골라 꾸밀 수 있어요(교사가 대기실에서 OFF 가능)
+        avatarChoose: true,
         questionStartedAt: 0, questionEndsAt: 0,
         createdAt: Date.now(), updatedAt: Date.now(),
         miniKind: null, miniKey: null, miniQ: null, miniSeed: 0, miniMode: 0,
@@ -361,7 +362,7 @@ async function openTeacherRoom() {
         roundStartedAt: 0, roundEndsAt: 0, gameStartedAt: 0, gameEndsAt: 0,
         roundFlashAt: 0, roundFlashOk: false, roundFlashRound: 0,
       },
-      quiz: { title: state.quiz.title || '퀴즈', questions: [] },
+      quiz: { title: (typeof rosterApplyText === 'function' ? rosterApplyText(state.quiz.title || '퀴즈') : (state.quiz.title || '퀴즈')), questions: [] },
       players: {},
       answers: {},
     };
@@ -663,7 +664,7 @@ function lobbyV18SettingsHTML(room) {
     '<button type="button" class="switch-btn' + (avatarChoose ? ' on' : '') + '" id="avatar-choose-toggle" role="switch" aria-checked="' + (avatarChoose ? 'true' : 'false') + '" aria-label="아바타 직접 고르기 ON/OFF"><span class="switch-knob" aria-hidden="true"></span><b>' + (avatarChoose ? 'ON' : 'OFF') + '</b></button>' +
     '<span class="avatar-toggle-desc" id="avatar-choose-desc">' + (avatarChoose ? '학생이 입장할 때 캐릭터 80종·악세서리 80종·코스튬 80종을 직접 골라 꾸며요' : '입장하면 랜덤 배정 — 입장 화면에서 남자·여자·동물 칩으로 그룹만 고를 수 있어요') + '</span>' +
     '</div>' +
-    '<p class="helper">4배 오일파스텔 스티커 아바타: 캐릭터 80종(남 20·여 20·동물 40) + 악세서리 80종 + 코스튬 80종 = <b>524,880</b>가지! 기본은 기본 옷 착용이고, 대기실·순위표·시상식엔 전체 닉네임, 레이스 트랙에선 머리 위 2글자 배지로 보여요.</p>' +
+    '<p class="helper">4배 오일파스텔 스티커 아바타: 캐릭터 80종(남 20·여 20·동물 40) + 악세서리 80종 + 코스튬 80종 = <b>524,880</b>가지! 기본은 기본 옷 착용이고, 대기실·순위표·시상식엔 전체 닉네임, 레이스 트랙에선 이름표와 함께 약 2배 크기로 통통 뛰며 달려요.</p>' +
     '</div>' +
     '</div>';
 }
@@ -815,7 +816,9 @@ async function startClass() {
   const shufQ = (room.meta && typeof room.meta.shuffleQuestions === 'boolean') ? room.meta.shuffleQuestions : !!settings.shuffleQuestions;
   const shufO = (room.meta && typeof room.meta.shuffleOptions === 'boolean') ? room.meta.shuffleOptions : !!settings.shuffleOptions;
   // v1.5: 게임 모드(스피드 레이스 · 팀 파워업 · 반복 모드)에서는 발표형(present)을 자동으로 빼고 시작해요
-  let active = buildModeQuestions(state.quiz.questions, mode, {
+  // v2.4.1: {학생N} → 우리 반 이름(명단이 비면 가상 이름)을 제목·설명에도 자동 치환
+  const quizView = (typeof rosterApplyQuiz === 'function') ? rosterApplyQuiz(state.quiz) : state.quiz;
+  let active = buildModeQuestions(quizView.questions, mode, {
     shuffleQuestions: shufQ,
     shuffleOptions: shufO,
   });
@@ -832,12 +835,12 @@ async function startClass() {
   if (mode === 'solo') {
     try {
       await adapter.update(T.pin, '', {
-        quiz: { title: state.quiz.title || '퀴즈', questions: active },
+        quiz: { title: quizView.title || '퀴즈', questions: active },
         answers: {}, mini: null,
         'meta/state': 'practice',
         'meta/qIndex': 0,
         'meta/total': active.length,
-        'meta/quizTitle': state.quiz.title || '퀴즈',
+        'meta/quizTitle': quizView.title || '퀴즈',
         'meta/mode': 'solo',
         'meta/shuffleQuestions': shufQ, 'meta/shuffleOptions': shufO,
         'meta/practiceStartedAt': now,
@@ -863,14 +866,14 @@ async function startClass() {
   const raceTotalMs = raceMinutes * 60000;
   const raceRoundDur = isRace ? Math.round(raceTotalMs / raceRoundCount) : 0;
   const startPatch = {
-    quiz: { title: state.quiz.title || '퀴즈', questions: active },
+    quiz: { title: quizView.title || '퀴즈', questions: active },
     answers: {},
     mini: null,
     // v1.1: 수업용은 먼저 intro(설명 시간)로 열고, 교사가 [계속]을 누르면 question(카운트다운) 시작
     'meta/state': isRace ? 'question' : 'intro',
     'meta/qIndex': 0,
     'meta/total': active.length,
-    'meta/quizTitle': state.quiz.title || '퀴즈',
+    'meta/quizTitle': quizView.title || '퀴즈',
     'meta/mode': mode,
     'meta/shuffleQuestions': shufQ, 'meta/shuffleOptions': shufO,
     'meta/miniKind': null, 'meta/miniKey': null, 'meta/miniQ': null,

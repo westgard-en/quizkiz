@@ -288,16 +288,17 @@ async function joinStudent() {
   let pid = null;
   const saved = readJson(sessionStorage.getItem(STUDENT_SESSION_KEY));
   const players = room.players || {};
-  // v1.8: 아바타 — 교사가 '직접 고르기 ON'이면 학생이 고른 아바타, OFF면 자동 랜덤 배정
+  // v1.8 / v2.4.1: 아바타 — 교사가 '직접 고르기 ON'이면 학생이 입장 화면에서 꾸민 그대로 저장(cos·acc 포함)
+  //   · 같은 방을 다시 들어와도 꾸민 값이 있으면 바로 반영해요(예전엔 저장된 옛 아바타만 보여서 꾸미기가 무시됬어요)
+  //   · 교사가 자동 랜덤(OFF)이면 고른 그룹 안에서 기본 옷 차림으로 랜덤 배정
   const chooseOn = !!(room.meta && room.meta.avatarChoose === true);
+  const avMod = AV();
   let avatar = null;
-  if (saved && saved.pin === pin && saved.playerId && players[saved.playerId] && players[saved.playerId].avatar) {
-    avatar = normalizePlayerAvatar(players[saved.playerId].avatar);
-  } else if (chooseOn && S.avatarDraft) {
+  if (chooseOn && S.avatarDraft) {
     avatar = normalizePlayerAvatar(S.avatarDraft);
+  } else if (saved && saved.pin === pin && saved.playerId && players[saved.playerId] && players[saved.playerId].avatar) {
+    avatar = normalizePlayerAvatar(players[saved.playerId].avatar);
   } else {
-    // v2.4.0: 교사가 자동 랜덤(OFF)일 때도 학생이 고른 3칩 그룹 안에서 기본 옷 차림으로 랜덤 배정
-    const avMod = AV();
     const grp = avMod ? joinAvatarGroupOf(avMod, avMod.normalizeAvatar(S.avatarDraft || avMod.randomAvatar())) : '';
     avatar = (avMod && avMod.randomAvatar) ? avMod.randomAvatar(null, grp) : randomPlayerAvatar();
   }
@@ -320,7 +321,10 @@ async function joinStudent() {
       if (same && !resume) { toast('같은 닉네임이 이미 있어요. 뒤에 번호를 붙여 주세요 (예: 지우2).'); nameEl.focus(); return; }
       if (resume) {
         pid = same.id;
-        if (same.avatar) avatar = normalizePlayerAvatar(same.avatar);
+        if (same.avatar && !(chooseOn && S.avatarDraft)) avatar = normalizePlayerAvatar(same.avatar);
+        else if (chooseOn && S.avatarDraft && avatar && JSON.stringify(same.avatar || null) !== JSON.stringify(avatar)) {
+          try { await adapter.update(pin, 'players/' + pid, { avatar: avatar }); } catch (e) { console.warn(e); }
+        }
       } else {
       pid = 'p_' + uid();
       const player = { id: pid, name: name, joinedAt: Date.now(), score: 0, correctCount: 0 };

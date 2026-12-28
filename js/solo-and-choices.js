@@ -436,6 +436,11 @@ function bindSoloConfigInputs(noSolo) {
   });
 }
 
+// v2.4.1: 제목에 {학생N} 이 있으면 우리 반 이름(명단이 비면 가상 이름)으로 자동 치환
+function soloQuizTitle(fallback) {
+  const t = state.quiz.title || fallback || '';
+  return (typeof rosterApplyText === 'function') ? rosterApplyText(t) : t;
+}
 // v1.8.4: ?solo= 링크·QR로 들어온 학생 전용 시작 화면 — 퀴즈 제목 · 문제 수 · 최고 점수 · 닉네임 · 시작하기만!
 function renderSoloShareIntro(best, soloCount, presentCount, noSolo) {
   const countLabel = (presentCount > 0 ? '발표형 제외 ' : '') + soloCount + '문제';
@@ -444,7 +449,7 @@ function renderSoloShareIntro(best, soloCount, presentCount, noSolo) {
     : '';
   return '<div class="solo-wrap"><div class="card solo-config solo-share-config" data-solo-share="1">' +
     '<span class="stage-pill">🔁 반복 학습</span>' +
-    '<h2 class="solo-share-title" id="solo-share-title">' + esc(state.quiz.title || '제목 없음') + '</h2>' +
+    '<h2 class="solo-share-title" id="solo-share-title">' + esc(soloQuizTitle('제목 없음')) + '</h2>' +
     '<p class="solo-share-count" id="solo-share-count" data-solo-count>' + esc(countLabel) + '</p>' +
     bestHtml +
     (noSolo ? '<p class="solo-note warn" id="solo-empty-note">💬 이 퀴즈는 발표형 문제만 있어서 풀 문제가 없어요. 선생님께 알려 주세요.</p>' : '') +
@@ -477,7 +482,7 @@ function renderSoloConfig() {
     '<h2>혼자 반복 미리보기 · 학생 공유 QR</h2>' +
     '<p class="muted" style="font-weight:600">학생에게 <b>📲 QR</b>을 보여 주면 학생 전용 반복 학습 화면이 열려요. 아래 설정은 이 교사 미리보기에 적용되고, 학생에게 보낼 섞기 옵션은 <b>📲 QR</b>에서 골라요.</p>' +
     '<div class="solo-stats">' +
-    '<div class="solo-stat"><span>퀴즈</span><b title="' + esc(state.quiz.title || '') + '">' + esc(state.quiz.title || '제목 없음') + '</b></div>' +
+    '<div class="solo-stat"><span>퀴즈</span><b title="' + esc(soloQuizTitle('')) + '">' + esc(soloQuizTitle('제목 없음')) + '</b></div>' +
     '<div class="solo-stat"><span>문제 수</span><b data-solo-count>' + soloCount + '문제</b></div>' +
     '<div class="solo-stat best"><span>🏆 최고 점수</span><b>' + (best && best.score > 0 ? fmtNum(best.score) + '점' : '기록 없음') + '</b></div>' +
     '</div>' +
@@ -934,7 +939,7 @@ function soloLeaderboardCardHTML() {
   return '<div class="card solo-leader" id="solo-leaderboard" data-local="' + (L.local ? '1' : '0') + '">' +
     '<div class="card-head-row"><h3>🏆 우리 반 TOP 10</h3>' +
     '<span class="pill-soft solo-leader-mode" id="solo-leader-mode">' + (L.local ? '💾 이 기기 저장' : '🟢 실시간 랭킹') + '</span></div>' +
-    '<p class="solo-leader-sub">' + esc(state.quiz.title || '퀴즈') + ' · 높은 점수 순 10명</p>' +
+    '<p class="solo-leader-sub">' + esc(soloQuizTitle('퀴즈')) + ' · 높은 점수 순 10명</p>' +
     (L.note ? '<p class="solo-leader-note">' + esc(L.note) + '</p>' : '') +
     (L.submitted ? '<p class="solo-leader-done" id="solo-leader-done">✅ ' + esc(SO.nickname || '') + '님의 ' + fmtNum(SO.score) + '점을 랭킹에 올렸어요!</p>' : '') +
     (showForm
