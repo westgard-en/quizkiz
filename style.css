@@ -2568,3 +2568,33 @@ body.booting .boot-note { display: block; }
 .home-tools { text-align: center; }
 .home-tools select { max-width: 100%; }
 .th-class-opt.picked { outline: 4px solid #2563eb; }
+
+/* v2.5.1 똥피하기 피드백 */
+.dd-hats { position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); width: 0; height: 0; pointer-events: none; }
+.dd-hat { position: absolute; left: 0; bottom: 0; font-size: 22px; line-height: 1; transform-origin: 50% 100%;
+  transform: translate(var(--tx), var(--ty)) rotate(var(--rot, 0deg));
+  animation: ddHatWob 1.05s ease-in-out infinite; filter: drop-shadow(0 2px 2px rgba(0,0,0,.3)); }
+.dd-hat:nth-child(1) { --tx: -58%; --ty: -6px;  --rot: -12deg; }
+.dd-hat:nth-child(2) { --tx: -28%; --ty: -20px; --rot: 8deg;   font-size: 20px; animation-delay: .16s; }
+.dd-hat:nth-child(3) { --tx: -78%; --ty: -30px; --rot: -20deg; font-size: 18px; animation-delay: .32s; }
+@keyframes ddHatWob {
+  0%, 100% { transform: translate(var(--tx), var(--ty)) rotate(calc(var(--rot, 0deg) - 7deg)); }
+  50%      { transform: translate(var(--tx), calc(var(--ty) - 2px)) rotate(calc(var(--rot, 0deg) + 7deg)); }
+}
+.dd-floor { position: absolute; left: 0; right: 0; bottom: 0; height: 10%; border-top: 3px solid rgba(255,255,255,.55);
+  background: linear-gradient(to bottom, rgba(0,0,0,.10), rgba(0,0,0,.18)); pointer-events: none; }
+.dd-stage[data-sky="morning"] .dd-floor { border-top-color: #86efac; }
+.dd-stage[data-sky="sunset"]  .dd-floor { border-top-color: #f59e0b; }
+.dd-stage[data-sky="night"]   .dd-floor { border-top-color: #818cf8; }
+.dd-piles { position: absolute; inset: 0; pointer-events: none; }
+.dd-pile { position: absolute; font-size: 24px; line-height: 1; pointer-events: none; opacity: .95; transition: opacity .3s;
+  transform: translate(-50%, 55%) scale(1.28, .55) rotate(var(--rot, 0deg)); transform-origin: 50% 100%; }
+.dd-pile.out { opacity: 0; }
+.dd-stage.hit::after { content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(circle, transparent 55%, rgba(239,68,68,.38)); }
+@keyframes ddMeHit { 0%, 100% { transform: translate(-50%, -50%); }
+  20% { transform: translate(-58%, -50%) rotate(-8deg); } 40% { transform: translate(-42%, -50%) rotate(8deg); }
+  60% { transform: translate(-54%, -50%); } 80% { transform: translate(-46%, -50%); } }
+.dd-me.hit { animation: ddMeHit .28s; }
+.dd-me.slowed { filter: grayscale(.25) brightness(.92) drop-shadow(0 0 10px #60a5fa); }
+.dd-info.full { background: #fee2e2; color: #b91c1c; }

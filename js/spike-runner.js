@@ -48,42 +48,51 @@ function spikeMiniLabel(meta) {
 }
 
 /* ── 랜덤 레벨 생성 ── */
-function spikeRunBasicLevel(rnd, U, startX, endX) {
-  const lv = { spikes: [], coins: [] };
-  const spW = U * 0.72, spH = U * 0.86;
-  let x = startX + U * 1.1;
-  for (let i = 0; i < 3; i++) lv.coins.push({ x: x + i * U * 0.82, h: U * 0.54, taken: false });
-  x += 3 * U * 0.82 + U * (2.6 + rnd() * 0.7);
-  const kinds = ['single', 'double', 'triple', 'tall'];
-  let guard = 0;
+function spikeRunBasicLevel(rnd, U, startX, endX, floorY) {
+  const lv = { spikes: [], coins: [], walls: [], pads: [], orbs: [] };
+  const spW = U * 0.72, spH = U * 0.86, padW = U * 1.15, padH = Math.max(10, U * 0.34);
+  const coin = function (cx, h) { if (lv.coins.length < SP_MAX_COINS) lv.coins.push({ x: cx, h: h, taken: false }); };
+  const spike = function (sx, y) { lv.spikes.push({ x: sx, w: spW, h: spH, y: y }); };
+  const wall = function (wx, w, h) { lv.walls.push({ x: wx, y: floorY - h, w: w, h: h }); };
+  const pad = function (px, y) { lv.pads.push({ x: px, y: y, w: padW, h: padH, used: false, bounce: 0 }); };
+  const far = function (base, r) { return U * (base + rnd() * r); };
+  let x = startX + U * 1.1, guard = 0;
+  for (let i = 0; i < 3; i++) coin(x + i * U * 0.82, U * 0.54);
+  x += 3 * U * 0.82 + far(2.6, 0.7);
   while (x < endX - U * 2.4 && guard++ < 80) {
-    const k = kinds[Math.floor(rnd() * kinds.length)];
-    let span = spW;
-    if (k === 'single') {
-      lv.spikes.push({ x: x, w: spW, h: spH });
-    } else if (k === 'double') {
-      lv.spikes.push({ x: x, w: spW, h: spH });
-      lv.spikes.push({ x: x + spW, w: spW, h: spH });
-      span = spW * 2;
-    } else if (k === 'triple') {
-      lv.spikes.push({ x: x, w: spW, h: spH });
-      lv.spikes.push({ x: x + spW, w: spW, h: spH });
-      lv.spikes.push({ x: x + spW * 2, w: spW, h: spH });
-      span = spW * 3;
-    } else {
-      lv.spikes.push({ x: x, w: spW, h: spH * 1.45 });
-      span = spW;
+    const k = rnd();
+    let span, step;
+    if (k < 0.48) { // 가시 1~3개
+      const n = k < 0.22 ? 1 : (k < 0.40 ? 2 : 3);
+      for (let i = 0; i < n; i++) spike(x + i * spW);
+      span = n * spW; step = (n === 1 ? 0 : span) + far(n === 1 ? 8.6 : (n === 2 ? 8.0 : 8.2), 1.4);
+    } else if (k < 0.64) { // 부스터 + 벽
+      pad(x, floorY); wall(x + 2.2 * U, 2.1 * U, 2.25 * U);
+      span = 4.3 * U; step = far(9.3, 1.4);
+    } else if (k < 0.72) { // 벽 위 부스터 → 높은 벽
+      wall(x, 2.6 * U, 1.25 * U); pad(x + 2.6 * U - padW - 6, floorY - 1.25 * U); wall(x + 4.45 * U, 2.3 * U, 2.95 * U);
+      span = 6.75 * U; step = far(10.15, 1.2);
+    } else if (k < 0.86) { // 오브 + 가시 3개
+      lv.orbs.push({ x: x + 2.05 * U, y: floorY - 2.05 * U, r: U * 0.56, used: false, pulse: 0 });
+      for (let i = 0; i < 3; i++) spike(x + 0.9 * U + i * spW);
+      span = 3.06 * U;
+      if (rnd() < 0.5) { wall(x + 4.45 * U, 2.4 * U, 1.85 * U); span = 6.85 * U; step = far(10.45, 1.2); }
+      else step = far(9.2, 1.4);
+    } else { // 계단벽
+      const w = U * (2.4 + rnd() * 1.2);
+      wall(x, w, 1.32 * U);
+      if (w > 3.1 * U && rnd() < 0.5) lv.spikes.push({ x: x + w * 0.52, w: spW, h: spH * 0.92, y: floorY - 1.32 * U });
+      span = w; step = w + far(7.0, 1.4);
     }
-    const arcN = 2 + Math.floor(rnd() * 2);
-    const peak = U * (2.15 + rnd() * 0.45);
-    for (let i = 0; i < arcN && lv.coins.length < SP_MAX_COINS; i++) {
-      const t = arcN === 1 ? 0.5 : i / (arcN - 1);
-      lv.coins.push({ x: x - U * 0.15 + (span + U * 0.3) * t, h: U * 1.0 + peak * Math.sin(Math.PI * t), taken: false });
+    const arcN = 2 + Math.floor(rnd() * 2), peak = U * (2.15 + rnd() * 0.45);
+    for (let i = 0; i < arcN; i++) {
+      const t = i / (arcN - 1);
+      coin(x - U * 0.15 + (span + U * 0.3) * t, U + peak * Math.sin(Math.PI * t));
     }
-    x += span + U * (2.55 + rnd() * 1.35);
-    if (rnd() < 0.4 && x < endX - U * 3 && lv.coins.length < SP_MAX_COINS) {
+    x += step;
+    if (rnd() < 0.4 && x < endX - U * 3) {
       const n = 1 + Math.floor(rnd() * 2);
-      for (let i = 0; i < n && lv.coins.length < SP_MAX_COINS; i++) lv.coins.push({ x: x + i * U * 0.82, h: U * 0.54, taken: false });
+      for (let i = 0; i < n; i++) coin(x + i * U * 0.82, U * 0.54);
       x += n * U * 0.82 + U * 0.4;
     }
   }
@@ -248,7 +257,7 @@ function startSpikeGame(room, meta, q, qIndex, key) {
   const estSpeed = Math.max(245, Math.min(315, U * 6.8));
   const endX = startX + estSpeed * diffMult * (durMs / 1000) + U * 6;
   if (mode.key === 'basic') {
-    g.level = spikeRunBasicLevel(rnd, U, startX, endX);
+    g.level = spikeRunBasicLevel(rnd, U, startX, endX, g.groundY);
     g.coins = g.level.coins;
     g.py = g.groundY - U;
   } else if (mode.key === 'plane') {
@@ -342,10 +351,28 @@ function startSpikeGame(room, meta, q, qIndex, key) {
   startMiniCountdown(room, key);
 }
 
+function spFindTouchedOrb(g) {
+  const U = g.U, cx = g.px + U * 0.5, cy = g.py + U * 0.5, hitPad = U * 0.62;
+  for (const o of g.level.orbs) {
+    if (o.used) continue;
+    const dx = cx - (o.x - g.scrollX), dy = cy - o.y, lim = o.r + hitPad;
+    if (dx * dx + dy * dy <= lim * lim) return o;
+  }
+  return null;
+}
 function spPress(g) {
   if (!g || g.done || g.stunned) return;
   if (g.elapsed < 0) return;
   if (g.mode.key === 'basic') {
+    const orb = spFindTouchedOrb(g);
+    if (orb) { // 공중 2차 점프 (탭해야 발동)
+      g.vy = -(2 * g.U * CR_JUMP_H / CR_AIR_HALF) * 1.02;
+      g.onGround = false; g.coyote = 0; g.buffer = 0; g.scaleX = 0.78; g.scaleY = 1.28;
+      orb.used = true; orb.pulse = 1.0;
+      spSparkle(g, orb.x - g.scrollX, orb.y, '#fde047');
+      audio.sfx('spring');
+      return;
+    }
     if (g.onGround || g.coyote > 0) spJump(g);
     else g.buffer = CR_BUFFER;
     return;
@@ -477,6 +504,7 @@ function spStepBasic(g, dt, now) {
 
   const jumpH = U * CR_JUMP_H;
   const gr = (2 * jumpH) / (CR_AIR_HALF * CR_AIR_HALF);
+  const prevY = g.py;
   g.vy += gr * dt;
   g.py += g.vy * dt;
   let landed = false;
@@ -484,6 +512,32 @@ function spStepBasic(g, dt, now) {
     if (!g.onGround && g.vy > 160) { g.scaleX = 1.16; g.scaleY = 0.86; spDust(g, g.px + U * 0.5, g.groundY, 6, 'rgba(148,163,184,0.8)'); }
     g.py = g.groundY - U; g.vy = 0; g.onGround = true; landed = true;
   }
+const prevBottom = prevY + U;
+for (const w of g.level.walls) {
+  const wx = w.x - g.scrollX;
+  if (wx > g.px + U + 12 || wx + w.w < g.px - 12) continue;
+  if (!spOverlap(g.px + 2, g.py + 2, U - 4, U - 1.99, wx, w.y, w.w, w.h)) continue;
+  if (prevBottom <= w.y + 18 && g.vy >= 0) {           // 윗면 착지
+    if (!g.onGround && g.vy > 160) { g.scaleX = 1.16; g.scaleY = 0.86; spDust(g, g.px + U*0.5, w.y, 6, 'rgba(148,163,184,0.8)'); }
+    g.py = w.y - U; g.vy = 0; g.onGround = true; landed = true;
+  } else {                                              // 옆면·아래 충돌 = 실패
+    spShatter(g, now, '벽에 부딪혔어요!'); return;
+  }
+}
+  const half = CR_AIR_HALF;
+for (const pad of g.level.pads) {
+  if (pad.used) continue;
+  const padX = pad.x - g.scrollX;
+  if (!spOverlap(g.px + 2, g.py + 4, U - 4, U - 2, padX - 4, pad.y - pad.h - 6, pad.w + 8, pad.h + 10)) continue;
+  g.vy = -(2 * jumpH / half) * Math.sqrt(1.5);   // 점프 높이 +50%
+  g.onGround = false; g.coyote = 0; g.buffer = 0;
+  g.scaleX = 0.74; g.scaleY = 1.34;
+  pad.used = true; pad.bounce = 1.0;             // 1회용
+  spDust(g, padX + pad.w * 0.5, pad.y - pad.h, 8, '#4ade80');
+  spDust(g, padX + pad.w * 0.5, pad.y - pad.h, 8, '#bbf7d0');
+  audio.sfx('spring');
+  break;
+}
   if (landed) {
     g.coyote = CR_COYOTE;
     if (g.holding || g.buffer > 0) spJump(g);
@@ -497,8 +551,9 @@ function spStepBasic(g, dt, now) {
     const s = spikes[i];
     const sx = s.x - g.scrollX;
     if (sx > g.px + U + 12 || sx + s.w < g.px - 12) continue;
-    const sBottom = g.groundY - 2;
-    const sTop = g.groundY - s.h * 0.78;
+    const by = s.y || g.groundY;
+    const sBottom = by - 2;
+    const sTop = by - s.h * 0.78;
     if (spOverlap(g.px + U * 0.16, g.py + U * 0.12, U * 0.68, U * 0.76, sx + s.w * 0.24, sTop, s.w * 0.52, sBottom - sTop)) {
       spShatter(g, now, '가시에 닿았어요!');
       return;
@@ -510,6 +565,8 @@ function spStepBasic(g, dt, now) {
     g.dustAcc = 0;
     g.particles.push({ x: g.px - 2, y: g.py + U - 2, vx: -g.speed * 0.35 - 20, vy: -10 - Math.random() * 20, r: 2 + Math.random() * 2, color: 'rgba(203,213,225,0.8)', life: 0.28, maxLife: 0.28 });
   }
+  for (const p of g.level.pads) if (p.bounce > 0) p.bounce = Math.max(0, p.bounce - dt * 4.5);
+  for (const o of g.level.orbs) if (o.pulse > 0) o.pulse = Math.max(0, o.pulse - dt * 3.5);
 }
 
 /* ── 2) 비행기 모드 ── */

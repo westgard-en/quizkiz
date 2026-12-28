@@ -9,8 +9,9 @@ function miniBanner(text) {
 function startPoopGame(room, meta, q, qIndex, key) {
   const root = $('#student-root');
   if (!root) return;
+  const av = S.avatar || playerAvatarOf(S.room, S.playerId) || (AV() && AV().randomAvatar && AV().randomAvatar()) || null;
   root.innerHTML = miniShellHTML(room, 'laser',
-    '<div class="dd-stage" id="dd-stage"><div class="dd-robot">' + rcRobotSVG() + '</div><div class="dd-me" id="dd-me">' + avatarBadgeHTML(S.avatar, S.avatar ? '' : S.name, 52) + '</div><b class="dd-info" id="dd-info"></b></div>');
+    '<div class="dd-stage" id="dd-stage"><div class="dd-robot">' + rcRobotSVG() + '</div><div class="dd-me" id="dd-me"><span class="dd-hats" id="dd-hats"></span>' + avatarBadgeHTML(av, av ? '' : S.name, 52) + '</div><div class="dd-floor" aria-hidden="true"></div><div class="dd-piles" id="dd-piles" aria-hidden="true"></div><b class="dd-info" id="dd-info"></b></div>');
   startMiniCountdown(room, key);
   if (!window.__qkNoMiniBanner) miniBanner('다음 게임: 똥피하기! 방향키로 똥을 피해요!');
   // v2.3.0: 개인 자유 속도 미니게임 — 적응형 난이도 배율(1.15~1.25, 상한 1.25) · 예외 보상 없음(동일 보너스)
@@ -19,9 +20,31 @@ function startPoopGame(room, meta, q, qIndex, key) {
   const stage = $('#dd-stage'), me = $('#dd-me'), info = $('#dd-info'), robot = stage.querySelector('.dd-robot');
   const startAt = Number(meta.miniStartedAt) || Date.now(), endAt = startAt + LASER_TOTAL_MS;
   const g = { key: key, x: 50, dir: 0, hit: 0, dodged: 3, done: false, raf: 0,
-    shield: meta.freePersonal ? false : !!raceV18RoundReward(room, qIndex, 'shield')[S.playerId], shieldUsed: false };
+    shield: meta.freePersonal ? false : !!raceV18RoundReward(room, qIndex, 'shield')[S.playerId], shieldUsed: false, slowMoveUntil: 0, lastHitAt: 0 };
   S.laserGame = g;
   let drops = [], last = performance.now(), next = 0, slowUntil = 0;
+  let piles = []; // { el, x }
+  const pilesEl = $('#dd-piles'), hats = $('#dd-hats');
+function addPile(x) {
+  const layer = piles.filter(function (p) { return Math.abs(p.x - x) < 7; }).length; // 같은 자리 누적 단수
+  const el = document.createElement('span');
+  el.className = 'dd-pile'; el.textContent = '💩';
+  const jx = Math.random() * 8 - 4, rot = Math.random() * 30 - 15;
+  el.style.left = clamp(x + jx, 4, 96) + '%';
+  el.style.bottom = 'calc(10% - 3px + ' + (layer * 8) + 'px)';
+  el.style.setProperty('--rot', rot.toFixed(1) + 'deg');
+  el.style.fontSize = (24 - Math.min(6, layer * 2)) + 'px';
+  pilesEl.appendChild(el); piles.push({ el: el, x: x });
+  if (piles.length > 26) { const old = piles.shift(); old.el.classList.add('out'); setTimeout(function () { old.el.remove(); }, 350); }  // 최대 26개 FIFO
+}
+  function onPoopHit(now) {
+    g.slowMoveUntil = now + 1500; g.lastHitAt = now;
+    if (hats.childElementCount < 3) { const h = document.createElement('span'); h.className = 'dd-hat'; h.textContent = '💩'; hats.appendChild(h); }
+    stage.classList.remove('hit'); me.classList.remove('hit'); void stage.offsetWidth;
+    stage.classList.add('hit'); me.classList.add('hit');
+    setTimeout(function () { if (g.lastHitAt === now) { stage.classList.remove('hit'); me.classList.remove('hit'); } }, 280);
+    audio.sfx('wrong');
+  }
   const keys = function (e) {
     const d = e.key === 'ArrowLeft' ? -1 : (e.key === 'ArrowRight' ? 1 : 0);
     if (!d) return;
@@ -32,7 +55,7 @@ function startPoopGame(room, meta, q, qIndex, key) {
   const point = function (e) {
     if (e.type === 'pointerdown') { lastX = e.clientX; stage.setPointerCapture(e.pointerId); return; }
     if (lastX === null || !e.buttons) return;
-    g.x = clamp(g.x + (e.clientX - lastX) / stage.clientWidth * 100, 6, 94);
+    g.x = clamp(g.x + (e.clientX - lastX) / stage.clientWidth * 100 * (performance.now() < g.slowMoveUntil ? 0.5 : 1), 6, 94);
     lastX = e.clientX;
   };
   const release = function () { g.dir = 0; };
@@ -46,7 +69,8 @@ function startPoopGame(room, meta, q, qIndex, key) {
     if (g.done) return;
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     const t = Date.now() - startAt, p = clamp(t / LASER_TOTAL_MS, 0, 1);
-    g.x = clamp(g.x + g.dir * 75 * dt, 6, 94);
+    g.x = clamp(g.x + g.dir * 75 * dt * (now < g.slowMoveUntil ? 0.5 : 1), 6, 94);
+    me.classList.toggle('slowed', now < g.slowMoveUntil);
     me.style.left = g.x + '%';
     robot.style.left = (50 + Math.sin(now / 500) * 35) + '%';
     stage.dataset.sky = p < 0.34 ? 'morning' : (p < 0.67 ? 'sunset' : 'night');
@@ -69,14 +93,16 @@ function startPoopGame(room, meta, q, qIndex, key) {
         else if (d.type === 'rainbow') slowUntil = now + 3000;
         else if (d.type === 'umbrella') g.shield = true;
         else if (g.shield) { g.shield = false; g.shieldUsed = true; }
-        else g.hit = Math.min(3, g.hit + 1);
+        else { g.hit = Math.min(3, g.hit + 1); onPoopHit(now); }
         d.el.remove(); return false;
       }
-      if (d.y > 100) { d.el.remove(); return false; }
+      if (d.y >= 90) { d.el.remove(); if (d.type === 'poop') addPile(d.x); return false; }
       return true;
     });
     g.dodged = 3 - g.hit;
-    info.textContent = (g.shield ? '☂️ ' : '') + '맞음 ' + g.hit + '/3';
+    const slowLeft = g.slowMoveUntil - now;
+    info.textContent = (g.shield ? '☂️ ' : '') + '맞음 ' + g.hit + '/3' + (slowLeft > 0 ? ' · 🐢 ' + (slowLeft / 1000).toFixed(1) + 's' : '');
+    info.classList.toggle('full', g.hit >= 3);
     if (Date.now() >= endAt) { finishLaserGame(); return; }
     g.raf = requestAnimationFrame(loop);
   };

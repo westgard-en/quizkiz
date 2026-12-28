@@ -48,6 +48,63 @@ function neonTheme(g) {
 function neonDot(ctx, x, y, r, color) {
   ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, y, Math.max(0, r), 0, Math.PI * 2); ctx.fill();
 }
+function spDrawWall(ctx, th, w, sx) {
+  ctx.save();
+ctx.fillStyle = th.wallBody; ctx.fillRect(sx, w.y, w.w, w.h);
+ctx.fillStyle = th.wallTop;  ctx.fillRect(sx, w.y, w.w, Math.min(10, w.h));
+ctx.strokeStyle = th.wallEdge; ctx.lineWidth = 2.5; ctx.strokeRect(sx + 1, w.y + 1, w.w - 2, w.h - 2);
+ctx.fillStyle = 'rgba(255,255,255,0.08)';
+if (w.w > 24 && w.h > 24) ctx.fillRect(sx + 6, w.y + 14, w.w - 12, Math.max(0, w.h - 22));
+  ctx.restore();
+}
+function spDrawPad(ctx, pad, sx, t) {
+  ctx.save();
+const cx = sx + pad.w * 0.5;
+const bounceLift = pad.bounce > 0 ? Math.sin(pad.bounce * Math.PI) * 8 : 0;
+const h = pad.h + bounceLift, yTop = pad.y - h;
+const rayAlpha = pad.used ? 0.25 : (0.55 + 0.35 * Math.sin(t * 8));
+ctx.strokeStyle = 'rgba(134,239,172,' + rayAlpha.toFixed(3) + ')';
+ctx.lineWidth = 2.4; ctx.lineCap = 'round';
+for (let i = -2; i <= 2; i++) {                      // 5줄기 글로우 광선
+  const rx = cx + i * (pad.w * 0.17);
+  const lift = ((t * 28 + (i + 2) * 9) % 16);
+  ctx.beginPath(); ctx.moveTo(rx, yTop - 2); ctx.lineTo(rx, yTop - 8 - lift * 0.55); ctx.stroke();
+}
+const grad = ctx.createLinearGradient(sx, yTop, sx, pad.y);   // 반타원 스프링 몸통
+grad.addColorStop(0, '#bbf7d0'); grad.addColorStop(0.5, '#22c55e'); grad.addColorStop(1, '#15803d');
+ctx.fillStyle = grad;
+ctx.beginPath(); ctx.moveTo(sx, pad.y); ctx.quadraticCurveTo(cx, yTop - h * 0.55, sx + pad.w, pad.y); ctx.closePath(); ctx.fill();
+ctx.strokeStyle = '#052e16'; ctx.lineWidth = 2.2; ctx.stroke();
+  ctx.restore();
+}
+function spDrawOrb(ctx, o, g, px, py, U, t) {
+const cx = px + U * 0.5, cy = py + U * 0.5;
+const ox = o.x - g.scrollX, oy = o.y;
+const inRange = !o.used && Math.hypot(cx - ox, cy - oy) <= (o.r + U * 0.62);
+const pulseScale = 1 + (o.pulse > 0 ? Math.sin(o.pulse * Math.PI) * 0.45 : (inRange ? 0.16 : 0.06 * Math.sin(t * 6)));
+ctx.save(); ctx.translate(ox, oy); ctx.scale(pulseScale, pulseScale);
+ctx.globalAlpha = o.used ? 0.35 : 1;
+if (!o.used) {
+  const reach = o.r * (inRange ? 2.0 : 1.55);
+  const glow = ctx.createRadialGradient(0, 0, o.r * 0.2, 0, 0, reach);
+  glow.addColorStop(0, inRange ? 'rgba(254,240,138,0.85)' : 'rgba(253,224,71,0.45)');
+  glow.addColorStop(1, 'rgba(253,224,71,0)');
+  ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(0, 0, reach, 0, Math.PI * 2); ctx.fill();
+}
+ctx.save(); ctx.rotate(t * (inRange ? 3.5 : 1.4));
+ctx.strokeStyle = inRange ? '#fef9c3' : '#fde047'; ctx.lineWidth = 2.6; ctx.lineCap = 'round';
+for (let i = 0; i < 10; i++) {
+  const a = (Math.PI * 2 * i) / 10;
+  ctx.beginPath(); ctx.moveTo(Math.cos(a) * o.r * 0.92, Math.sin(a) * o.r * 0.92);
+  ctx.lineTo(Math.cos(a) * o.r * 1.32, Math.sin(a) * o.r * 1.32); ctx.stroke();
+}
+ctx.restore();
+ctx.fillStyle = '#eab308'; ctx.beginPath(); ctx.arc(0, 0, o.r * 0.82, 0, Math.PI * 2); ctx.fill();
+ctx.strokeStyle = '#713f12'; ctx.lineWidth = 2.2; ctx.stroke();
+ctx.fillStyle = '#fef08a'; ctx.beginPath(); ctx.arc(0, 0, o.r * 0.56, 0, Math.PI * 2); ctx.fill();
+ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(0, 0, o.r * 0.25, 0, Math.PI * 2); ctx.fill();
+ctx.restore();
+}
 spDrawBasic = function (ctx, g, w, h, U, t) {
   const th = neonTheme(g), gy = g.groundY;
   const sky = ctx.createLinearGradient(0, 0, 0, gy);
@@ -74,33 +131,57 @@ spDrawBasic = function (ctx, g, w, h, U, t) {
   ctx.fillStyle = th.groundTop; ctx.fillRect(0, gy, w, 6);
   ctx.fillStyle = th.groundLine;
   for (let x = -(g.scrollX % (U * 1.6)); x < w; x += U * 1.6) ctx.fillRect(x, gy + 10, U * 0.6, 3);
+  g.level.walls.forEach(function (wl) { const sx = wl.x - g.scrollX; if (sx < w && sx + wl.w > 0) spDrawWall(ctx, th, wl, sx); });
+  g.level.pads.forEach(function (p) { const sx = p.x - g.scrollX; if (sx < w && sx + p.w > 0) spDrawPad(ctx, p, sx, t); });
   g.level.spikes.forEach(function (s) {
+    const by = s.y || gy;
     const x = s.x - g.scrollX;
     if (x > w + 30 || x + s.w < -30) return;
-    ctx.beginPath(); ctx.moveTo(x, gy); ctx.lineTo(x + s.w / 2, gy - s.h); ctx.lineTo(x + s.w, gy); ctx.closePath();
+    ctx.beginPath(); ctx.moveTo(x, by); ctx.lineTo(x + s.w / 2, by - s.h); ctx.lineTo(x + s.w, by); ctx.closePath();
     ctx.fillStyle = th.spikeFill; ctx.fill();
     ctx.strokeStyle = th.spikeOutline; ctx.lineWidth = 2; ctx.stroke();
-    ctx.fillStyle = th.spikeShade; ctx.beginPath(); ctx.moveTo(x + s.w / 2, gy - s.h); ctx.lineTo(x + s.w, gy); ctx.lineTo(x + s.w / 2, gy); ctx.fill();
+    ctx.fillStyle = th.spikeShade; ctx.beginPath(); ctx.moveTo(x + s.w / 2, by - s.h); ctx.lineTo(x + s.w, by); ctx.lineTo(x + s.w / 2, by); ctx.fill();
   });
+  g.level.orbs.forEach(function (o) { const sx = o.x - g.scrollX; if (sx > -60 && sx < w + 60) spDrawOrb(ctx, o, g, g.px, g.py, U, t); });
   spDrawCoins(ctx, g, false);
   spDrawAvatar(ctx, g, g.px + U * 0.5, g.py + U * 0.5, U * 1.05, g.rot);
 };
+function neonRad(ctx, r, stops) {
+  const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
+  stops.forEach(function (s) { grad.addColorStop(s[0], s[1]); });
+  return grad;
+}
+function neonRing(ctx, rad, color, width, from, to) {
+  ctx.strokeStyle = color; ctx.lineWidth = width; ctx.beginPath();
+  ctx.arc(0, 0, rad, (from || 0) * Math.PI / 180, (to === undefined ? 360 : to) * Math.PI / 180); ctx.stroke();
+}
+function spDrawMedal(ctx, r) { // C안 햇살 링 메달
+  const disc = function (rad, fill) { ctx.fillStyle = fill; ctx.beginPath(); ctx.arc(0, 0, rad, 0, Math.PI * 2); ctx.fill(); };
+  const o = 'rgba(255,140,0,', y = 'rgba(255,192,36,';
+  disc(r * 1.34, neonRad(ctx, r * 1.34, [[0, o + '0)'], [0.55, o + '0.06)'], [0.71, o + '0.24)'], [0.8, o + '0.29)'], [0.9, o + '0.11)'], [1, o + '0)']]));
+  disc(r * 1.15, neonRad(ctx, r * 1.15, [[0, y + '0)'], [0.7, y + '0)'], [0.86, y + '0.2)'], [0.94, y + '0.07)'], [1, y + '0)']]));
+  disc(r * 0.99, neonRad(ctx, r * 1.06, [[0, '#fff3c4'], [0.22, '#fde68a'], [0.5, '#fbbf24'], [0.78, '#f59e0b'], [1, '#d97706']]));
+  const rim = ctx.createLinearGradient(-0.75 * r, -0.9 * r, 0.75 * r, 0.9 * r);
+  [[0, '#fffbe6'], [0.24, '#fde68a'], [0.52, '#fbbf24'], [0.78, '#d97706'], [1, '#92400e']].forEach(function (s) { rim.addColorStop(s[0], s[1]); });
+  ctx.fillStyle = rim; ctx.beginPath(); ctx.arc(0, 0, r * 0.99, 0, Math.PI * 2); ctx.arc(0, 0, r * 0.775, 0, Math.PI * 2, true); ctx.fill('evenodd');
+  neonRing(ctx, r * 0.895, 'rgba(255,252,235,0.73)', r * 0.03, 196, 286);
+  neonRing(ctx, r * 0.875, 'rgba(120,53,15,0.45)', r * 0.03, 16, 106);
+  neonRing(ctx, r, '#713f12', r * 0.059);
+  neonRing(ctx, r * 0.775, '#78350f', r * 0.03);
+  neonRing(ctx, r * 0.635, 'rgba(255,247,214,0.92)', r * 0.03);
+  neonRing(ctx, r * 0.545, 'rgba(255,247,214,0.43)', r * 0.016);
+  disc(r * 0.5, neonRad(ctx, r * 0.5, [[0, 'rgba(255,255,255,1)'], [0.26, 'rgba(255,251,235,0.94)'], [0.58, 'rgba(254,240,138,0.59)'], [1, 'rgba(253,224,71,0)']]));
+  disc(r * 0.195, '#fff');
+  neonRing(ctx, r * 0.285, 'rgba(255,255,255,0.55)', r * 0.023);
+}
 spDrawCoins = function (ctx, g, absoluteY) {
   const t = g.animT;
   g.coins.forEach(function (c) {
-    const x = c.x - g.scrollX;
-    if (c.taken || x < -24 || x > g.w + 24) return;
-    const y = absoluteY ? c.y : g.groundY - c.h, r = g.U * 0.32 * (1 + Math.sin(t * 5 + c.x) * 0.06);
-    neonDot(ctx, x, y, r * 1.55, 'rgba(253,224,71,0.25)');
-    ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2;
-    for (let i = 0; i < 10; i++) {
-      const a = t * 0.8 + i * Math.PI / 5;
-      ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * r * 0.92, y + Math.sin(a) * r * 0.92); ctx.lineTo(x + Math.cos(a) * r * 1.32, y + Math.sin(a) * r * 1.32); ctx.stroke();
-    }
-    neonDot(ctx, x, y, r * 0.82, '#eab308');
-    ctx.strokeStyle = '#713f12'; ctx.stroke();
-    neonDot(ctx, x, y, r * 0.56, '#fef08a');
-    neonDot(ctx, x, y, r * 0.25, '#fff');
+    const x = c.x - g.scrollX, r = g.U * 0.32 * (1 + Math.sin(t * 5 + c.x) * 0.06);
+    if (c.taken || x < -r * 1.6 || x > g.w + r * 1.6) return;
+    ctx.save(); ctx.translate(x, absoluteY ? c.y : g.groundY - c.h);
+    spDrawMedal(ctx, r);
+    ctx.restore();
   });
 };
 spDrawAvatar = function (ctx, g, cx, cy, size, rot) {

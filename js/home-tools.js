@@ -65,17 +65,23 @@
     if (T.pin) { toast('열려 있는 방을 먼저 닫아 주세요.'); return; }
     const el = overlay('<button type="button" class="btn soft" data-t="spike">🌵 가시를 피해서</button><button type="button" class="btn soft" data-t="poop">💩 똥피하기</button><button type="button" class="btn ghost" data-t="again">다시</button><p>통과한 게임만 실전 투입</p>');
     const root = $('#student-root'), mark = document.createComment('student-root');
-    const saved = { room: S.room, pid: S.playerId, set: adapter.set };
+    const saved = { room: S.room, pid: S.playerId, set: adapter.set, avatar: S.avatar, name: S.name };
     let last = 'spike';
     root.replaceWith(mark); el.appendChild(root);
     adapter.set = async function () {}; // 테스트 결과는 저장하지 않아요
     const run = function (kind) {
       last = kind; stopStudentMiniGames(); S.miniDoneKey = null; S.playerId = 'test';
+      const avMod = AV();
+      S.avatar = (avMod && avMod.randomAvatar) ? avMod.randomAvatar() : null; S.name = '테스트';
       const now = Date.now(), poop = kind === 'poop';
       const meta = { state: 'minigame', freePersonal: true, miniKind: poop ? 'laser' : 'coin', miniMode: poop ? 0 : 1, miniSeed: now, miniStartedAt: now, miniEndsAt: now + 8000 };
       S.room = { meta: meta, players: {}, quiz: {} };
-      if (poop) startPoopGame(S.room, meta, {}, 0, 'test' + now);
-      else startSpikeGame(S.room, meta, {}, 0, 'test' + now);
+      const prevBanner = window.__qkNoMiniBanner;
+      window.__qkNoMiniBanner = true;
+      try {
+        if (poop) startPoopGame(S.room, meta, {}, 0, 'test' + now);
+        else startSpikeGame(S.room, meta, {}, 0, 'test' + now);
+      } finally { window.__qkNoMiniBanner = prevBanner; }
     };
     el.addEventListener('click', function (e) {
       const t = e.target.dataset.t;
@@ -83,7 +89,7 @@
       else if (t === 'again') run(last);
       else if (t === 'close') {
         stopStudentMiniGames(); root.innerHTML = ''; mark.replaceWith(root); el.remove();
-        adapter.set = saved.set; S.room = saved.room; S.playerId = saved.pid; S.miniDoneKey = null;
+        adapter.set = saved.set; S.room = saved.room; S.playerId = saved.pid; S.avatar = saved.avatar; S.name = saved.name; S.miniDoneKey = null;
       }
     });
   };
