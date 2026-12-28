@@ -207,7 +207,7 @@ function renderJoinAvatarPanel() {
   panel.innerHTML = '<div class="av-build-head"><b>🧸 내 아바타</b>' +
     '<button type="button" class="btn primary sm" id="av-random">🎲 다시 뽑기</button></div>' +
     '<div class="av-build-body">' +
-    '<div class="av-preview" id="av-preview">' + mod.html(av, { size: 88 }) + '<span class="av-preview-name" id="av-preview-name">' + esc(mod.displayName(av)) + '</span></div>' +
+    '<div class="av-preview" id="av-preview">' + mod.html(av, { size: 84 }) + '<span class="av-preview-name" id="av-preview-name">' + esc(mod.displayName(av)) + '</span></div>' +
     '<div class="av-parts">' +
     '<div class="av-group-chips" id="av-groups" role="group" aria-label="아바타 그룹 고르기">' + groups + '</div>' +
     tf +

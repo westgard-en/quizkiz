@@ -1759,19 +1759,19 @@ body[data-screen="teacher"]:has(#teacher-root.has-team-board) #toast-root { bott
 }
 .av-build-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; font-size: 14.5px; }
 .av-build-body { display: flex; gap: 12px; align-items: flex-start; }
-.av-preview { flex: 0 0 auto; padding: 8px 10px; border-radius: 16px; background: #fff; box-shadow: var(--shadow-sm); display: flex; flex-direction: column; align-items: center; gap: 6px; max-width: 172px; }
+.av-preview { flex: 0 0 auto; padding: 8px 10px; border-radius: 16px; background: #fff; box-shadow: var(--shadow-sm); display: flex; flex-direction: column; align-items: center; gap: 6px; max-width: 164px; }
 .av-preview-name { font-size: 12px; font-weight: 900; color: var(--ink-2); text-align: center; line-height: 1.25; word-break: keep-all; }
 .av-parts { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 7px; }
 .av-group-chips { display: flex; gap: 8px; flex-wrap: wrap; }
 .av-group-chip {
-  flex: 1 1 84px; display: flex; align-items: center; justify-content: center; gap: 5px;
-  min-height: 46px; padding: 5px 8px; border-radius: 14px; border: 2px solid #cfd3ff;
-  background: #fff; font-weight: 900; font-size: 14px; color: var(--ink-2); cursor: pointer; white-space: nowrap;
+  flex: 1 1 76px; display: flex; align-items: center; justify-content: center; gap: 4px;
+  min-height: 44px; padding: 5px 4px; border-radius: 14px; border: 2px solid #cfd3ff;
+  background: #fff; font-weight: 900; font-size: 13.5px; color: var(--ink-2); cursor: pointer; white-space: nowrap;
 }
 .av-group-txt { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.05; }
 .av-group-chip b { white-space: nowrap; }
-.av-group-chip small { font-size: 10.5px; font-weight: 800; color: var(--muted); white-space: nowrap; }
-.av-group-chip .av-group-ico { font-size: 22px; line-height: 1; }
+.av-group-chip small { font-size: 10px; font-weight: 800; color: var(--muted); white-space: nowrap; }
+.av-group-chip .av-group-ico { font-size: 19px; line-height: 1; }
 .av-group-chip.on { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.16); }
 .av-decor { margin-top: 10px; padding-top: 10px; border-top: 2px dashed #d7dbff; display: flex; flex-direction: column; gap: 6px; }
 .av-section-label { font-size: 11.5px; font-weight: 900; color: var(--muted); }
