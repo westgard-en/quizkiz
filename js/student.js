@@ -481,7 +481,7 @@ function studentWaitingHTML(room) {
   } else if (mode === 'solo') {
     gameNote = '<div class="wait-game" id="stu-wait-game">🔁 반복 모드 — 선생님이 시작하면 각자 자기 속도로 풀고 바로 정답·해설을 확인해요!</div>';
   }
-  // v2.6.3: 대기실 아바타 — meta.avatarChoose ON 이면 동물 25종 선택, OFF 면 배정된 아바타·이름만 표시
+  // v2.6.3: 대기실 아바타 — meta.avatarChoose ON 이면 동물 35종 선택, OFF 면 배정된 아바타·이름만 표시
   const lobbyChooseOn = room.meta.state === 'lobby' && room.meta.avatarChoose === true;
   const avatarPanel = '<div id="stu-lobby-avatar" class="avatar-panel stu-lobby-avatar" data-avatar-choose="' + (lobbyChooseOn ? 'on' : 'off') + '">' + studentLobbyAvatarHTML(room) + '</div>';
   return '<div class="student-wrap"><div class="card waiting-card">' +

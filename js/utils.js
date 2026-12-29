@@ -14,7 +14,7 @@
 
 
 /* ───────────────────────── 상수 & 유틸 ───────────────────────── */
-const APP_VERSION = '3.2.0'; // v3.2.0: 미니게임 3등급 거리 부스터(+0/+3/+6%) 통일 · registry.js 단일 소스 퀴즈런 미니게임 선택 · 공유 오락실(?game=arcade) · 사이드바 메뉴 편집 · 모바일 ☰ 서답 수정 · 스톱워치 점멸 제거 · 퀴즈런 아바타 1.1배
+const APP_VERSION = '3.2.1'; // v3.2.1: 가시를 피해서 기본 모드 1종 고정 + 30/60초 연속 생성(코인·가시) · 미니게임 테스트 2×2 컴팩트 + 자동 스크롤(개별 링크/QR 삭제) · 공유 오락실 오늘 랭킹(3글자 이름 · localStorage) + PC 2단 · 판다·나무늘보 v3 아바타 10종(25→35종)
 const QUIZ_KEY = 'quizkiz.quiz.v1';
 const LIBRARY_KEY = 'quizkiz.library.v1';
 const LIBRARY_FAV_KEY = 'quizkiz.library.favorites.v1'; // v1.5: ★ 즐겨찾기 (퀴즈 ID 목록)

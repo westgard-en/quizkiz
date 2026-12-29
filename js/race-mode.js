@@ -336,7 +336,7 @@ function raceV19MiniName(meta) {
   if (g) {
     if (g.id === 'dash') {
       const m = (typeof spikeMiniModeFor === 'function') ? spikeMiniModeFor(meta) : null;
-      return m ? (m.ico + ' 가시를 피해서 · ' + m.name) : '🌵 가시를 피해서';
+      return m ? (m.ico + ' ' + m.name) : '🌵 가시를 피해서'; // v3.2.1: 기본 모드 1종 고정
     }
     return g.emoji + ' ' + g.name;
   }

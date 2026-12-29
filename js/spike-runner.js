@@ -1,33 +1,22 @@
 /* ═══════════════════════════════════════════════════════════════════
-   Quizkiz (퀴즈키즈) · js/spike-runner.js  (v1.9)
+   Quizkiz (퀴즈키즈) · js/spike-runner.js  (v3.2.1)
    ───────────────────────────────────────────────────────────────────
-   · 「가시를 피해서」 4가지 모드 랜덤 미니게임 (로봇 추격 모드)
-     1) 기본 가시 피하기 (지오메트리 대시 스타일) — 점프로 가시를 넘어요
-     2) 비행기 모드 — 꾹 누르면 상승 · 놓으면 하강, 천장·바닥 가시 사이를 통과
-     3) 웨이브 구간 — 꾹 누르면 위 · 놓으면 아래, 좁은 통로를 지그재그로 통과
-     4) 화살표 피하기 — 다가오는 가시의 화살표(← → ↑ ↓)를 제때 누르기
-   · 가시·점프 패턴은 매번(seed) 랜덤 생성 · 별도 튜토리얼 없이 바로 플레이
+   · 「가시를 피해서」 — 점프로 가시를 넘고 코인을 모으는 기본 모드 1종만 실행해요 (v3.2.1)
+     (비행기 · 웨이브 · 화살표 서브모드 로테이션은 삭제 — 오락실·퀴즈런·테스트 어디서 들어와도 항상 기본 모드)
+   · 가시·코인 패턴은 매번(seed) 랜덤 생성 · 게임 시간(durationMs · endsAt) 끝까지
+     스크롤 진행에 따라 가시·코인을 이어서 계속 생성해요(30초·60초도 끊기지 않음)
    · 결과는 기존 코인 기록 형식(c|개수|스턴|2배|at|이름) 그대로 저장 → Firebase 규칙 그대로 통과
    · 불러오는 순서 (index.html): utils → audio → quiz-data → firebase-sync → library →
      solo-and-choices → teacher-live → race-mode → coin-runner → spike-runner → student → editor → app
    ═══════════════════════════════════════════════════════════════════ */
 'use strict';
 
+/* v3.2.1: 기본 「가시를 피해서」 1종 고정 — 서브모드(비행기·웨이브·화살표)는 삭제했어요 */
 const SPIKE_MODES = [
-  { id: 1, key: 'basic', name: '기본 가시 피하기', ico: '🌵', hint: '👆 화면을 누르면 점프! 가시를 넘어요 (꾹 누르면 연속 점프)' },
-  { id: 2, key: 'plane', name: '비행기 모드', ico: '✈️', hint: '✈️ 꾹 누르면 상승 · 놓으면 하강! 천장·바닥 가시 사이를 지나요' },
-  { id: 3, key: 'wave',  name: '웨이브 구간', ico: '〰️', hint: '〰️ 꾹 누르면 위로 · 놓으면 아래로! 좁은 통로를 통과하세요' },
-  { id: 4, key: 'arrow', name: '화살표 피하기', ico: '🧭', hint: '🧭 다가오는 가시의 화살표를 누르세요! (← → ↑ ↓ · 화면 버튼)' }
+  { id: 1, key: 'basic', name: '가시를 피해서', ico: '🌵', hint: '👆 화면을 누르면 점프! 가시를 넘어요 (꾹 누르면 연속 점프)' }
 ];
-const SP_MAX_COINS = 30;
-const SP_HIT_EARLY = 430; // 화살표 판정: 도착 0.43초 전부터
-const SP_HIT_LATE = 260;  // 도착 0.26초 후까지
-const SP_ARROWS = [
-  { key: 'left', glyph: '←', label: '왼쪽' },
-  { key: 'right', glyph: '→', label: '오른쪽' },
-  { key: 'up', glyph: '↑', label: '위' },
-  { key: 'down', glyph: '↓', label: '아래' }
-];
+const SP_MAX_COINS = 60;    // Firebase 규칙(c| 0~60)과 같은 상한 — 레벨 생성은 상한 없이 계속 이어서
+const SP_LEVEL_AHEAD = 9;   // 화면 오른쪽 끝 + U*9 앞까지 미리 생성
 
 /* ── 라운드 미니게임 선택(교사 클라이언트가 miniSeed로 결정) ──
    v3.2.0: minigames/registry.js 의 「포함할 미니게임」(quizkiz.quizrun.games.v1) 중에서만 무작위 선택.
@@ -41,64 +30,84 @@ function raceV19MiniPick(seed) {
   const game = QK_GAMES[s % QK_GAMES.length];
   return { id: game.id, kind: game.miniKind || game.kind, mode: game.mode, duration: game.quizrunMs || game.duration() };
 }
+/* v3.2.1: meta.miniMode 값과 관계없이 항상 기본 「가시를 피해서」 모드 1종 */
 function spikeMiniModeFor(meta) {
-  const mm = Number(meta && meta.miniMode);
-  if (mm >= 1 && mm <= 4) return SPIKE_MODES[mm - 1];
-  const seed = Math.abs(Math.floor(Number(meta && meta.miniSeed) || 0));
   return SPIKE_MODES[0];
 }
 function spikeMiniLabel(meta) {
   const m = spikeMiniModeFor(meta);
+  return m.ico + ' ' + m.name;
 }
 
-/* ── 랜덤 레벨 생성 ── */
-function spikeRunBasicLevel(rnd, U, startX, endX, floorY) {
-  const lv = { spikes: [], coins: [], walls: [], pads: [], orbs: [] };
+/* ── 랜덤 레벨 생성 (v3.2.1: 연속 생성) ──
+   게임 시작 때 endX 까지 한 번에 만들던 것을, 스크롤이 나아가는 만큼
+   화면 앞(SP_LEVEL_AHEAD)까지 구간을 이어서 생성하도록 바꿨어요.
+   → 30초 · 60초 플레이에서도 코인 상한(30개)·guard 에 막히지 않고
+     게임 종료 직전까지 가시·코인이 일정 간격으로 계속 생성됩니다. */
+function spikeRunBasicCluster(lv, rnd, U, floorY, x, endX) {
   const spW = U * 0.72, spH = U * 0.86, padW = U * 1.15, padH = Math.max(10, U * 0.34);
-  const coin = function (cx, h) { if (lv.coins.length < SP_MAX_COINS) lv.coins.push({ x: cx, h: h, taken: false }); };
+  const coin = function (cx, h) { lv.coins.push({ x: cx, h: h, taken: false }); };
   const spike = function (sx, y) { lv.spikes.push({ x: sx, w: spW, h: spH, y: y }); };
   const wall = function (wx, w, h) { lv.walls.push({ x: wx, y: floorY - h, w: w, h: h }); };
   const pad = function (px, y) { lv.pads.push({ x: px, y: y, w: padW, h: padH, used: false, bounce: 0 }); };
   const far = function (base, r) { return U * (base + rnd() * r); };
-  let x = startX + U * 1.1, guard = 0;
-  for (let i = 0; i < 3; i++) coin(x + i * U * 0.82, U * 0.54);
-  x += 3 * U * 0.82 + far(2.6, 0.7);
-  while (x < endX - U * 2.4 && guard++ < 80) {
-    const k = rnd();
-    let span, step;
-    if (k < 0.48) { // 가시 1~3개
-      const n = k < 0.22 ? 1 : (k < 0.40 ? 2 : 3);
-      for (let i = 0; i < n; i++) spike(x + i * spW);
-      span = n * spW; step = (n === 1 ? 0 : span) + far(n === 1 ? 8.6 : (n === 2 ? 8.0 : 8.2), 1.4);
-    } else if (k < 0.64) { // 부스터 + 벽
-      pad(x, floorY); wall(x + 2.2 * U, 2.1 * U, 2.25 * U);
-      span = 4.3 * U; step = far(9.3, 1.4);
-    } else if (k < 0.72) { // 벽 위 부스터 → 높은 벽
-      wall(x, 2.6 * U, 1.25 * U); pad(x + 2.6 * U - padW - 6, floorY - 1.25 * U); wall(x + 4.45 * U, 2.3 * U, 2.95 * U);
-      span = 6.75 * U; step = far(10.15, 1.2);
-    } else if (k < 0.86) { // 오브 + 가시 3개
-      lv.orbs.push({ x: x + 2.05 * U, y: floorY - 2.05 * U, r: U * 0.56, used: false, pulse: 0 });
-      for (let i = 0; i < 3; i++) spike(x + 0.9 * U + i * spW);
-      span = 3.06 * U;
-      if (rnd() < 0.5) { wall(x + 4.45 * U, 2.4 * U, 1.85 * U); span = 6.85 * U; step = far(10.45, 1.2); }
-      else step = far(9.2, 1.4);
-    } else { // 계단벽
-      const w = U * (2.4 + rnd() * 1.2);
-      wall(x, w, 1.32 * U);
-      if (w > 3.1 * U && rnd() < 0.5) lv.spikes.push({ x: x + w * 0.52, w: spW, h: spH * 0.92, y: floorY - 1.32 * U });
-      span = w; step = w + far(7.0, 1.4);
-    }
-    const arcN = 2 + Math.floor(rnd() * 2), peak = U * (2.15 + rnd() * 0.45);
-    for (let i = 0; i < arcN; i++) {
-      const t = i / (arcN - 1);
-      coin(x - U * 0.15 + (span + U * 0.3) * t, U + peak * Math.sin(Math.PI * t));
-    }
-    x += step;
-    if (rnd() < 0.4 && x < endX - U * 3) {
-      const n = 1 + Math.floor(rnd() * 2);
-      for (let i = 0; i < n; i++) coin(x + i * U * 0.82, U * 0.54);
-      x += n * U * 0.82 + U * 0.4;
-    }
+  const k = rnd();
+  let span, step;
+  if (k < 0.48) { // 가시 1~3개
+    const n = k < 0.22 ? 1 : (k < 0.40 ? 2 : 3);
+    for (let i = 0; i < n; i++) spike(x + i * spW);
+    span = n * spW; step = (n === 1 ? 0 : span) + far(n === 1 ? 8.6 : (n === 2 ? 8.0 : 8.2), 1.4);
+  } else if (k < 0.64) { // 부스터 + 벽
+    pad(x, floorY); wall(x + 2.2 * U, 2.1 * U, 2.25 * U);
+    span = 4.3 * U; step = far(9.3, 1.4);
+  } else if (k < 0.72) { // 벽 위 부스터 → 높은 벽
+    wall(x, 2.6 * U, 1.25 * U); pad(x + 2.6 * U - padW - 6, floorY - 1.25 * U); wall(x + 4.45 * U, 2.3 * U, 2.95 * U);
+    span = 6.75 * U; step = far(10.15, 1.2);
+  } else if (k < 0.86) { // 오브 + 가시 3개
+    lv.orbs.push({ x: x + 2.05 * U, y: floorY - 2.05 * U, r: U * 0.56, used: false, pulse: 0 });
+    for (let i = 0; i < 3; i++) spike(x + 0.9 * U + i * spW);
+    span = 3.06 * U;
+    if (rnd() < 0.5) { wall(x + 4.45 * U, 2.4 * U, 1.85 * U); span = 6.85 * U; step = far(10.45, 1.2); }
+    else step = far(9.2, 1.4);
+  } else { // 계단벽
+    const w = U * (2.4 + rnd() * 1.2);
+    wall(x, w, 1.32 * U);
+    if (w > 3.1 * U && rnd() < 0.5) lv.spikes.push({ x: x + w * 0.52, w: spW, h: spH * 0.92, y: floorY - 1.32 * U });
+    span = w; step = w + far(7.0, 1.4);
+  }
+  const arcN = 2 + Math.floor(rnd() * 2), peak = U * (2.15 + rnd() * 0.45);
+  for (let i = 0; i < arcN; i++) {
+    const t = i / (arcN - 1);
+    coin(x - U * 0.15 + (span + U * 0.3) * t, U + peak * Math.sin(Math.PI * t));
+  }
+  x += step;
+  if (rnd() < 0.4 && x < endX - U * 3) {
+    const n = 1 + Math.floor(rnd() * 2);
+    for (let i = 0; i < n; i++) coin(x + i * U * 0.82, U * 0.54);
+    x += n * U * 0.82 + U * 0.4;
+  }
+  return x;
+}
+/* 시작: 도입 직선 코인 3개 + 첫 구간 시작 위치(nextX)만 잡아요. 실제 구간은 spikeRunBasicExtend 가 이어서 생성 */
+function spikeRunBasicLevel(rnd, U, startX, endX, floorY) {
+  const lv = {
+    spikes: [], coins: [], walls: [], pads: [], orbs: [],
+    endX: endX, rnd: rnd, genU: U, genFloorY: floorY, genCount: 0,
+    nextX: 0
+  };
+  let x = startX + U * 1.1;
+  for (let i = 0; i < 3; i++) lv.coins.push({ x: x + i * U * 0.82, h: U * 0.54, taken: false });
+  x += 3 * U * 0.82 + U * (2.6 + rnd() * 0.7);
+  lv.nextX = x;
+  return lv;
+}
+/* lv.nextX 가 untilX 보다 앞이고 게임 끝(endX) 전이면 가시·코인 구간을 이어서 생성 */
+function spikeRunBasicExtend(lv, untilX) {
+  const U = lv.genU;
+  let guard = 0;
+  while (lv.nextX < untilX && lv.nextX < lv.endX - U * 2.4 && guard++ < 40) {
+    lv.nextX = spikeRunBasicCluster(lv, lv.rnd, U, lv.genFloorY, lv.nextX, lv.endX);
+    lv.genCount += 1;
   }
   return lv;
 }
@@ -115,59 +124,6 @@ function spikePruneCoins(lv, U, floorY, speed) {
     });
   });
   return lv;
-}
-
-function spikeRunPlaneLevel(rnd, U, startX, endX, topY, botY) {
-  const H = botY - topY;
-  const lv = { floor: [], ceil: [], coins: [] };
-  let x = startX + U * 0.8;
-  let guard = 0;
-  while (x < endX - U * 1.6 && guard++ < 80) {
-    const gapH = clamp(U * (2.5 + rnd() * 0.9), U * 2.3, H * 0.72);
-    const rest = Math.max(0, H - gapH);
-    const ceilH = rest * (0.18 + rnd() * 0.64);
-    const floorH = Math.max(U * 0.35, rest - ceilH);
-    const segW = U * (1.5 + rnd() * 1.3);
-    lv.ceil.push({ x: x, w: segW, h: Math.max(U * 0.35, ceilH) });
-    lv.floor.push({ x: x, w: segW, h: floorH });
-    const gapTop = topY + Math.max(U * 0.35, ceilH);
-    const cy = gapTop + (botY - floorH - gapTop) * 0.5;
-    if (lv.coins.length < SP_MAX_COINS) lv.coins.push({ x: x + segW * 0.5, y: cy, taken: false });
-    x += segW + U * (2.3 + rnd() * 1.2);
-  }
-  return lv;
-}
-function spikeRunWaveLevel(rnd, U, startX, endX, topY, botY) {
-  const H = botY - topY;
-  const lv = { blocks: [], coins: [] };
-  const segW = U * 2.0;
-  let x = startX + U * 0.6;
-  let center = topY + H * 0.5;
-  let guard = 0;
-  while (x < endX - U * 0.4 && guard++ < 120) {
-    const half = U * (0.98 + rnd() * 0.32);
-    const step = (rnd() - 0.5) * U * 1.5;
-    center = clamp(center + step, topY + half + U * 0.42, botY - half - U * 0.42);
-    const topH = Math.max(0, (center - half) - topY);
-    const botH = Math.max(0, botY - (center + half));
-    lv.blocks.push({ x: x, w: segW, topH: topH, botH: botH });
-    if (lv.coins.length < SP_MAX_COINS) lv.coins.push({ x: x + segW * 0.5, y: center, taken: false });
-    x += segW;
-  }
-  return lv;
-}
-function spikeRunArrowSchedule(rnd, duration) {
-  const list = [];
-  let t = 1150;
-  let prev = -1;
-  while (t < duration - 500) {
-    let d = Math.floor(rnd() * 4);
-    if (d === prev) d = (d + 1 + Math.floor(rnd() * 3)) % 4;
-    prev = d;
-    list.push({ dir: d, at: t, state: 'wait', pressed: -1 });
-    t += 520 + Math.floor(rnd() * 320);
-  }
-  return list;
 }
 
 /* ── 공통 도우미 ── */
@@ -229,11 +185,6 @@ function startSpikeGame(room, meta, q, qIndex, key) {
   // v2.3.0: 적응형 난이도 — 상위 랭킹 학생은 속도·밀도 배율(1.15~1.25, 상한 1.25)
   const diffMult = meta.freePersonal ? clamp(Number(meta.diff) || 1, 1, 1.25) : 1;
   const startAt = Number(meta.miniStartedAt) || Date.now();
-  const arrowBtns = mode.key === 'arrow'
-    ? '<div class="sp-arrows" id="sp-arrows" role="group" aria-label="화살표 버튼">' +
-      SP_ARROWS.map(function (a) { return '<button type="button" class="sp-arrow" data-sp-arrow="' + a.key + '" aria-label="' + a.label + '">' + a.glyph + '</button>'; }).join('') +
-      '</div>'
-    : '';
   root.innerHTML = miniShellHTML(room, 'coin',
     '<div class="spike-runner sp-mode-' + mode.key + '" id="spike-runner" data-mode="' + mode.key + '" data-mode-id="' + mode.id + '" data-coins="0" data-stunned="false" data-doubled="' + (doubled ? 'true' : 'false') + '" data-state="ready">' +
     '<div class="sp-hud">' +
@@ -241,9 +192,9 @@ function startSpikeGame(room, meta, q, qIndex, key) {
     '<span class="sp-hud-coins">🪙 <b id="sp-coin-count">0</b>' + (doubled ? ' <small class="cr-x2">×2</small>' : '') + '</span>' +
     '</div>' +
     '<div class="sp-wrap" id="sp-wrap"><div class="sp-stage" id="sp-stage">' +
-    '<canvas id="sp-canvas" class="sp-canvas" aria-label="가시를 피해서 ' + esc(mode.name) + ' 게임 화면"></canvas>' +
+    '<canvas id="sp-canvas" class="sp-canvas" aria-label="가시를 피해서 게임 화면"></canvas>' +
     '<div class="sp-stun" id="spike-stun" hidden><b>쨍그랑!</b><small>남은 시간 동안 멈춤…</small></div>' +
-    '</div>' + arrowBtns +
+    '</div>' +
     '</div><div class="neon-colors">' + NEON_COLORS.map(function (c) { return '<button type="button" data-neon="' + c.id + '" aria-label="' + c.id + '" style="background:' + c.main + '"></button>'; }).join('') + '</div>' +
     '<p class="sp-hint">' + esc(mode.hint) + '</p>' +
     '</div>');
@@ -266,33 +217,21 @@ function startSpikeGame(room, meta, q, qIndex, key) {
     px: Math.max(42, Math.round(m0.w * 0.16)), py: 0, vy: 0, vx: 0,
     holding: false, onGround: true, jumps: 0, buffer: 0, coyote: 0, rot: 0, scaleX: 1, scaleY: 1,
     speed: 0, scrollX: 0, animT: 0, elapsed: 0, lastTs: 0, lastCoinSfx: 0,
-    level: null, coins: [], collected: 0, hearts: 3, prompts: [],
+    level: null, coins: [], collected: 0, endX: 0,
     stunned: false, stunAt: 0, stunReason: '', shake: 0, flash: 0, hitFlash: 0,
     particles: [], floaters: [], avatarImg: avatarImg, avatarReady: false, avatarLayers: avatarLayers, avatarColor: col,
-    doubled: doubled, done: false, raf: 0, cleanup: null, dustAcc: 0,
-    arrowFlash: 0, arrowFlashKey: '', arrowFlashOk: true, diffMult: diffMult
+    doubled: doubled, done: false, raf: 0, cleanup: null, dustAcc: 0, diffMult: diffMult
   };
   const startX = g.px + U * 6.5;
-  const estSpeed = Math.max(245, Math.min(315, U * 6.8));
-  const endX = startX + estSpeed * diffMult * (durMs / 1000) + U * 6;
-  if (mode.key === 'basic') {
-    g.level = spikePruneCoins(spikeRunBasicLevel(rnd, U, startX, endX, g.groundY), U, g.groundY,
-      Math.max(245, Math.min(315, U * 6.8)) * (g.w / 560 < 1 ? 0.82 : 1));
-    g.coins = g.level.coins;
-    g.py = g.groundY - U;
-  } else if (mode.key === 'plane') {
-    g.level = spikeRunPlaneLevel(rnd, U, startX, endX, g.topY, g.groundY);
-    g.coins = g.level.coins;
-    g.py = (g.topY + g.groundY) * 0.5 - U * 0.5;
-  } else if (mode.key === 'wave') {
-    g.level = spikeRunWaveLevel(rnd, U, startX, endX, g.topY, g.groundY);
-    g.coins = g.level.coins;
-    g.py = (g.topY + g.groundY) * 0.5;
-  } else {
-    g.level = null;
-    g.prompts = spikeRunArrowSchedule(rnd, durMs);
-    g.py = g.groundY - U * 1.25;
-  }
+  // v3.2.1: 속도는 진행도에 따라 +10%까지 올라가요(평균 ×1.05) → 종료 시각(durMs) 기준으로 실제 달리는 거리 + 여유
+  const baseSpeed = Math.max(245, Math.min(315, U * 6.8)) * (g.w / 560 < 1 ? 0.82 : 1);
+  const endX = startX + baseSpeed * 1.05 * diffMult * (durMs / 1000) + U * 4;
+  g.endX = endX;
+  g.level = spikeRunBasicLevel(rnd, U, startX, endX, g.groundY);
+  g.py = g.groundY - U;
+  spikeRunBasicExtend(g.level, g.w + U * SP_LEVEL_AHEAD); // 첫 화면 앞까지 미리 생성
+  spikePruneCoins(g.level, U, g.groundY, baseSpeed);
+  g.coins = g.level.coins;
   if (mod && mod.url && av) {
     // v2.4.1: 캐릭터 단독 webp 대신 3층 레이어(코스튬·악세서리 포함)를 그대로 캔버스에 그려요
     const layers = (typeof mod.layoutLayers === 'function') ? mod.layoutLayers(av) : [];
@@ -316,7 +255,7 @@ function startSpikeGame(room, meta, q, qIndex, key) {
   }
   S.spikeGame = g;
 
-  // 입력 — 화면 아무 곳이나 탭/꾹 누르기 + 키보드(Space/↑) · 화살표 모드는 ← → ↑ ↓ + 화면 버튼
+  // 입력 — 화면 아무 곳이나 탭/꾹 누르기 + 키보드(Space/↑/W) · 기본 「가시를 피해서」 전용
   const stage = $('#sp-wrap') || cv;
   const onDown = function (e) {
     if (e && e.cancelable) e.preventDefault();
@@ -327,16 +266,6 @@ function startSpikeGame(room, meta, q, qIndex, key) {
   const onUp = function () { const gg = S.spikeGame; if (gg && !gg.done) gg.holding = false; };
   const onKeyDown = function (e) {
     const gg = S.spikeGame; if (!gg || gg.done) return;
-    const k = e.key;
-    if (gg.mode.key === 'arrow') {
-      let d = -1;
-      if (k === 'ArrowLeft') d = 0; else if (k === 'ArrowRight') d = 1; else if (k === 'ArrowUp') d = 2; else if (k === 'ArrowDown') d = 3;
-      if (d < 0) return;
-      e.preventDefault();
-      if (e.repeat) return;
-      spArrowPress(gg, d);
-      return;
-    }
     if (e.code !== 'Space' && e.code !== 'ArrowUp' && e.code !== 'KeyW') return;
     e.preventDefault();
     if (e.repeat) return;
@@ -352,14 +281,6 @@ function startSpikeGame(room, meta, q, qIndex, key) {
   window.addEventListener('pointercancel', onUp);
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('keyup', onKeyUp);
-  $$('#sp-arrows [data-sp-arrow]').forEach(function (btn) {
-    const idx = SP_ARROWS.findIndex(function (a) { return a.key === btn.dataset.spArrow; });
-    btn.addEventListener('pointerdown', function (e) {
-      e.preventDefault();
-      const gg = S.spikeGame; if (!gg || gg.done) return;
-      spArrowPress(gg, idx);
-    });
-  });
   g.cleanup = function () {
     try { stage.removeEventListener('pointerdown', onDown); } catch (e) {}
     try { window.removeEventListener('pointerup', onUp); } catch (e) {}
@@ -383,25 +304,17 @@ function spFindTouchedOrb(g) {
 function spPress(g) {
   if (!g || g.done || g.stunned) return;
   if (g.elapsed < 0) return;
-  if (g.mode.key === 'basic') {
-    const orb = spFindTouchedOrb(g);
-    if (orb) { // 공중 2차 점프 (탭해야 발동)
-      g.vy = -(2 * g.U * CR_JUMP_H / CR_AIR_HALF) * 1.02;
-      g.onGround = false; g.coyote = 0; g.buffer = 0; g.scaleX = 0.78; g.scaleY = 1.28;
-      orb.used = true; orb.pulse = 1.0;
-      spSparkle(g, orb.x - g.scrollX, orb.y, '#fde047');
-      audio.sfx('spring');
-      return;
-    }
-    if (g.onGround || g.coyote > 0) spJump(g);
-    else g.buffer = CR_BUFFER;
+  const orb = spFindTouchedOrb(g);
+  if (orb) { // 공중 2차 점프 (탭해야 발동)
+    g.vy = -(2 * g.U * CR_JUMP_H / CR_AIR_HALF) * 1.02;
+    g.onGround = false; g.coyote = 0; g.buffer = 0; g.scaleX = 0.78; g.scaleY = 1.28;
+    orb.used = true; orb.pulse = 1.0;
+    spSparkle(g, orb.x - g.scrollX, orb.y, '#fde047');
+    audio.sfx('spring');
     return;
   }
-  if (g.mode.key === 'arrow') {
-    // 화살표 모드는 화면 탭이 아니라 화살표 버튼/키로만 판정해요
-    return;
-  }
-  // plane / wave: holding만 사용
+  if (g.onGround || g.coyote > 0) spJump(g);
+  else g.buffer = CR_BUFFER;
 }
 function spJump(g) {
   const jumpH = g.U * CR_JUMP_H;
@@ -413,38 +326,16 @@ function spJump(g) {
   spDust(g, g.px + g.U * 0.5, g.groundY, 7, 'rgba(148,163,184,0.8)');
   audio.sfx('jump');
 }
-function spArrowPress(g, dir) {
-  if (!g || g.done || g.stunned || g.mode.key !== 'arrow') return;
-  const t = g.elapsed;
-  if (t < 0) return;
-  let target = null;
-  for (let i = 0; i < g.prompts.length; i++) {
-    const p = g.prompts[i];
-    if (p.state !== 'wait') continue;
-    if (t >= p.at - SP_HIT_EARLY && t <= p.at + SP_HIT_LATE) { target = p; break; }
-  }
-  if (!target) return;
-  if (target.dir === dir) {
-    target.state = 'ok'; target.pressed = dir;
-    g.collected = Math.min(SP_MAX_COINS, g.collected + 1);
-    spSparkle(g, g.px + g.U * 0.5, g.py, '#fde047');
-    spFloat(g, g.px + g.U * 0.5, g.py - 12, '회피! +1', '#16a34a');
-    audio.sfx('pop');
-  } else {
-    target.state = 'bad'; target.pressed = dir;
-    g.hearts -= 1;
-    g.arrowFlash = 0.4; g.arrowFlashKey = SP_ARROWS[dir].glyph; g.arrowFlashOk = false;
-    audio.sfx('wrong');
-    if (g.hearts <= 0) spShatter(g, Date.now(), '화살표를 놓쳤어요!');
-  }
-}
-
 function spAnim(g, ts, el) {
   el.dataset.coins = String(g.collected);
   el.dataset.stunned = g.stunned ? 'true' : 'false';
   el.dataset.state = g.stunned ? 'stunned' : (g.elapsed < 0 ? 'ready' : 'running');
-  el.dataset.hearts = String(Math.max(0, g.hearts));
-  el.dataset.prompts = String(g.prompts.filter(function (p) { return p.state === 'ok'; }).length);
+  // v3.2.1: 연속 생성 스모크 계측용 — 지금까지 생성한 코인·가시·벽·구간 수, 스크롤 위치
+  el.dataset.coinsTotal = String(g.level ? g.level.coins.length : 0);
+  el.dataset.spikesTotal = String(g.level ? g.level.spikes.length : 0);
+  el.dataset.wallsTotal = String(g.level ? g.level.walls.length : 0);
+  el.dataset.chunks = String(g.level ? g.level.genCount : 0);
+  el.dataset.scrollX = String(Math.round(g.scrollX));
   const cEl = $('#sp-coin-count'); if (cEl) cEl.textContent = String(g.collected);
   const remain = Math.max(0, Math.ceil((g.duration - g.elapsed) / 1000));
   $$('[data-mini-remain]').forEach(function (x) { x.textContent = String(remain); });
@@ -483,7 +374,6 @@ function tickSpikeGame(ts) {
   if (g.shake > 0) g.shake = Math.max(0, g.shake - dt);
   if (g.flash > 0) g.flash = Math.max(0, g.flash - dt * 3.2);
   if (g.hitFlash > 0) g.hitFlash = Math.max(0, g.hitFlash - dt * 3);
-  if (g.arrowFlash > 0) g.arrowFlash = Math.max(0, g.arrowFlash - dt * 2.2);
 
   // 파티클
   for (let i = g.particles.length - 1; i >= 0; i--) {
@@ -500,18 +390,14 @@ function tickSpikeGame(ts) {
     if (f.t <= 0) g.floaters.splice(i, 1);
   }
 
-  if (g.elapsed >= 0 && !g.stunned) {
-    if (g.mode.key === 'basic') spStepBasic(g, dt, now);
-    else if (g.mode.key === 'plane') spStepPlane(g, dt, now);
-    else if (g.mode.key === 'wave') spStepWave(g, dt, now);
-    else spStepArrow(g, dt, now);
-  }
+  if (g.elapsed >= 0 && !g.stunned) spStepBasic(g, dt, now);
   spAnim(g, ts, el);
   spDraw(g);
   g.raf = requestAnimationFrame(tickSpikeGame);
 }
 
-/* ── 1) 기본 가시 피하기 ── */
+/* ── 기본 가시 피하기 (유일한 모드) ── */
+function baseFallbackSpeed(U) { return Math.max(245, Math.min(315, U * 6.8)); }
 function spStepBasic(g, dt, now) {
   const U = g.U;
   g.scaleX += (1 - g.scaleX) * Math.min(1, dt * 12);
@@ -521,6 +407,12 @@ function spStepBasic(g, dt, now) {
   const frac = clamp(g.elapsed / g.duration, 0, 1);
   g.speed = Math.max(245, Math.min(315, U * 6.8)) * (1 + frac * 0.10) * (g.w / 560 < 1 ? 0.82 : 1) * (Number(g.diffMult) || 1);
   g.scrollX += g.speed * dt;
+  // v3.2.1: 화면 앞까지 가시·코인을 계속 이어서 생성 — 게임 종료(endX = durMs 기준) 직전까지 끊기지 않아요
+  if (g.level && g.level.nextX < g.endX - U * 2.4 && g.level.nextX < g.scrollX + g.w + U * SP_LEVEL_AHEAD) {
+    spikeRunBasicExtend(g.level, g.scrollX + g.w + U * SP_LEVEL_AHEAD);
+    spikePruneCoins(g.level, U, g.groundY, g.speed || baseFallbackSpeed(U));
+    g.coins = g.level.coins;
+  }
 
   const jumpH = U * CR_JUMP_H;
   const gr = (2 * jumpH) / (CR_AIR_HALF * CR_AIR_HALF);
@@ -589,102 +481,7 @@ for (const pad of g.level.pads) {
   for (const o of g.level.orbs) if (o.pulse > 0) o.pulse = Math.max(0, o.pulse - dt * 3.5);
 }
 
-/* ── 2) 비행기 모드 ── */
-function spStepPlane(g, dt, now) {
-  const U = g.U;
-  const frac = clamp(g.elapsed / g.duration, 0, 1);
-  g.speed = Math.max(235, Math.min(300, U * 6.5)) * (1 + frac * 0.08) * (g.w / 560 < 1 ? 0.82 : 1);
-  g.scrollX += g.speed * dt;
-  const accUp = -U * 15.5, accDown = U * 10.5;
-  g.vy += (g.holding ? accUp : accDown) * dt;
-  g.vy = clamp(g.vy, -U * 7.2, U * 7.2);
-  g.py += g.vy * dt;
-  if (g.py < g.topY) { g.py = g.topY; g.vy = Math.max(0, g.vy); }
-  if (g.py + U * 0.82 > g.groundY) { g.py = g.groundY - U * 0.82; g.vy = Math.min(0, g.vy); }
-  g.rot = clamp(g.vy / (U * 8), -0.45, 0.45);
-
-  const hitW = U * 0.7, hitH = U * 0.62, hx = g.px + U * 0.15, hy = g.py + U * 0.1;
-  const arr = [g.level.floor, g.level.ceil];
-  for (let k = 0; k < arr.length; k++) {
-    const list = arr[k];
-    for (let i = 0; i < list.length; i++) {
-      const s = list[i];
-      const sx = s.x - g.scrollX;
-      if (sx > g.px + U + 14 || sx + s.w < g.px - 14) continue;
-      const top = k === 0 ? (g.groundY - s.h) : g.topY;
-      const y0 = top + (k === 0 ? s.h * 0.2 : s.h * 0.2);
-      const h0 = s.h * 0.8;
-      if (spOverlap(hx, hy, hitW, hitH, sx + s.w * 0.15, y0, s.w * 0.7, h0)) {
-        spShatter(g, now, k === 0 ? '바닥 가시에 닿았어요!' : '천장 가시에 닿았어요!');
-        return;
-      }
-    }
-  }
-  spCollectCoins(g, now, g.px + U * 0.1, g.py + U * 0.05, U * 0.8, 'y');
-}
-
-/* ── 3) 웨이브 구간 ── */
-function spStepWave(g, dt, now) {
-  const U = g.U;
-  const frac = clamp(g.elapsed / g.duration, 0, 1);
-  g.speed = Math.max(225, Math.min(290, U * 6.2)) * (1 + frac * 0.08) * (g.w / 560 < 1 ? 0.82 : 1);
-  g.scrollX += g.speed * dt;
-  const waveV = U * 4.6;
-  g.vy = g.holding ? -waveV : waveV;
-  g.py += g.vy * dt;
-  const half = U * 0.36;
-  if (g.py < g.topY + half) { g.py = g.topY + half; }
-  if (g.py > g.groundY - half) { g.py = g.groundY - half; }
-  g.rot = g.holding ? -0.62 : 0.62;
-
-  const cx = g.px + U * 0.3, cy = g.py;
-  const hit = U * 0.46;
-  const blocks = g.level.blocks;
-  for (let i = 0; i < blocks.length; i++) {
-    const b = blocks[i];
-    const sx = b.x - g.scrollX;
-    if (sx > g.px + U + 14 || sx + b.w < g.px - 14) continue;
-    if (b.topH > 0 && spOverlap(cx - hit, cy - hit, hit * 2, hit * 2, sx, g.topY, b.w, b.topH)) {
-      spShatter(g, now, '벽에 부딪혔어요!');
-      return;
-    }
-    if (b.botH > 0 && spOverlap(cx - hit, cy - hit, hit * 2, hit * 2, sx, g.groundY - b.botH, b.w, b.botH)) {
-      spShatter(g, now, '벽에 부딪혔어요!');
-      return;
-    }
-  }
-  spCollectCoins(g, now, cx - U * 0.3, cy - U * 0.5, U * 0.6, 'point', cy, cx);
-  g.dustAcc += dt;
-  if (g.dustAcc > 0.07) {
-    g.dustAcc = 0;
-    g.particles.push({ x: cx, y: cy, vx: -g.speed * 0.25, vy: (Math.random() - 0.5) * 30, r: 2 + Math.random() * 2.4, color: 'rgba(139,92,246,0.55)', life: 0.3, maxLife: 0.3 });
-  }
-}
-
-/* ── 4) 화살표 피하기 ── */
-function spStepArrow(g, dt, now) {
-  const U = g.U;
-  const t = g.elapsed;
-  for (let i = 0; i < g.prompts.length; i++) {
-    const p = g.prompts[i];
-    if (p.state !== 'wait') continue;
-    if (t > p.at + SP_HIT_LATE) {
-      p.state = 'miss';
-      g.hearts -= 1;
-      spFloat(g, g.px + U * 0.5, g.py - 10, '놓침!', '#dc2626');
-      audio.sfx('wrong');
-      g.hitFlash = 0.5;
-      if (g.hearts <= 0) { spShatter(g, now, '화살표를 놓쳤어요!'); return; }
-    }
-  }
-  g.dustAcc += dt;
-  if (g.dustAcc > 0.3) {
-    g.dustAcc = 0;
-    g.particles.push({ x: g.px + U * (0.4 + Math.random() * 0.6), y: g.py + U, vx: -20 - Math.random() * 30, vy: -8 - Math.random() * 16, r: 2 + Math.random() * 2, color: 'rgba(148,163,184,0.5)', life: 0.3, maxLife: 0.3 });
-  }
-}
-
-// 코인 먹기 (기본/비행기는 h(바닥 높이), 웨이브는 y(절대 높이) · point는 원형 판정)
+// 코인 먹기 — h(바닥 높이) 코인과 플레이어 사각형 판정
 function spCollectCoins(g, now, px, py, size, mode, cyAbs, cxAbs) {
   for (let i = 0; i < g.coins.length; i++) {
     const c = g.coins[i];
@@ -829,10 +626,7 @@ function spDraw(g) {
   ctx.save();
   if (g.shake > 0) { const m = 8 * (g.shake / 0.34); ctx.translate((Math.random() - 0.5) * 2 * m, (Math.random() - 0.5) * 2 * m); }
 
-  if (g.mode.key === 'basic') spDrawBasic(ctx, g, w, h, U, t);
-  else if (g.mode.key === 'plane') spDrawPlane(ctx, g, w, h, U, t);
-  else if (g.mode.key === 'wave') spDrawWave(ctx, g, w, h, U, t);
-  else spDrawArrow(ctx, g, w, h, U, t);
+  spDrawBasic(ctx, g, w, h, U, t);
 
   spDrawParticles(ctx, g);
   if (g.flash > 0) { ctx.fillStyle = 'rgba(255,255,255,' + (g.flash * 0.5).toFixed(3) + ')'; ctx.fillRect(0, 0, w, h); }
@@ -861,114 +655,6 @@ function spDrawBasic(ctx, g, w, h, U, t) {
   spDrawCoins(ctx, g, false);
   spDrawAvatar(ctx, g, g.px + U * 0.5, g.py + U * 0.5 + (g.onGround ? Math.sin(t * 15) * U * 0.05 : 0), U * 1.15, g.rot);
 }
-function spDrawPlane(ctx, g, w, h, U, t) {
-  spBg(g, ctx, '#bfe3ff', '#e0f2fe', '#f5f3ff');
-  const gy = g.groundY, ty = g.topY;
-  // 바닥 잔디
-  ctx.fillStyle = '#6ee7b7'; ctx.fillRect(0, gy, w, h - gy);
-  // 천장 구름 띠
-  ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.fillRect(0, 0, w, ty);
-  // 바닥/천장 가시 기둥
-  for (let i = 0; i < g.level.floor.length; i++) {
-    const s = g.level.floor[i]; const sx = s.x - g.scrollX;
-    if (sx > w + 30 || sx + s.w < -30) continue;
-    ctx.fillStyle = '#fb7185'; ctx.strokeStyle = '#7f1d1d'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(sx, gy); ctx.lineTo(sx + s.w * 0.28, gy - s.h); ctx.lineTo(sx + s.w * 0.72, gy - s.h); ctx.lineTo(sx + s.w, gy); ctx.closePath(); ctx.fill(); ctx.stroke();
-    spDrawSpike(ctx, sx + s.w * 0.2, gy - s.h, s.w * 0.6, U * 0.5, true);
-  }
-  for (let i = 0; i < g.level.ceil.length; i++) {
-    const s = g.level.ceil[i]; const sx = s.x - g.scrollX;
-    if (sx > w + 30 || sx + s.w < -30) continue;
-    ctx.fillStyle = '#c084fc'; ctx.strokeStyle = '#581c87'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(sx, ty); ctx.lineTo(sx + s.w * 0.28, ty + s.h); ctx.lineTo(sx + s.w * 0.72, ty + s.h); ctx.lineTo(sx + s.w, ty); ctx.closePath(); ctx.fill(); ctx.stroke();
-    spDrawSpike(ctx, sx + s.w * 0.2, ty + s.h, s.w * 0.6, U * 0.5, false);
-  }
-  spDrawCoins(ctx, g, true);
-  // 비행기 꼬리 + 아바타
-  const cx = g.px + U * 0.5, cy = g.py + U * 0.5;
-  ctx.save(); ctx.translate(cx, cy); ctx.rotate(g.rot);
-  ctx.fillStyle = 'rgba(255,255,255,0.9)';
-  ctx.beginPath(); ctx.moveTo(-U * 0.9, -U * 0.12); ctx.lineTo(-U * 0.3, -U * 0.32); ctx.lineTo(-U * 0.3, U * 0.32); ctx.lineTo(-U * 0.9, U * 0.12); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = '#60a5fa'; ctx.lineWidth = 2; ctx.stroke();
-  ctx.restore();
-  spDrawAvatar(ctx, g, cx, cy, U * 1.0, g.rot);
-}
-function spDrawWave(ctx, g, w, h, U, t) {
-  spBg(g, ctx, '#e9d5ff', '#e0e7ff', '#dbeafe');
-  const gy = g.groundY, ty = g.topY;
-  ctx.fillStyle = '#a78bfa'; ctx.fillRect(0, gy, w, h - gy);
-  for (let i = 0; i < g.level.blocks.length; i++) {
-    const b = g.level.blocks[i]; const sx = b.x - g.scrollX;
-    if (sx > w + 30 || sx + b.w < -30) continue;
-    ctx.fillStyle = '#8b5cf6'; ctx.strokeStyle = '#4c1d95'; ctx.lineWidth = 2;
-    if (b.topH > 0) { ctx.fillRect(sx, ty, b.w, b.topH); ctx.strokeRect(sx, ty, b.w, b.topH); }
-    if (b.botH > 0) { ctx.fillRect(sx, gy - b.botH, b.w, b.botH); ctx.strokeRect(sx, gy - b.botH, b.w, b.botH); }
-    ctx.fillStyle = 'rgba(255,255,255,0.35)';
-    if (b.topH > 0) ctx.fillRect(sx + 3, ty + b.topH - 6, b.w - 6, 4);
-    if (b.botH > 0) ctx.fillRect(sx + 3, gy - b.botH + 2, b.w - 6, 4);
-  }
-  spDrawCoins(ctx, g, true);
-  // 웨이브 궤적
-  ctx.strokeStyle = 'rgba(139,92,246,0.45)'; ctx.lineWidth = 4; ctx.lineCap = 'round';
-  ctx.beginPath();
-  for (let k = 0; k <= 5; k++) {
-    ctx.lineTo(g.px + U * 0.3 - k * U * 0.5, g.py - (g.holding ? -1 : 1) * k * U * 0.22);
-  }
-  ctx.stroke();
-  spDrawAvatar(ctx, g, g.px + U * 0.3, g.py, U * 0.92, g.rot);
-}
-function spDrawArrow(ctx, g, w, h, U, t) {
-  spBg(g, ctx, '#fef3c7', '#e0f2fe', '#f3e8ff');
-  const gy = g.groundY;
-  ctx.fillStyle = '#99f6e4'; ctx.fillRect(0, gy, w, h - gy);
-  ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(0, gy, w, 3);
-  // 판정 존
-  const zx = g.px + U * 0.5;
-  ctx.save();
-  ctx.strokeStyle = 'rgba(59,130,246,0.35)'; ctx.lineWidth = 3; ctx.setLineDash([8, 7]);
-  ctx.beginPath(); ctx.roundRect ? ctx.roundRect(zx - U * 0.95, gy - U * 2.3, U * 1.9, U * 2.3, 16) : ctx.rect(zx - U * 0.95, gy - U * 2.3, U * 1.9, U * 2.3);
-  ctx.stroke(); ctx.restore();
-  // 다가오는 화살표 가시
-  for (let i = 0; i < g.prompts.length; i++) {
-    const p = g.prompts[i];
-    if (p.state !== 'wait') continue;
-    const dt = p.at - g.elapsed; // ms 남음
-    if (dt > 1500 || dt < -SP_HIT_LATE) continue;
-    const approach = clamp(dt / 1500, 0, 1);
-    const x = zx + (w * 0.78) * approach;
-    const active = dt <= SP_HIT_EARLY && dt >= -SP_HIT_LATE;
-    const a = SP_ARROWS[p.dir];
-    const r = U * (active ? 1.02 : 0.86) * (1 + (active ? 0.06 * Math.sin(t * 14) : 0));
-    ctx.save();
-    ctx.translate(x, gy - U * 1.15);
-    ctx.shadowColor = active ? 'rgba(239,68,68,0.75)' : 'rgba(15,23,42,0.25)'; ctx.shadowBlur = active ? 16 : 6;
-    ctx.fillStyle = active ? '#ef4444' : '#f97316';
-    ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
-    ctx.shadowBlur = 0;
-    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4; ctx.stroke();
-    ctx.fillStyle = '#ffffff'; ctx.font = '900 ' + Math.round(r * 1.15) + 'px system-ui, sans-serif';
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(a.glyph, 0, 2);
-    ctx.restore();
-    // 아래쪽 가시
-    spDrawSpike(ctx, x - U * 0.34, gy, U * 0.68, U * 0.8, true);
-  }
-  // 하트
-  ctx.font = '900 ' + Math.round(U * 0.5) + 'px system-ui, sans-serif';
-  ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-  for (let i = 0; i < 3; i++) {
-    ctx.globalAlpha = i < g.hearts ? 1 : 0.28;
-    ctx.fillText(i < g.hearts ? '❤️' : '🖤', 14 + i * U * 0.62, 12);
-  }
-  ctx.globalAlpha = 1;
-  // 아바타
-  spDrawAvatar(ctx, g, zx, gy - U * 0.62 + Math.sin(t * 8) * U * 0.03, U * 1.05, 0);
-  if (g.hitFlash > 0) {
-    ctx.fillStyle = 'rgba(239,68,68,' + (g.hitFlash * 0.5).toFixed(3) + ')';
-    ctx.fillRect(0, 0, w, h);
-  }
-}
-
 /* ── 종료 · 결과 ── */
 function finishSpikeGame() {
   const g = S.spikeGame;
@@ -976,8 +662,7 @@ function finishSpikeGame() {
   g.done = true;
   try { cancelAnimationFrame(g.raf); } catch (e) {}
   if (g.cleanup) { try { g.cleanup(); } catch (e) {} }
-  let coins = clamp(Math.round(g.collected), 0, SP_MAX_COINS);
-  if (g.mode.key === 'arrow') coins = clamp(g.prompts.filter(function (p) { return p.state === 'ok'; }).length, 0, SP_MAX_COINS);
+  const coins = clamp(Math.round(g.collected), 0, SP_MAX_COINS);
   const payload = { key: g.key, coins: coins, stunned: !!g.stunned, doubled: !!g.doubled, at: Date.now(), name: S.name, modeKey: g.mode.key, modeName: g.mode.name, modeId: g.mode.id };
   S.spikeGame = null;
   S.miniDoneKey = g.key;

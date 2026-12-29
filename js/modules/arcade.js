@@ -1,6 +1,6 @@
 'use strict';
 /* ═══════════════════════════════════════════════════════════════════
-   Quizkiz v3.2.0 · js/modules/arcade.js — 공유 오락실 (?game=arcade · ?game={id})
+   Quizkiz v3.2.1 · js/modules/arcade.js — 공유 오락실 (?game=arcade · ?game={id})
    ───────────────────────────────────────────────────────────────────
    · ?game=arcade       → 로그인·교사 화면 없이 아이들 전용 오락실 선택창 (registry.js QK_GAMES 자동 연동)
    · ?game={id}         → 해당 게임만 바로 전체화면 실행 (poop · dash · line-pang · retro-stopwatch)
@@ -10,16 +10,23 @@
    · Firebase 0: 오늘의 내 최고 기록은 기기 localStorage(quizkiz.arcade.best.v1)에만 저장
        { date: 'YYYY-MM-DD', records: { 'game:setting': { v, label, at } } } — 날짜가 바뀌면 자동 초기화
    · 최고 기록을 갱신하면 결과 카드에 「🎉 오늘 신기록!」 배지
+   · v3.2.1: 오늘 랭킹 — 게임이 끝나면 3글자(한글/영문/숫자 · maxlength=3) 이름을 입력해
+       localStorage(quizkiz.arcade.rank.v1) { date, nick, boards: { 'game:setting': [{ name, v, label, at }] } }
+       에 상위 10위로 즉시 등록 · 정렬 (같은 이름은 오늘 최고 기록 하나만 · 날짜가 바뀌면 자동 초기화)
+   · PC 넓은 화면은 [게임 화면 | 오늘 랭킹] 좌우 2단, 좁은 화면은 게임 바로 아래 컴팩트 랭킹
    · 게임 본체는 퀴즈런과 같은 registry.startRoom 을 #student-root 에 그려서 그대로 재사용해요.
    ═══════════════════════════════════════════════════════════════════ */
 (function () {
   const BEST_KEY = 'quizkiz.arcade.best.v1';
   const PREF_KEY = 'quizkiz.arcade.pref.v1';
+  const RANK_KEY = 'quizkiz.arcade.rank.v1';
+  const RANK_MAX = 10;
   const QUICK_TIMES = [10, 30, 60];
   const WATCH_ROUNDS = [1, 3];
   let pref = loadPref();
   let run = null;
   let pollId = 0, nextTimer = 0;
+  let pendingResult = null; // 결과 카드의 랭킹 등록 대기 정보 { id, setting, v, label }
 
   function $(id) { return document.getElementById(id); }
   function todayStr(d) {
@@ -59,6 +66,74 @@
   }
   function bestKey(id, setting) { return id + ':' + setting; }
   function getBest(id, setting) { const b = loadBest(); return b.records[bestKey(id, setting)] || null; }
+
+  /* ── v3.2.1: 오늘 랭킹 (기기 localStorage · 날짜가 바뀌면 자동 초기화) ── */
+  function sanitizeNick(v) {
+    return String(v == null ? '' : v).replace(/[^가-힣a-zA-Z0-9]/g, '').slice(0, 3); // 한글/영문/숫자 · 3글자까지
+  }
+  function loadRank() {
+    let raw = null;
+    try { raw = JSON.parse(localStorage.getItem(RANK_KEY) || 'null'); } catch (e) { raw = null; }
+    const today = todayStr();
+    const nick = (raw && typeof raw.nick === 'string') ? sanitizeNick(raw.nick) : '';
+    if (raw && raw.date === today && raw.boards && typeof raw.boards === 'object') {
+      return { v: 1, date: today, nick: nick, boards: raw.boards };
+    }
+    return { v: 1, date: today, nick: nick, boards: {} }; // 날짜가 바뀌면 랭킹은 새로 시작 (마지막 이름만 이어서)
+  }
+  function saveRank(o) { try { localStorage.setItem(RANK_KEY, JSON.stringify(o)); } catch (e) {} }
+  function savedNick() { return loadRank().nick || ''; }
+  function getRank(id, setting) {
+    const list = loadRank().boards[bestKey(id, setting)];
+    return Array.isArray(list) ? list.slice(0, RANK_MAX) : [];
+  }
+  function submitRank(id, setting, name, v, label) {
+    const nk = sanitizeNick(name);
+    if (!nk) return null;
+    const o = loadRank();
+    const k = bestKey(id, setting);
+    const list = Array.isArray(o.boards[k]) ? o.boards[k].slice() : [];
+    const value = Number(v) || 0;
+    const at = Date.now();
+    const i = list.findIndex(function (x) { return x.name === nk; });
+    if (i >= 0) { // 같은 이름은 오늘 최고 기록 하나만 — 더 좋은 점수일 때만 바꿔요
+      if (value > (Number(list[i].v) || 0)) list[i] = { name: nk, v: value, label: String(label || ''), at: at };
+    } else {
+      list.push({ name: nk, v: value, label: String(label || ''), at: at });
+    }
+    list.sort(function (a, b) { return (Number(b.v) || 0) - (Number(a.v) || 0) || ((a.at || 0) - (b.at || 0)); });
+    o.boards[k] = list.slice(0, RANK_MAX);
+    o.nick = nk; o.date = todayStr();
+    saveRank(o);
+    const mine = o.boards[k].find(function (x) { return x.name === nk; });
+    const rank = mine ? (o.boards[k].indexOf(mine) + 1) : 0;
+    return { name: nk, rank: rank, inTop: rank >= 1 && rank <= RANK_MAX, list: o.boards[k].slice() };
+  }
+  function rankPanelHTML() {
+    if (!run) return '';
+    const g = run.game;
+    const list = getRank(g.id, run.setting);
+    const me = savedNick();
+    let body = '';
+    if (list.length) {
+      body = '<ol class="arc-rank-list">' + list.map(function (x, i) {
+        return '<li class="arc-rank-row' + (x.name === me ? ' me' : '') + '" data-rank-idx="' + (i + 1) + '" data-rank-name="' + esc(x.name) + '">' +
+          '<span class="arc-rank-no">' + (i + 1) + '.</span>' +
+          '<span class="arc-rank-name">' + esc(x.name) + '</span>' +
+          '<span class="arc-rank-score">' + esc(x.label) + '</span>' +
+          '</li>';
+      }).join('') + '</ol>';
+    } else {
+      body = '<p class="arc-rank-empty">오늘 아직 기록이 없어요.<br>첫 기록의 주인공이 되어 보세요!</p>';
+    }
+    return '<div class="arc-rank-head"><b>🏆 오늘 랭킹</b><span class="arc-rank-sub">' + g.emoji + ' ' + esc(g.name) + ' · ' + esc(settingLabel(g.id)) + '</span></div>' +
+      body +
+      '<p class="arc-rank-foot">이 기기에만 저장 · 날짜가 바뀌면 새로 시작</p>';
+  }
+  function renderRank() {
+    const el = $('arcade-rank');
+    if (el) el.innerHTML = rankPanelHTML();
+  }
   function submitBest(id, setting, v, label) {
     const b = loadBest();
     const k = bestKey(id, setting);
@@ -114,7 +189,7 @@
       '<div class="arc-opt-row"><span class="arc-opt-label">⏱ 스톱워치 판수 <small>스톱워치 타이밍!</small></span><div class="arc-chips" role="group" aria-label="스톱워치 판수">' + roundChips + '</div></div>' +
       '</section>' +
       '<div class="arcade-grid">' + games.map(gameCardHTML).join('') + '</div>' +
-      '<p class="arcade-foot">🏆 오늘 최고 기록은 이 기기의 localStorage 에만 저장돼요 (날짜가 바뀌면 새로 시작!) · 부스터는 퀴즈런 거리 부스터(+0% · +3% · +6%)와 같은 3등급이에요.</p>' +
+      '<p class="arcade-foot">🏆 오늘 최고 기록과 오늘 랭킹은 이 기기의 localStorage 에만 저장돼요 (날짜가 바뀌면 새로 시작!) · 게임이 끝나면 3글자 이름으로 오늘 랭킹에 오를 수 있어요 · 부스터는 퀴즈런 거리 부스터(+0% · +3% · +6%)와 같은 3등급이에요.</p>' +
       '</div>';
   }
   function playBarHTML(g) {
@@ -145,6 +220,7 @@
     window.scrollTo(0, 0);
     prepStudentState();
     run = { id: g.id, game: g, key: '', durMs: 0, setting: settingOf(g.id), mode: g.soloRounds ? 'watch' : 'timed', round: 1, roundsTotal: g.soloRounds ? pref.rounds : 1, results: [], startedAt: 0 };
+    renderRank(); // v3.2.1: 게임 화면 옆(모바일은 바로 아래) 오늘 랭킹
     if (g.soloRounds) startStopwatchRound();
     else startTimedRound(g);
   }
@@ -154,7 +230,7 @@
     const key = g.keyPrefix + 'arc' + now + Math.floor(Math.random() * 1000);
     const meta = {
       state: 'minigame', mode: 'arcade', miniKind: g.miniKind,
-      miniMode: g.id === 'dash' ? (1 + Math.floor(Math.random() * 4)) : g.mode,
+      miniMode: g.id === 'dash' ? 1 : g.mode, // v3.2.1: 가시를 피해서는 기본 모드 1종 고정 (서브모드 로테이션 삭제)
       miniKey: key, miniQ: 0, miniSeed: Math.floor(Math.random() * 1e9),
       miniStartedAt: now, miniEndsAt: now + durMs, freePersonal: true, diff: 1, arcade: true,
     };
@@ -241,7 +317,7 @@
       tierIdx = qkBoostTierOfResult('poop', { hit: hit });
     }
     const sub = submitBest(g.id, r.setting, v, label);
-    showResult({ game: g, settingText: settingLabel(g.id), main: main, extra: '', tierIdx: tierIdx, sub: sub });
+    showResult({ game: g, setting: r.setting, settingText: settingLabel(g.id), main: main, extra: '', tierIdx: tierIdx, sub: sub, v: v, label: label });
   }
   function finishStopwatch() {
     const r = run;
@@ -263,10 +339,40 @@
       tierIdx = qkBoostTierOfResult('retro-stopwatch', last);
     }
     const sub = submitBest('retro-stopwatch', r.setting, total, label);
-    showResult({ game: g, settingText: settingLabel(g.id), main: main, extra: extra, tierIdx: tierIdx, sub: sub });
+    showResult({ game: g, setting: r.setting, settingText: settingLabel(g.id), main: main, extra: extra, tierIdx: tierIdx, sub: sub, v: total, label: label });
   }
 
-  /* ── 결과 카드 ── */
+  /* ── 결과 카드 + 3글자 이름 랭킹 등록 (v3.2.1) ── */
+  function nickBoxHTML(nick) {
+    return '<div class="arc-nick" id="arc-nick">' +
+      '<label class="arc-nick-label" for="arc-nick-input">🏆 오늘 랭킹에 남길 3글자 이름</label>' +
+      '<div class="arc-nick-row">' +
+      '<input class="arc-nick-input" id="arc-nick-input" type="text" maxlength="3" autocomplete="off" spellcheck="false" placeholder="3글자" aria-label="오늘 랭킹에 남길 3글자 이름 (한글·영문·숫자)" value="' + esc(nick || '') + '">' +
+      '<button type="button" class="btn primary sm" data-arc-nick-save>등록</button>' +
+      '</div>' +
+      '<p class="arc-nick-msg" id="arc-nick-msg">한글·영문·숫자 3글자까지 · 마지막에 쓴 이름은 다음 판에 미리 채워져요</p>' +
+      '</div>';
+  }
+  function saveNickname() {
+    const input = $('arc-nick-input');
+    if (!input || !pendingResult) return;
+    const name = sanitizeNick(input.value);
+    input.value = name;
+    const msg = $('arc-nick-msg');
+    if (!name) {
+      if (msg) { msg.textContent = '한글·영문·숫자로 1~3글자를 입력해 주세요!'; msg.classList.add('err'); }
+      try { input.focus(); } catch (e) {}
+      return;
+    }
+    const res = submitRank(pendingResult.id, pendingResult.setting, name, pendingResult.v, pendingResult.label);
+    if (!res) return;
+    renderRank(); // 오늘 랭킹에 즉시 반영 (정렬 + 내 이름 강조)
+    const box = $('arc-nick');
+    if (box) {
+      box.innerHTML = '<p class="arc-nick-done" id="arc-nick-done" data-rank-name="' + esc(res.name) + '" data-rank-pos="' + res.rank + '">✅ <b>' + esc(res.name) + '</b> — 오늘 랭킹 <b>' + res.rank + '위</b>' + (res.inTop ? '에 올랐어요!' : ' 밖이에요. 다음 판에 도전!') + '</p>';
+    }
+    if (typeof toast === 'function') toast('🏆 ' + res.name + ' — 오늘 랭킹 ' + res.rank + '위!');
+  }
   function showResult(o) {
     const box = $('arcade-result');
     if (!box) return;
@@ -275,9 +381,11 @@
     const best = s.best || null;
     const tierIdx = (typeof qkClampTier === 'function') ? qkClampTier(o.tierIdx) : 0;
     const pct = qkBoostPct(tierIdx), m = qkBoostM(tierIdx);
+    pendingResult = { id: o.game.id, setting: (o.setting != null ? o.setting : settingOf(o.game.id)), v: Number(o.v) || 0, label: o.label || o.main || '' };
+    const stage = $('arcade-stage'); if (stage) stage.hidden = true; // 결과 카드가 게임 화면 자리에 (랭킹은 옆/아래에 그대로)
     box.hidden = false;
     box.dataset.arcNew = isNew ? '1' : '0';
-    box.innerHTML = '<div class="arc-result-card" id="arc-result-card" data-new="' + (isNew ? '1' : '0') + '" data-arc-game-result="' + esc(o.game.id) + '" data-tier="' + tierIdx + '" data-boost="' + pct + '">' +
+    box.innerHTML = '<div class="arc-result-card" id="arc-result-card" data-new="' + (isNew ? '1' : '0') + '" data-arc-game-result="' + esc(o.game.id) + '" data-tier="' + tierIdx + '" data-boost="' + pct + '" data-score="' + pendingResult.v + '">' +
       '<div class="arc-res-emoji" aria-hidden="true">' + o.game.emoji + '</div>' +
       '<div class="arc-res-game">' + esc(o.game.name) + ' · ' + esc(o.settingText) + '</div>' +
       (isNew ? '<div class="arc-new-badge" id="arc-new-badge">🎉 오늘 신기록!</div>' : '') +
@@ -285,10 +393,12 @@
       (o.extra ? '<div class="arc-res-extra">' + esc(o.extra) + '</div>' : '') +
       '<div class="arc-res-boost">퀴즈런 거리 부스터 <b>+' + pct + '% (+' + m + 'm)</b></div>' +
       '<div class="arc-res-best" id="arc-res-best">' + (best ? ('🏆 오늘 최고: ' + esc(best.label)) : '') + '</div>' +
+      nickBoxHTML(savedNick()) +
       '<div class="arc-res-actions"><button type="button" class="btn primary" data-arc-again>🔁 다시 하기</button><button type="button" class="btn ghost" data-arc-home>← 오락실</button></div>' +
       '</div>';
     const bar = $('arcade-play-bar');
     if (bar) { const b = bar.querySelector('[data-arc-best]'); if (b) b.textContent = bestLineHTML(o.game.id); }
+    renderRank();
     const card = document.getElementById('arc-result-card');
     if (card) card.focus && card.focus();
   }
@@ -305,7 +415,11 @@
       '<div class="arc-res-extra">다음 판 준비 중…</div>' +
       '</div>';
   }
-  function hideResult() { const box = $('arcade-result'); if (box) { box.hidden = true; box.innerHTML = ''; } }
+  function hideResult() {
+    const box = $('arcade-result'); if (box) { box.hidden = true; box.innerHTML = ''; box.dataset.arcNew = '0'; }
+    const stage = $('arcade-stage'); if (stage) stage.hidden = false;
+    pendingResult = null;
+  }
 
   function stopRun() {
     if (pollId) { clearInterval(pollId); pollId = 0; }
@@ -318,6 +432,8 @@
       S.playerId = null; S.avatar = null; S.name = ''; S.pin = null;
     }
     window.__qkNoMiniBanner = false;
+    pendingResult = null;
+    const rk = $('arcade-rank'); if (rk) rk.innerHTML = '';
     const root = $('student-root');
     if (root) root.innerHTML = '';
   }
@@ -352,8 +468,16 @@
     const root = $('arcade-root');
     if (!root) return true;
     root.innerHTML = '<div id="arcade-home"></div>' +
-      '<div id="arcade-play" hidden><div class="arcade-play-bar" id="arcade-play-bar"></div><div id="arcade-stage"></div></div>' +
-      '<div id="arcade-result" class="arc-result" hidden></div>';
+      '<div id="arcade-play" hidden>' +
+        '<div class="arcade-play-bar" id="arcade-play-bar"></div>' +
+        '<div class="arcade-play-body">' +
+          '<div class="arcade-main" id="arcade-main">' +
+            '<div id="arcade-stage"></div>' +
+            '<div id="arcade-result" class="arc-result" hidden></div>' +
+          '</div>' +
+          '<aside class="arcade-rank" id="arcade-rank" aria-label="오늘 랭킹"></aside>' +
+        '</div>' +
+      '</div>';
     const stage = $('arcade-stage');
     const sr = $('student-root');
     if (stage && sr && sr.parentNode !== stage) stage.appendChild(sr); // 오락실 게임도 #student-root 에 그려요
@@ -368,15 +492,23 @@
       if (rd) { pref.rounds = Number(rd.dataset.arcRounds) || 1; savePref(); audio.sfx('pop'); $('arcade-home').innerHTML = homeHTML(); return; }
       if (e.target.closest('[data-arc-back]') || e.target.closest('[data-arc-home]')) { audio.sfx('pop'); backHome(); return; }
       if (e.target.closest('[data-arc-again]')) { audio.sfx('pop'); again(); return; }
+      if (e.target.closest('[data-arc-nick-save]')) { audio.sfx('pop'); saveNickname(); return; }
+    });
+    root.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter' || !e.target || e.target.id !== 'arc-nick-input') return;
+      e.preventDefault();
+      saveNickname();
     });
     if (direct) startRun(direct.id);
     return true;
   }
 
   window.QKArcade = {
-    BEST_KEY: BEST_KEY, PREF_KEY: PREF_KEY,
+    BEST_KEY: BEST_KEY, PREF_KEY: PREF_KEY, RANK_KEY: RANK_KEY, RANK_MAX: RANK_MAX,
     tryBoot: tryBoot, urlFor: urlFor, todayStr: todayStr,
     loadBest: loadBest, getBest: getBest, submitBest: submitBest, settingOf: settingOf,
+    loadRank: loadRank, getRank: getRank, submitRank: submitRank, renderRank: renderRank,
+    sanitizeNick: sanitizeNick, savedNick: savedNick, saveNickname: saveNickname,
     start: startRun, backHome: backHome, again: again,
     getState: function () { return { pref: Object.assign({}, pref), run: run ? { id: run.id, key: run.key, setting: run.setting, round: run.round, roundsTotal: run.roundsTotal, results: run.results.slice() } : null }; },
   };

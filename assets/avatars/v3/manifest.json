@@ -1,9 +1,9 @@
 {
-  "version": "3.0.0",
+  "version": "3.1.0",
   "frameSize": 240,
   "frameCount": 4,
   "frameMs": 120,
-  "animals": ["shiba", "cat", "bear", "rabbit", "dino"],
+  "animals": ["shiba", "cat", "bear", "rabbit", "dino", "panda", "sloth"],
   "avatars": [
     {"id": "shiba-painter", "animal": "shiba", "name": "화가 시바", "file": "shiba-painter.webp"},
     {"id": "shiba-astro", "animal": "shiba", "name": "우주 시바", "file": "shiba-astro.webp"},
@@ -29,6 +29,16 @@
     {"id": "dino-pilot", "animal": "dino", "name": "파일럿 공룡", "file": "dino-pilot.webp"},
     {"id": "dino-ski", "animal": "dino", "name": "스키 공룡", "file": "dino-ski.webp"},
     {"id": "dino-picnic", "animal": "dino", "name": "피크닉 공룡", "file": "dino-picnic.webp"},
-    {"id": "dino-hawaii", "animal": "dino", "name": "하와이 공룡", "file": "dino-hawaii.webp"}
+    {"id": "dino-hawaii", "animal": "dino", "name": "하와이 공룡", "file": "dino-hawaii.webp"},
+    {"id": "panda-kungfu", "animal": "panda", "name": "쿵푸 판다", "file": "panda-kungfu.webp"},
+    {"id": "panda-cafe", "animal": "panda", "name": "바리스타 판다", "file": "panda-cafe.webp"},
+    {"id": "panda-scout", "animal": "panda", "name": "캠핑 판다", "file": "panda-scout.webp"},
+    {"id": "panda-gamer", "animal": "panda", "name": "게이머 판다", "file": "panda-gamer.webp"},
+    {"id": "panda-donut", "animal": "panda", "name": "도넛 판다", "file": "panda-donut.webp"},
+    {"id": "sloth-runner", "animal": "sloth", "name": "마라톤 나무늘보", "file": "sloth-runner.webp"},
+    {"id": "sloth-pillow", "animal": "sloth", "name": "꿀잠 나무늘보", "file": "sloth-pillow.webp"},
+    {"id": "sloth-coffee", "animal": "sloth", "name": "모닝 나무늘보", "file": "sloth-coffee.webp"},
+    {"id": "sloth-flower", "animal": "sloth", "name": "나들이 나무늘보", "file": "sloth-flower.webp"},
+    {"id": "sloth-skate", "animal": "sloth", "name": "보더 나무늘보", "file": "sloth-skate.webp"}
   ]
 }

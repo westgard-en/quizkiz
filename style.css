@@ -2912,3 +2912,88 @@ body.arcade-mode main { max-width: 1060px; padding: 14px clamp(10px, 2.4vw, 24px
 .arc-play-btn { margin-top: auto; }
 .arc-card { justify-content: flex-start; }
 .t-side-logo .t-side-name { display: inline-flex; align-items: baseline; gap: 0; }
+
+/* ════════════════════════════════════════════════════════════════════
+   v3.2.1 — 🎮 미니게임 테스트 컴팩트 · 🏆 오락실 오늘 랭킹(2단·3글자) · 🐾 아바타 35종 갤러리
+   ════════════════════════════════════════════════════════════════════ */
+
+/* 1) 🎮 미니게임 테스트 — 오락실 전체 링크/QR 1줄 · 게임 선택 2×2 · 게임 누르면 자동 스크롤 */
+.mg-test { padding: 10px 12px 20px; }
+.mg-test-head { display: flex; flex-direction: column; align-items: center; gap: 6px; max-width: 760px; margin: 0 auto 6px; text-align: center; }
+.mg-test-head h2 { margin: 0; font-size: clamp(19px, 3vw, 26px); font-weight: 900; }
+.mg-test-arcade { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; margin: 0; }
+.mg-test-arcade .btn { margin: 0; min-height: 40px; }
+.mg-test-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; max-width: 520px; margin: 6px auto 4px; }
+.mg-test-grid .mg-test-play { margin: 0; width: 100%; min-width: 0; min-height: 46px; padding: 6px 8px; font-size: 15px; font-weight: 900; white-space: nowrap; }
+.mg-test-tools { display: flex; justify-content: center; align-items: center; gap: 6px; flex-wrap: wrap; margin: 4px 0; }
+.mg-test-tools .btn { margin: 0; min-height: 40px; }
+.mg-test .mg-menu-btn { display: none; }
+.mg-test.mg-playing .mg-menu-btn { display: inline-flex; }
+.mg-test.mg-playing .mg-test-head, .mg-test.mg-playing .mg-test-grid, .mg-test.mg-playing .mg-test-note { display: none; }
+.mg-test.mg-playing .mg-test-tools { margin: 0 0 4px; padding: 2px 0; }
+.mg-test-stage { display: none; max-width: 760px; margin: 0 auto; text-align: center; }
+.mg-test.mg-playing .mg-test-stage { display: block; }
+.mg-test-stage #student-root { width: 100%; }
+.mg-test-note { margin: 8px auto 0; max-width: 640px; }
+@media (max-width: 420px) {
+  .mg-test { padding: 8px 8px 18px; }
+  .mg-test-grid { gap: 6px; }
+  .mg-test-grid .mg-test-play { font-size: 14px; padding: 6px 4px; }
+  .mg-test-tools .btn { padding: 6px 10px; font-size: 13.5px; }
+}
+
+/* 2) 🏆 공유 오락실 — PC [게임 화면 | 오늘 랭킹] 2단 · 모바일은 게임 바로 아래 컴팩트 랭킹 */
+.arcade-play-body { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 14px; align-items: start; max-width: 1120px; margin: 0 auto; }
+.arcade-main { min-width: 0; }
+.arcade-rank { position: sticky; top: 12px; padding: 14px 12px 10px; border-radius: 22px; border: 2px solid #e2e8fb; background: linear-gradient(#ffffff, #f7f5ff); box-shadow: 0 8px 20px rgba(51, 65, 85, .08); text-align: left; }
+.arc-rank-head { display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; }
+.arc-rank-head b { font-size: 18px; font-weight: 900; color: #1f2a44; }
+.arc-rank-sub { font-size: 12.5px; font-weight: 800; color: var(--muted); word-break: keep-all; }
+.arc-rank-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.arc-rank-row { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 12px; background: #f7f8ff; border: 1.5px solid #edf0fb; font-size: 14px; font-weight: 900; color: #1f2a44; }
+.arc-rank-row.me { background: #ede9fe; border-color: #c4b5fd; }
+.arc-rank-no { flex: 0 0 auto; min-width: 22px; color: #7c3aed; font-weight: 900; font-variant-numeric: tabular-nums; }
+.arc-rank-name { flex: 0 0 auto; min-width: 44px; letter-spacing: .02em; }
+.arc-rank-score { margin-left: auto; font-size: 12px; font-weight: 800; color: var(--ink-2); text-align: right; white-space: nowrap; }
+.arc-rank-empty { margin: 6px 0; font-size: 13px; font-weight: 800; color: var(--muted); line-height: 1.5; text-align: center; padding: 14px 6px; border-radius: 12px; background: #fafbff; border: 1.5px dashed #dfe4f5; }
+.arc-rank-foot { margin: 8px 0 0; font-size: 11px; font-weight: 700; color: var(--muted); text-align: center; }
+/* 결과 카드는 모달 대신 게임 화면 자리에 (오른쪽 랭킹을 가리지 않아요) */
+.arc-result { position: static; inset: auto; z-index: auto; display: flex; align-items: flex-start; justify-content: center; padding: 6px 0 0; background: transparent; }
+.arc-result-card { max-height: none; }
+/* 결과 카드 3글자 이름 입력 */
+.arc-nick { width: 100%; margin-top: 2px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.arc-nick-label { font-size: 13px; font-weight: 900; color: #4c1d95; }
+.arc-nick-row { display: flex; align-items: center; gap: 8px; }
+.arc-nick-input { width: 112px; min-height: 46px; padding: 6px 10px; border-radius: 14px; border: 2.5px solid #c4b5fd; background: #fff; font: inherit; font-size: 20px; font-weight: 900; text-align: center; letter-spacing: .06em; color: #1f2a44; }
+.arc-nick-input:focus { outline: 3px solid #a78bfa; outline-offset: 1px; }
+.arc-nick-msg { margin: 0; font-size: 11.5px; font-weight: 700; color: var(--muted); word-break: keep-all; }
+.arc-nick-msg.err { color: #dc2626; font-weight: 800; }
+.arc-nick-done { margin: 4px 0 0; padding: 8px 12px; border-radius: 14px; background: #ede9fe; color: #4c1d95; font-size: 14px; font-weight: 900; }
+@media (max-width: 900px) {
+  .arcade-play-body { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .arcade-rank { position: static; padding: 10px 10px 8px; border-radius: 18px; }
+  .arc-rank-head { flex-direction: row; align-items: baseline; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
+  .arc-rank-head b { font-size: 16px; }
+  .arc-rank-sub { font-size: 11.5px; }
+  .arc-rank-list { gap: 3px; max-height: 236px; overflow: auto; }
+  .arc-rank-row { padding: 4px 8px; font-size: 13px; border-radius: 10px; }
+  .arc-rank-score { font-size: 11.5px; }
+  .arc-rank-foot { margin-top: 6px; font-size: 10.5px; }
+}
+
+/* 3) 🐾 아바타 미리보기 — 7동물 · 35종 전체 갤러리 */
+.av-prev-head { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; margin: 4px 0 6px; }
+.av-prev-head h2 { margin: 0; font-size: clamp(19px, 3vw, 26px); font-weight: 900; }
+.av-prev-all-head { margin: 10px 0 4px; font-size: 15px; font-weight: 900; color: #1f2a44; }
+.av-prev-all-head span { font-size: 13px; font-weight: 800; color: var(--muted); }
+.av-gallery { max-width: 780px; margin: 0 auto; display: flex; flex-direction: column; gap: 8px; text-align: left; }
+.av-g-row { background: #fff; border: 2px solid var(--line); border-radius: 16px; padding: 8px 10px; box-shadow: var(--shadow-sm); }
+.av-g-title { margin: 0 0 4px; font-size: 14px; font-weight: 900; color: #1f2a44; }
+.av-g-title small { font-size: 11px; font-weight: 800; color: var(--muted); }
+.av-g-items { display: flex; flex-wrap: wrap; gap: 6px; }
+.av-g-item { margin: 0; width: 76px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.av-g-item figcaption { font-size: 10.5px; font-weight: 800; color: var(--ink-2); line-height: 1.25; word-break: keep-all; text-align: center; }
+@media (max-width: 420px) {
+  .av-g-item { width: 64px; }
+  .av-g-item figcaption { font-size: 9.5px; }
+}

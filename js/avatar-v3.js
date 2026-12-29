@@ -8,7 +8,7 @@
   const mod = window.QuizkizAvatars;
   if (!mod) return;
   const BASE = 'assets/avatars/v3/';
-  const ANIMAL_NAMES = { shiba: '🐶 시바', cat: '🐱 고양이', bear: '🐻 곰', rabbit: '🐰 토끼', dino: '🦖 공룡' };
+  const ANIMAL_NAMES = { shiba: '🐶 시바', cat: '🐱 고양이', bear: '🐻 곰', rabbit: '🐰 토끼', dino: '🦖 공룡', panda: '🐼 판다', sloth: '🦥 나무늘보' };
   window.quizkizAvatarV3 = fetch(BASE + 'manifest.json', { cache: 'no-cache' }).then(function (r) { return r.json(); }).then(install)
     .catch(function (e) { window.quizkizAvatarV3Failed = true; console.warn('v3 아바타를 못 읽어 v2 를 써요', e); });
 
@@ -35,6 +35,10 @@
         (badge ? '<b>' + esc(badge) + '</b>' : '') + '</span>';
     };
     const animalOf = function (v) { return byId[norm(v)].animal; };
+    // v3.2.1: 🐾 아바타 미리보기 전체 갤러리 · 동물 칩용 (manifest 의 7동물 · 35종)
+    mod.list = function () { return list.slice(); };
+    mod.animals = function () { return mf.animals.slice(); };
+    mod.animalName = function (k) { return ANIMAL_NAMES[k] || k; };
 
     /* ── v2.6.3: 학생 대기실(lobby) 아바타 선택 패널 ── */
     window.joinAvatarGroupOf = function (m, v) { return animalOf(v); };
@@ -96,7 +100,7 @@
     // manifest 를 다 읽은 뒤 이미 대기실이 떠 있으면 패널을 다시 그려요
     if (typeof refreshStudentLobbyAvatar === 'function') refreshStudentLobbyAvatar();
 
-    // 🧪 아바타 미리보기: 25종 전체
+    // 🧪 아바타 미리보기: 35종 전체 (v3.2.1)
     const btn = $('#ht-av');
     if (btn) btn.onclick = function () {
       const el = document.createElement('div');
