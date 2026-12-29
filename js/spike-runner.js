@@ -98,6 +98,21 @@ function spikeRunBasicLevel(rnd, U, startX, endX, floorY) {
   }
   return lv;
 }
+// v2.6.0: 벽 속 동전과, 높은 벽에서 떨어지는 동안 중력 때문에 닿을 수 없는 아래쪽 동전 제거
+function spikePruneCoins(lv, U, floorY, speed) {
+  const r = U * 0.32, gr = 2 * U * CR_JUMP_H / (CR_AIR_HALF * CR_AIR_HALF);
+  lv.coins = lv.coins.filter(function (c) {
+    return lv.walls.every(function (w) {
+      const top = floorY - w.y, end = w.x + w.w;
+      if (c.x > w.x && c.x < end && c.h < top - r) return false;
+      if (top <= U * 2 || c.x <= end) return true; // 낮은 벽 낙하 동전은 유지
+      const t = (c.x - end) / speed;
+      return c.h + r >= Math.max(0, top - 0.5 * gr * t * t);
+    });
+  });
+  return lv;
+}
+
 function spikeRunPlaneLevel(rnd, U, startX, endX, topY, botY) {
   const H = botY - topY;
   const lv = { floor: [], ceil: [], coins: [] };
@@ -257,7 +272,8 @@ function startSpikeGame(room, meta, q, qIndex, key) {
   const estSpeed = Math.max(245, Math.min(315, U * 6.8));
   const endX = startX + estSpeed * diffMult * (durMs / 1000) + U * 6;
   if (mode.key === 'basic') {
-    g.level = spikeRunBasicLevel(rnd, U, startX, endX, g.groundY);
+    g.level = spikePruneCoins(spikeRunBasicLevel(rnd, U, startX, endX, g.groundY), U, g.groundY,
+      Math.max(245, Math.min(315, U * 6.8)) * (g.w / 560 < 1 ? 0.82 : 1));
     g.coins = g.level.coins;
     g.py = g.groundY - U;
   } else if (mode.key === 'plane') {

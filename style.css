@@ -2490,9 +2490,8 @@ body.rc-board-on #present-helper { display: none !important; }
 .dd-robot { position: absolute; top: 0; width: 64px; transform: translateX(-50%); }
 .dd-robot svg { width: 100%; height: auto; }
 .dd-me, .dd-drop { position: absolute; transform: translate(-50%, -50%); pointer-events: none; }
-.dd-me { top: 86%; }
+.dd-me { top: calc(92% - 52px); width: 104px; height: 104px; }
 .dd-drop { font-size: 34px; white-space: nowrap; }
-.dd-drop.gold { filter: sepia(1) saturate(8); }
 .dd-info { position: absolute; right: 10px; top: 8px; background: #fff; border-radius: 99px; padding: 2px 10px; }
 .sc-open { position: fixed; right: 12px; bottom: 76px; z-index: 90; padding: 8px 14px; border-radius: 99px; border: 1px solid #cbd5e1; background: #fff; }
 .sc-open.math { background: #fde047; font-size: 20px; font-weight: 900; }
@@ -2609,3 +2608,7 @@ body.booting .boot-note { display: block; }
 .av3-opt.on { border-color: #2563eb; }
 .av3-all { display: flex; flex-wrap: wrap; justify-content: center; }
 .av3-all figure { margin: 8px; }
+
+/* v2.6.0 똥피하기 */
+.dd-me.left > :not(.dd-hats) { transform: scaleX(-1); }
+.dd-me.shield::after { content: ""; position: absolute; inset: -12px; border-radius: 50%; border: 3px solid rgba(56,189,248,.95); background: radial-gradient(circle, rgba(186,230,253,.1) 45%, rgba(56,189,248,.45)); }

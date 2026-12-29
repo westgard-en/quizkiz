@@ -6,12 +6,44 @@ function miniBanner(text) {
   document.body.appendChild(el);
   setTimeout(function () { el.remove(); }, 1500);
 }
+const POOP_SCALE = 0.8;    // 똥 크기 (1 = 예전 크기)
+const DD_AVATAR_PX = 104;  // 아바타 크기 (예전 52)
+// 그림의 투명 여백을 뺀 실제 외곽(0~1). 못 읽으면 기본값을 써요
+function fitPoopAvatar(me, hats) {
+  me.box = { l: 0.18, r: 0.82, t: 0.08, b: 0.94 };
+  const img = me.querySelector('img');
+  const place = function () {
+    try {
+      const n = 60, c = document.createElement('canvas');
+      c.width = c.height = n;
+      const ctx = c.getContext('2d');
+      ctx.drawImage(img, 0, 0, n, n);
+      const px = ctx.getImageData(0, 0, n, n).data;
+      let l = n, r = 0, t = n, b = 0;
+      for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+        if (px[(y * n + x) * 4 + 3] < 40) continue;
+        l = Math.min(l, x); r = Math.max(r, x + 1); t = Math.min(t, y); b = Math.max(b, y + 1);
+      }
+      if (r > l) me.box = { l: l / n, r: r / n, t: t / n, b: b / n };
+    } catch (e) {}
+    hats.style.bottom = ((1 - me.box.t) * 100) + '%';
+  };
+  if (img && !img.complete) img.addEventListener('load', place, { once: true });
+  else if (img) place();
+}
+function poopTouches(me, drop) {
+  const a = me.getBoundingClientRect(), d = drop.getBoundingClientRect(), box = me.box;
+  const x = d.left + d.width / 2, y = d.top + d.height / 2, r = d.height * 0.3;
+  const flip = me.classList.contains('left');
+  const l = a.left + a.width * (flip ? 1 - box.r : box.l), rt = a.left + a.width * (flip ? 1 - box.l : box.r);
+  return x + r > l && x - r < rt && y + r > a.top + a.height * box.t && y - r < a.top + a.height * box.b;
+}
 function startPoopGame(room, meta, q, qIndex, key) {
   const root = $('#student-root');
   if (!root) return;
   const av = S.avatar || playerAvatarOf(S.room, S.playerId) || (AV() && AV().randomAvatar && AV().randomAvatar()) || null;
   root.innerHTML = miniShellHTML(room, 'laser',
-    '<div class="dd-stage" id="dd-stage"><div class="dd-robot">' + rcRobotSVG() + '</div><div class="dd-me" id="dd-me"><span class="dd-hats" id="dd-hats"></span>' + avatarBadgeHTML(av, av ? '' : S.name, 52) + '</div><div class="dd-floor" aria-hidden="true"></div><div class="dd-piles" id="dd-piles" aria-hidden="true"></div><b class="dd-info" id="dd-info"></b></div>');
+    '<div class="dd-stage" id="dd-stage"><div class="dd-robot">' + rcRobotSVG() + '</div><div class="dd-me" id="dd-me"><span class="dd-hats" id="dd-hats"></span>' + avatarBadgeHTML(av, av ? '' : S.name, DD_AVATAR_PX) + '</div><div class="dd-floor" aria-hidden="true"></div><div class="dd-piles" id="dd-piles" aria-hidden="true"></div><b class="dd-info" id="dd-info"></b></div>');
   startMiniCountdown(room, key);
   if (!window.__qkNoMiniBanner) miniBanner('다음 게임: 똥피하기! 방향키로 똥을 피해요!');
   // v2.3.0: 개인 자유 속도 미니게임 — 적응형 난이도 배율(1.15~1.25, 상한 1.25) · 예외 보상 없음(동일 보너스)
@@ -45,6 +77,8 @@ function addPile(x) {
     setTimeout(function () { if (g.lastHitAt === now) { stage.classList.remove('hit'); me.classList.remove('hit'); } }, 280);
     audio.sfx('wrong');
   }
+  let lastPos = g.x;
+  fitPoopAvatar(me, hats);
   const keys = function (e) {
     const d = e.key === 'ArrowLeft' ? -1 : (e.key === 'ArrowRight' ? 1 : 0);
     if (!d) return;
@@ -72,14 +106,18 @@ function addPile(x) {
     g.x = clamp(g.x + g.dir * 75 * dt * (now < g.slowMoveUntil ? 0.5 : 1), 6, 94);
     me.classList.toggle('slowed', now < g.slowMoveUntil);
     me.style.left = g.x + '%';
+    me.classList.toggle('shield', g.shield);
+    if (g.x !== lastPos) me.classList.toggle('left', g.x < lastPos);
+    lastPos = g.x;
     robot.style.left = (50 + Math.sin(now / 500) * 35) + '%';
     stage.dataset.sky = p < 0.34 ? 'morning' : (p < 0.67 ? 'sunset' : 'night');
     if (t > firstDropAt && now > next /* 배너 직후 바로 첫 똥 */) {
       next = now + (520 - 320 * p) / diffMult;
       const r = Math.random();
-      const type = r < 0.06 ? 'gold' : (r < 0.11 ? 'rainbow' : (r < 0.15 ? 'umbrella' : 'poop'));
+      const type = r < 0.05 ? 'rainbow' : (r < 0.09 ? 'umbrella' : 'poop');
       const el = document.createElement('span');
       el.className = 'dd-drop ' + type;
+      el.style.fontSize = (34 * POOP_SCALE) + 'px';
       el.textContent = type === 'umbrella' ? '☂️' : (type === 'rainbow' ? '🌈💩' : '💩');
       stage.appendChild(el);
       drops.push({ el: el, type: type, x: 8 + Math.random() * 84, y: 8 });
@@ -88,9 +126,8 @@ function addPile(x) {
     drops = drops.filter(function (d) {
       d.y += speed * dt;
       d.el.style.left = d.x + '%'; d.el.style.top = d.y + '%';
-      if (d.y > 78 && d.y < 94 && Math.abs(d.x - g.x) < 8) {
-        if (d.type === 'gold') g.hit = Math.max(0, g.hit - 1);
-        else if (d.type === 'rainbow') slowUntil = now + 3000;
+      if (poopTouches(me, d.el)) {
+        if (d.type === 'rainbow') slowUntil = now + 3000;
         else if (d.type === 'umbrella') g.shield = true;
         else if (g.shield) { g.shield = false; g.shieldUsed = true; }
         else { g.hit = Math.min(3, g.hit + 1); onPoopHit(now); }
