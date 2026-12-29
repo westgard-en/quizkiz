@@ -12,7 +12,8 @@ function qkGameByKind(kind) { return qkGame(kind === 'laser' ? 'poop' : 'dash');
 
 /* 🧪 테스트 창 전용 미니게임 (v3.1.1 — 퀴즈런 랜덤 로테이션 QK_GAMES 에는 넣지 않아요)
    계약: start(container, { durationMs, onFinish(score, stats) }) → { stop(), destroy(), getState() }
-   window.LinePangGame 은 minigames/line-pang.js (defer 로 이 파일 다음에 로드) — 호출할 때 읽어요. */
+   window.LinePangGame 은 minigames/line-pang.js (defer 로 이 파일 다음에 로드) — 호출할 때 읽어요.
+   v3.1.2 추가: retro-stopwatch(ID-002) — 계약 start(container, { targetMs, onFinish(result) }) → { stop(), destroy(), getState() } */
 const QK_TEST_GAMES = [
   { id: 'line-pang', emoji: '🍪', name: '한 줄 팡!', sub: '빈칸에 딱 맞는 조각을 1탭으로!', durationMs: 10000,
     start: function (container, options) {
@@ -21,6 +22,14 @@ const QK_TEST_GAMES = [
         return null;
       }
       return window.LinePangGame.start(container, options);
+    } },
+  { id: 'retro-stopwatch', emoji: '⏱️', name: '스톱워치 타이밍!', sub: '숫자가 사라진 뒤 감으로 목표 시간을 맞춰요!',
+    start: function (container, options) {
+      if (typeof window === 'undefined' || !window.RetroStopwatchGame || typeof window.RetroStopwatchGame.start !== 'function') {
+        if (typeof console !== 'undefined') console.warn('[registry] window.RetroStopwatchGame 이 없어요 — minigames/retro-stopwatch.js 로드 확인');
+        return null;
+      }
+      return window.RetroStopwatchGame.start(container, options);
     } },
 ];
 function qkTestGame(id) { return QK_TEST_GAMES.find(function (x) { return x.id === id; }) || null; }

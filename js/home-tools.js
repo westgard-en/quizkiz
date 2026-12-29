@@ -31,13 +31,16 @@
       const avMod = AV();
       S.avatar = (avMod && avMod.randomAvatar) ? avMod.randomAvatar() : null; S.name = '테스트';
       const tg = (typeof qkTestGame === 'function') ? qkTestGame(kind) : null;
-      if (tg) { // v3.1.1: 테스트 창 전용 미니게임 — start(container, { durationMs, onFinish }) 계약
+      if (tg) { // v3.1.1: 테스트 창 전용 미니게임 — 한 줄 팡 onFinish(score, stats) · v3.1.2 스톱워치 타이밍!(retro-stopwatch) onFinish(result)
+        root.innerHTML = ''; // v3.1.2: 앞서 열었던 실전 미니게임(똥피하기·가시) DOM 정리
         testHost = document.createElement('div');
         testHost.className = 'lp-test-host';
         testHost.style.cssText = 'width:100%;height:calc(100vh - 120px);min-height:440px;max-width:760px;margin:8px auto 0;text-align:left;';
         el.insertBefore(testHost, root);
-        testCtl = tg.start(testHost, { durationMs: tg.durationMs || 10000, onFinish: function (score, stats) {
-          window.__qkLinePangLast = { score: score, stats: stats };
+        const isStopwatch = tg.id === 'retro-stopwatch';
+        testCtl = tg.start(testHost, { durationMs: tg.durationMs || 10000, onFinish: function (a, b) {
+          if (isStopwatch) window.__qkRetroStopwatchLast = a; // { score, deltaMs, absDeltaMs, elapsedMs, targetMs, tier, ... }
+          else window.__qkLinePangLast = { score: a, stats: b };
         } });
         return;
       }
