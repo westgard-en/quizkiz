@@ -6,6 +6,15 @@ function miniBanner(text) {
   document.body.appendChild(el);
   setTimeout(function () { el.remove(); }, 1500);
 }
+/* v3.1.0: 트랙 로봇 그림을 삭제한 뒤 똥피하기 위쪽 '똥 뿌리는 구름' 그림을 따로 둬요 */
+function poopDropperSVG() {
+  return '<svg viewBox="0 0 120 80" aria-hidden="true">' +
+    '<circle cx="36" cy="42" r="24" fill="#fde68a" stroke="#f59e0b" stroke-width="4"/>' +
+    '<circle cx="84" cy="42" r="24" fill="#fde68a" stroke="#f59e0b" stroke-width="4"/>' +
+    '<ellipse cx="60" cy="48" rx="52" ry="26" fill="#fde68a" stroke="#f59e0b" stroke-width="4"/>' +
+    '<circle cx="46" cy="46" r="4.5" fill="#78350f"/><circle cx="74" cy="46" r="4.5" fill="#78350f"/>' +
+    '<path d="M48 58 Q60 66 72 58" fill="none" stroke="#78350f" stroke-width="4" stroke-linecap="round"/></svg>';
+}
 const POOP_SCALE = 0.8;    // 똥 크기 (1 = 예전 크기)
 const DD_AVATAR_PX = 104;  // 아바타 크기 (예전 52)
 // 그림의 투명 여백을 뺀 실제 외곽(0~1). 못 읽으면 기본값을 써요
@@ -43,7 +52,7 @@ function startPoopGame(room, meta, q, qIndex, key) {
   if (!root) return;
   const av = S.avatar || playerAvatarOf(S.room, S.playerId) || (AV() && AV().randomAvatar && AV().randomAvatar()) || null;
   root.innerHTML = miniShellHTML(room, 'laser',
-    '<div class="dd-stage" id="dd-stage"><div class="dd-robot">' + rcRobotSVG() + '</div><div class="dd-me" id="dd-me"><span class="dd-hats" id="dd-hats"></span>' + avatarBadgeHTML(av, av ? '' : S.name, DD_AVATAR_PX) + '</div><div class="dd-floor" aria-hidden="true"></div><div class="dd-piles" id="dd-piles" aria-hidden="true"></div><b class="dd-info" id="dd-info"></b></div>');
+    '<div class="dd-stage" id="dd-stage"><div class="dd-robot">' + poopDropperSVG() + '</div><div class="dd-me" id="dd-me"><span class="dd-hats" id="dd-hats"></span>' + avatarBadgeHTML(av, av ? '' : S.name, DD_AVATAR_PX) + '</div><div class="dd-floor" aria-hidden="true"></div><div class="dd-piles" id="dd-piles" aria-hidden="true"></div><b class="dd-info" id="dd-info"></b></div>');
   startMiniCountdown(room, key);
   if (!window.__qkNoMiniBanner) miniBanner('다음 게임: 똥피하기! 방향키로 똥을 피해요!');
   // v2.3.0: 개인 자유 속도 미니게임 — 적응형 난이도 배율(1.15~1.25, 상한 1.25) · 예외 보상 없음(동일 보너스)

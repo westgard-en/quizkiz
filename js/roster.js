@@ -5,6 +5,8 @@
      선생님 시작 화면(제목)에서 rosterApply* 가 자동으로 불려요.
    · 명단이 비었거나 {학생N} 수보다 짧으면 → 가상 이름 20종에서 중복 없이 무작위로 채워서 자동 치환해요
      ({학생1} 같은 중괄호가 문제에 그대로 보이는 일이 없어요).
+   · v3.1.0 셔플 백: 명단이 {학생N} 자리 수보다 많아도(예: 25명 · {학생1}~{학생4}) 문제마다 주머니(bag)에서
+     중복 없이 랜덤으로 꺼내 배정하고, 한 바퀴 다 쓰면 다시 섞어요 → 모든 학생이 골고루 나와요.
    · {학생1}(은/는) · (이/가) · (을/를) · (와/과) · (아/야) · (이) 받침 조사는 이름에 맞게 자동 보정. */
 const ROSTER_KEY = 'quizkiz.roster.v1';
 const ROSTER_RE = /\{학생(\d+)\}/;
@@ -61,22 +63,87 @@ function rosterText(text, map) {
     return name + (m.indexOf('(이)') >= 0 && end ? '이' : '');
   });
 }
-/* 퀴즈(문제·제목·해설 등 모든 문자열)에 이름을 직접 매핑: 1번째 이름 → {학생1}, 2번째 이름 → {학생2} */
+/* ── v3.1.0: 셔플 백(Shuffle Bag) — {학생N} 이름 배정 ──
+   명단 전체를 무작위로 섞은 주머니(bag)에서 문제마다 필요한 만큼 이름을 꺼내요.
+   · 한 문제 안에서는 같은 이름이 두 번 나오지 않아요(중복 없음).
+   · 주머니가 비면(= 전원이 한 번씩 나온 뒤) 명단을 다시 섞어 새로 채워요 → 모든 학생이 골고루 나와요.
+   · 명단이 비었거나 문제의 자리 수보다 적으면 기존처럼 가상 이름 20종에서 중복 없이 채워요. */
+function rosterShuffleWith(arr, rnd) {
+  const a = arr.slice();
+  const r = typeof rnd === 'function' ? rnd : Math.random;
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; }
+  return a;
+}
+/* 한 단위(문제 하나·제목 한 줄) 안에 쓰인 {학생N} 번호들을 오름차순·중복 제거로 모아요 */
+function rosterNumsIn(unit) {
+  let s = '';
+  try { s = JSON.stringify(unit == null ? '' : unit); } catch (e) { return []; }
+  const out = [];
+  const re = new RegExp(ROSTER_NUM_RE.source, 'g');
+  let m;
+  while ((m = re.exec(s))) { const n = Number(m[1]); if (isFinite(n) && n >= 1 && out.indexOf(n) < 0) out.push(n); }
+  return out.sort(function (a, b) { return a - b; });
+}
+/* 주머니에서 nums 에 배정할 이름을 뽑아 map({ '1': '이름', ... })을 돌려줘요. bag 은 호출 사이에 이어지는 배열(주머니) */
+function rosterDrawMap(cleanNames, nums, bag, rnd) {
+  const distinct = [];
+  cleanNames.forEach(function (n) { if (n && distinct.indexOf(n) < 0) distinct.push(n); });
+  const used = {}, picked = [];
+  const wantReal = Math.min(nums.length, distinct.length);
+  let guard = 0;
+  while (picked.length < wantReal && guard < 5000) {
+    guard++;
+    if (!bag.length) {
+      const fresh = rosterShuffleWith(distinct, rnd);
+      for (let i = 0; i < fresh.length; i++) bag.push(fresh[i]);
+    }
+    const nm = bag.shift();
+    if (!nm || used[nm]) continue;   // 한 문제 안 중복은 건너뛰고 주머니에서 다음 이름을 꺼내요
+    used[nm] = true; picked.push(nm);
+  }
+  if (picked.length < nums.length) {
+    // 명단이 부족할 때: 기존 가상 이름 20종 폴백 (중복 없이)
+    const pool = ROSTER_FAKE_NAMES.filter(function (x) { return !used[x]; });
+    const shuffled = rosterShuffleWith(pool, rnd);
+    let pi = 0;
+    while (picked.length < nums.length) {
+      picked.push(pi < shuffled.length ? shuffled[pi++] : ('친구' + (picked.length + 1)));
+    }
+  }
+  const map = {};
+  nums.forEach(function (n, i) { map[String(n)] = picked[i]; });
+  return map;
+}
+/* 퀴즈(문제·제목·해설 등 모든 문자열)에 이름을 매핑 — v3.1.0: 문제마다 셔플 백에서 새로 꺼내요 */
 function rosterFill(quiz, names, opts) {
   const o = opts || {};
   const part = quiz || {};
   const maxN = rosterMaxIndex(part);
   if (!maxN) return part;
-  const list = rosterResolveNames(names != null ? names : rosterLoad(), maxN, o.rand);
-  const map = {};
-  for (let i = 0; i < list.length; i++) map[String(i + 1)] = list[i];
-  const walk = function (v) {
+  const clean = rosterCleanNames(names != null ? names : rosterLoad());
+  const rnd = (typeof o.rand === 'function') ? o.rand : Math.random;
+  const bag = Array.isArray(o.bag) ? o.bag : [];
+  const walkWithMap = function (v, map) {
     if (typeof v === 'string') return rosterText(v, map);
-    if (Array.isArray(v)) return v.map(walk);
-    if (v && typeof v === 'object') { const out = {}; Object.keys(v).forEach(function (k) { out[k] = walk(v[k]); }); return out; }
+    if (Array.isArray(v)) return v.map(function (x) { return walkWithMap(x, map); });
+    if (v && typeof v === 'object') { const out = {}; Object.keys(v).forEach(function (k) { out[k] = walkWithMap(v[k], map); }); return out; }
     return v;
   };
-  return walk(part);
+  const fillUnit = function (unit) {
+    const nums = rosterNumsIn(unit);
+    if (!nums.length) return unit;
+    return walkWithMap(unit, rosterDrawMap(clean, nums, bag, rnd));
+  };
+  // 퀴즈 한 벌이면 문제 하나하나가 독립된 단위 (제목·설명은 한 단위)
+  if (part && typeof part === 'object' && Array.isArray(part.questions)) {
+    const out = {};
+    Object.keys(part).forEach(function (k) {
+      out[k] = (k === 'questions') ? part.questions.map(fillUnit) : fillUnit(part[k]);
+    });
+    return out;
+  }
+  if (Array.isArray(part)) return part.map(fillUnit);
+  return fillUnit(part);
 }
 /* 퀴즈 한 벌(제목·설명·문제)에 자동 적용 — {학생N} 이 없으면 원본 그대로 */
 function rosterApplyQuiz(quiz) { return ROSTER_RE.test(JSON.stringify(quiz || {})) ? rosterFill(quiz, rosterLoad()) : quiz; }

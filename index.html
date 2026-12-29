@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#4f46e5">
-  <meta name="quizkiz-version" content="3.0.0">
+  <meta name="quizkiz-version" content="3.1.0">
   <title>Quizkiz</title>
-  <meta name="description" content="Quizkiz(퀴즈키즈) — 교실에서 바로 쓰는 실시간 퀴즈 플랫폼. 선택형(4/5지)·OX·선잇기·서술형·빈칸형·발표형·순서형 문제와 해설에 이미지·유튜브를 넣고, 반 친구들과 함께 풀어요. 🤖 로봇탈출 레이스(가시를 피해서 코인 러너·3레인 레이저 피하기·하위 20% 역전 보상), 팀 파워업, 4배 오일파스텔 아바타 80+80+80(524,880 조합), 반복 모드 우리 반 TOP 10, 랜덤 배경음악 10곡!">
+  <meta name="description" content="Quizkiz(퀴즈키즈) — 교실에서 바로 쓰는 실시간 퀴즈 플랫폼. 선택형(4/5지)·OX·선잇기·서술형·빈칸형·발표형·순서형 문제와 해설에 이미지·유튜브를 넣고, 반 친구들과 함께 풀어요. 🏃 퀴즈런(문제 풀이 + 똥피하기·가시를 피해서 미니게임 달리기 경주), 팀 파워업, v3 동물 아바타 25종, 혼자 복습 TOP 10, 랜덤 배경음악 10곡!">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8E%AF%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
 </head>
-<body class="booting" data-screen="home" data-app-version="3.0.0">
+<body class="booting" data-screen="home" data-app-version="3.1.0">
   <p class="boot-note" role="status">불러오는 중…</p>
 
   <!-- 장식용 배경 도형 -->
@@ -25,6 +25,7 @@
 
   <!-- 상단 바 -->
   <header class="topbar">
+    <button type="button" class="topbar-hub" id="btn-teacher-hub" hidden aria-label="교사 메뉴로 (방은 그대로 유지)">☰ 메뉴</button>
     <button type="button" class="brand" id="brand-btn" aria-label="Quizkiz 홈으로">
       <span class="brand-mark" aria-hidden="true">🎯</span>
       <span class="brand-text">Quiz<b>kiz</b></span>
@@ -46,51 +47,25 @@
 
   <main id="main">
 
-    <!-- ══════════ 교사 홈 (교사 로그인 후) — v1.9: 메뉴는 「수업하기」 + 「퀴즈 저장소」 딱 2개 ══════════ -->
+    <!-- ══════════ 교사 홈 (v3.1.0) — 왼쪽 사이드바 3메뉴(홈 · 내 퀴즈 · 퀴즈 도서관) + 오른쪽 화면 전환 ══════════ -->
     <section id="screen-home" class="screen" aria-label="교사 홈">
-      <div class="teacher-home" id="teacher-home">
-        <div class="th-head">
-          <span class="th-pill">🏫 교사 홈</span>
-          <div id="home-quiz-info" class="quiz-info-bar"></div>
-        </div>
-
-        <!-- ① 수업하기 → 내부에서 일반 수업용 · 게임 모드 · 반복 모드 -->
-        <div class="card th-class-card" id="th-class-card">
-          <div class="th-class-head">
-            <span class="th-ico" aria-hidden="true">🏫</span>
-            <span class="th-body"><b>수업하기</b><small>일반 수업용 · 게임 모드 · 반복 모드</small></span>
+      <div class="teacher-shell" id="teacher-shell">
+        <div class="t-side-backdrop" id="t-side-backdrop" hidden></div>
+        <aside class="t-side" id="t-side" aria-label="교사 메뉴"></aside>
+        <div class="t-main" id="t-main">
+          <div class="t-main-top">
+            <button type="button" class="t-drawer-btn" id="t-drawer-btn" aria-label="메뉴 서랍 열기" aria-controls="t-side" aria-expanded="false">☰</button>
+            <div id="home-quiz-info" class="quiz-info-bar"></div>
           </div>
-          <div class="th-class-sub" id="th-class-sub" role="group" aria-label="수업 종류 선택">
-            <button type="button" class="th-class-opt" data-class-cat="class">
-              <span class="tco-ico" aria-hidden="true">🏫</span>
-              <span class="tco-body"><b>일반 수업용</b><small>설명 → 카운트다운 풀이 → 정답 분포 → 해설 → 시상식</small></span>
-              <span class="tco-arrow" aria-hidden="true">→</span>
-            </button>
-            <button type="button" class="th-class-opt tco-game" data-class-cat="game">
-              <span class="tco-ico" aria-hidden="true">🎮</span>
-              <span class="tco-body"><b>게임 모드</b><small>🤖 로봇 추격 모드 — 모든 라운드까지 로봇으로부터 도망치세요!</small></span>
-              <span class="tco-arrow" aria-hidden="true">→</span>
-            </button>
-            <button type="button" class="th-class-opt" data-class-cat="solo">
-              <span class="tco-ico" aria-hidden="true">🔁</span>
-              <span class="tco-body"><b>반복 모드</b><small>QR·링크로 학생 입장 · 각자 속도로 반복 학습</small></span>
-              <span class="tco-arrow" aria-hidden="true">→</span>
-            </button>
+          <div class="t-view" id="t-view-home" data-t-tab="home">
+            <div id="home-dashboard" class="home-dashboard"></div>
           </div>
-        </div>
-
-        <!-- ② 퀴즈 저장소 (하단 · 기존 목록/편집/출제 기능 유지) -->
-        <div class="th-store" id="th-store">
-          <div class="th-store-head">
-            <h2>🗂 퀴즈 저장소</h2>
-            <span class="hint">목록 · 편집 · AI 출제 · 반복 모드 QR</span>
+          <div class="t-view" id="t-view-quizzes" data-t-tab="quizzes" hidden>
+            <div id="home-library" class="library-card card"></div>
           </div>
-          <div id="home-library" class="library-card card"></div>
-        </div>
-
-        <p class="helper th-account-line" id="th-account-line"></p>
-        <div class="home-foot">
-          <span class="soon-badge">🆕 v3.0.0 — 로봇 추격 밸런스 · 4개 부문 시상식</span>
+          <div class="t-view" id="t-view-library" data-t-tab="library" hidden>
+            <div id="library-catalog" class="library-catalog"></div>
+          </div>
         </div>
       </div>
     </section>
@@ -305,5 +280,9 @@
   <script defer src="js/v22.js"></script>
   <script defer src="js/v23.js"></script>
   <script defer src="js/scratchpad.js"></script>
+  <!-- v3.1.0: 교사 사이드바 + 모듈러 홈 대시보드 + 퀴즈 도서관 (작은 독립 모듈) -->
+  <script defer src="js/modules/sidebar.js"></script>
+  <script defer src="js/modules/home-dashboard.js"></script>
+  <script defer src="js/modules/library-catalog.js"></script>
 </body>
 </html>

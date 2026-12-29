@@ -1,9 +1,9 @@
 /* ═══════════════════════════════════════════════════════════════════
    Quizkiz (퀴즈키즈) · js/library.js  (v1.8.2 모듈 분리 · app.js에서 그대로 옮김)
    ───────────────────────────────────────────────────────────────────
-   · 홈 · 설정 카드 · 내 퀴즈 보관함 · 저장소 퀴즈 정리 UX
+   · 홈 · ⚙️ 수업 설정 카드 · 내 퀴즈(구 보관함) (v3.1.0: 퀴즈 도서관은 js/modules/library-catalog.js · 홈 대시보드는 js/modules/home-dashboard.js)
    · 저장소 아코디언 도우미(repoAccordionToggle · isRepoExpanded) · 홈(renderHome · 최고 기록)
-   · 설정(settingsCardHTML · 마운트 · 배경음악 알약) · 내 퀴즈 보관함(멀티 퀴즈 저장/전환/복제/삭제/백업)
+   · 설정(settingsCardHTML · 마운트 · 배경음악 알약) · 내 퀴즈(멀티 퀴즈 저장/전환/복제/삭제/백업)
    · 저장소 퀴즈 정리 UX(학년·과목 칩 · 검색 · 정렬 · ★즐겨찾기 · 🗂 아카이브 · 카드/아코디언 렌더)
    · 불러오는 순서 (index.html): utils → audio → quiz-data → firebase-sync → library →
      solo-and-choices → teacher-live → race-mode → coin-runner → student → editor → app
@@ -135,7 +135,8 @@ function settingsCardHTML(opts) {
     '<label class="switch"><input type="checkbox" data-toggle="liveTop5" aria-label="하단 실시간 1~5등 랭킹 표시"><span class="switch-slider"></span></label>' +
     '</div>' +
     // v1.8.4: 수업하기 모드 선택 화면 — 배경음악 ON/OFF · 곡(⏭ 다음 곡) · 볼륨
-    (o.picker
+    // v3.1.0: 방 열기 화면의 ⚙️ 수업 설정(classOnly)에는 4개 항목만! (배경음악은 상단 🔊 버튼에서 바로 조절)
+    (o.classOnly ? '' : (o.picker
       ? '<div class="setting-row" id="picker-bgm-row">' +
         '<div class="setting-text"><b>배경음악</b><span>교사 칠판 스피커에서만 재생돼요 · 학생 기기에서는 소리가 나지 않아요</span></div>' +
         '<div class="bgm-setup-row">' +
@@ -144,11 +145,12 @@ function settingsCardHTML(opts) {
         '<span class="bgm-setup-track" id="picker-bgm-track">' + esc(audio.label()) + '</span>' +
         '</div>' +
         '</div>'
-      : '') +
+      : '')) +
+    (o.classOnly ? '' :
     '<div class="setting-row">' +
     '<div class="setting-text"><b>배경음악 볼륨</b><span>0(끔)은 배경음악·효과음이 모두 꺼져요 · 1~4는 소리 크기 (상단 🎵에서 랜덤 10곡 · ⏭ 다음 곡)</span></div>' +
     '<div class="volume-control" data-volume-control role="group" aria-label="배경음악 볼륨"></div>' +
-    '</div>' +
+    '</div>') +
     // v2.6.3: 기본 설정 맨 아래 — 학생 대기실에서 아바타 직접 고르기 ON/OFF (localStorage 저장 → 방 열 때 meta.avatarChoose 로 전달)
     (!o.solo
       ? '<div class="setting-row" id="avatar-choose-row">' +
@@ -164,7 +166,7 @@ function mountSettings(container, opts) {
   syncSettingsUI();
 }
 
-/* ───────────────────────── 내 퀴즈 보관함 (멀티 퀴즈 · v1.1) ───────────────────────── */
+/* ───────────────────────── 내 퀴즈 (구 보관함 · 멀티 퀴즈 · v1.1) ───────────────────────── */
 function makeQuizItem(quiz, opts) {
   const o = opts || {};
   const now = Date.now();
@@ -486,8 +488,8 @@ function libCardHTML(item, entry) {
     '</div>' +
     (item.description ? '<div class="lib-desc">' + esc(item.description) + '</div>' : '') +
     '<div class="lib-actions">' +
-    '<button type="button" class="btn primary sm" data-lib-action="class" data-lib-id="' + id + '">🏫 이 퀴즈로 수업</button>' +
-    '<button type="button" class="btn soft sm" data-lib-action="solo" data-lib-id="' + id + '">🔁 혼자 반복</button>' +
+    '<button type="button" class="btn primary sm" data-lib-action="class" data-lib-id="' + id + '">▶ 이 퀴즈로 시작</button>' +
+    '<button type="button" class="btn soft sm" data-lib-action="solo" data-lib-id="' + id + '">🔁 혼자 복습</button>' +
     '<button type="button" class="btn ghost sm" data-lib-action="edit" data-lib-id="' + id + '">✏️ 편집</button>' +
     '<button type="button" class="btn ghost sm" data-lib-action="dup" data-lib-id="' + id + '">⧉ 복제</button>' +
     '<button type="button" class="btn ghost sm" data-lib-action="archive" data-lib-id="' + id + '">' + (entry.archived ? '↩ 아카이브에서 꺼내기' : '🗂 아카이브(숨김)') + '</button>' +
@@ -794,22 +796,7 @@ function updateLibraryResults() {
       listEl.innerHTML = '<div class="empty-state">' + esc(libEmptyMessageHTML()) + '</div>';
     }
   }
-  const repoWrap = $('#repo-wrap', root);
-  if (repoWrap) {
-    if (!repoQuizzes.length) {
-      repoWrap.innerHTML = '';
-    } else {
-      repoWrap.innerHTML = '<div class="repo-section" id="repo-library"><div class="repo-head"><h4>📦 저장소 퀴즈</h4>' +
-        '<span class="hint">quizzes/index.json 에 등록된 퀴즈예요 (읽기 전용 · 불러오면 내 보관함에 저장)</span></div>' +
-        (view.repoEntries.length
-          ? '<div class="repo-list">' + view.repoEntries.map(function (e) {
-              const r = repoQuizzes.find(function (x) { return x.key === e.ref; });
-              return repoItemHTML(r, e, isRepoExpanded(repoExpandedKeys, e.ref));
-            }).join('') + '</div>'
-          : '<div class="empty-state">조건에 맞는 저장소 퀴즈가 없어요.</div>') +
-        '</div>';
-    }
-  }
+  // v3.1.0: 저장소 퀴즈 목록은 「퀴즈 도서관」 메뉴(js/modules/library-catalog.js)로 옮겼어요
   const mergeBtn = $('#btn-lib-merge', root);
   if (mergeBtn) {
     libMergeIds = libMergeIds.filter(function (id) { return library.quizzes.some(function (q) { return q.id === id; }); });
@@ -817,7 +804,7 @@ function updateLibraryResults() {
     mergeBtn.textContent = '🔗 2개 합치기 (' + libMergeIds.length + '/2)';
   }
   const hint = $('#lib-result-hint', root);
-  if (hint) hint.textContent = '표시 ' + (view.libEntries.length + view.repoEntries.length) + '개';
+  if (hint) hint.textContent = '표시 ' + view.libEntries.length + '개';
   const arcTab = $('#lib-archive-toggle', root);
   if (arcTab) {
     const archivedCount = view.entries.filter(function (e) { return e.archived; }).length;
@@ -843,7 +830,7 @@ function renderLibraryPanel() {
 
   root.innerHTML =
     '<div class="lib-head">' +
-    '<div class="card-head-row"><h3>📚 내 퀴즈 보관함 <span class="pill-soft" id="library-count">' + library.quizzes.length + '개</span></h3>' +
+    '<div class="card-head-row"><h3>📚 내 퀴즈 <span class="pill-soft" id="library-count">' + library.quizzes.length + '개</span></h3>' +
     '<div class="lib-tools">' +
     '<button type="button" class="btn primary sm" id="btn-lib-new">＋ 새 퀴즈 만들기</button>' +
     '<button type="button" class="btn ghost sm" id="btn-lib-backup">📤 전체 백업</button>' +
@@ -851,7 +838,7 @@ function renderLibraryPanel() {
     '<button type="button" class="btn ghost sm" id="btn-lib-merge" disabled>🔗 2개 합치기</button>' +
     '<label class="btn ghost sm file-btn">📂 복원<input type="file" id="lib-restore-input" accept=".json,application/json" hidden></label>' +
     '</div></div>' +
-    '<p class="hint">여러 퀴즈를 저장해 두고 골라서 수업 · 복습 · 편집할 수 있어요. (이 브라우저에 자동 저장)</p>' +
+    '<p class="hint">내가 만든 퀴즈를 골라 <b>수업 형태(수업용 · 퀴즈런 · 혼자 복습) → 방 열기</b>로 바로 시작해요. (이 브라우저에 자동 저장)</p>' +
     '</div>' +
     '<div class="lib-filters" id="lib-filters">' +
     '<div class="lib-chip-row" role="group" aria-label="학년 필터"><span class="lib-chip-label">학년</span>' +
@@ -878,8 +865,7 @@ function renderLibraryPanel() {
     '<span class="lib-result-hint" id="lib-result-hint" aria-live="polite"></span>' +
     '</div>' +
     '</div>' +
-    '<div class="library-list" id="library-list"></div>' +
-    '<div id="repo-wrap"></div>';
+    '<div class="library-list" id="library-list"></div>';
 
   // 이벤트는 root에 한 번만 달아요 (다시 그릴 때마다 onclick/oninput/onchange를 바꿔 끼워요)
   root.onclick = function (e) {
@@ -957,11 +943,17 @@ function renderLibraryPanel() {
       }
       if (action === 'class') {
         if (!switchActiveQuiz(id)) return;
-        renderLibraryPanel(); renderHomeQuizInfo(); handleGo('teacher'); return;
+        renderLibraryPanel(); renderHomeQuizInfo();
+        if (window.QKStartQuizFlow) window.QKStartQuizFlow('class'); // v3.1.0: 퀴즈 선택 → 수업 형태(수업용·퀴즈런·혼자 복습) → 방 열기
+        else { T.pickedMode = 'class'; handleGo('teacher'); }
+        return;
       }
       if (action === 'solo') {
         if (!switchActiveQuiz(id)) return;
-        renderLibraryPanel(); renderHomeQuizInfo(); handleGo('solo'); return;
+        renderLibraryPanel(); renderHomeQuizInfo();
+        if (window.QKStartQuizFlow) window.QKStartQuizFlow('solo'); // v3.1.0: 수업 형태 화면에서 '혼자 복습'을 골라 둔 채로 열어요
+        else { T.pickedMode = 'solo'; handleGo('teacher'); }
+        return;
       }
       if (action === 'edit') {
         if (!switchActiveQuiz(id)) return;
@@ -1036,7 +1028,9 @@ function saveBest(entry) {
 function renderHome() {
   renderHomeQuizInfo();
   renderLibraryPanel();
-  mountSettings($('#home-settings'));
+  // v3.1.0: 교사 홈 = 사이드바 3메뉴(홈·내 퀴즈·퀴즈 도서관) + 모듈러 홈 대시보드(js/modules/home-dashboard.js)
+  if (typeof renderHomeDashboard === 'function') renderHomeDashboard();
+  if (typeof renderLibraryCatalog === 'function') renderLibraryCatalog();
   const best = getBest();
   const chip = $('#home-solo-best');
   if (chip) chip.textContent = (best && best.score > 0) ? ('🏆 최고 점수 ' + fmtNum(best.score) + '점') : '아직 기록이 없어요';

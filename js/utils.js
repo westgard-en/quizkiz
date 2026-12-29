@@ -14,7 +14,7 @@
 
 
 /* ───────────────────────── 상수 & 유틸 ───────────────────────── */
-const APP_VERSION = '3.0.0'; // v3.0.0: v3 일체형 동물 아바타 정식 승격 · 로봇 추격 밸런스/2회 잡힘 종료 · 4개 부문 시상식 · 구 안전교육 6세트 정리
+const APP_VERSION = '3.1.0'; // v3.1.0: 교사 사이드바 3메뉴(홈·내 퀴즈·퀴즈 도서관) + 모듈러 홈 대시보드/관리자 카드 조립 · 퀴즈런(로봇 제거·1등 기준 카메라 스크롤·레인 분산·오답 1.5초 정답 표시) · {학생N} 셔플 백
 const QUIZ_KEY = 'quizkiz.quiz.v1';
 const LIBRARY_KEY = 'quizkiz.library.v1';
 const LIBRARY_FAV_KEY = 'quizkiz.library.favorites.v1'; // v1.5: ★ 즐겨찾기 (퀴즈 ID 목록)
@@ -27,7 +27,7 @@ const APP_NAME = 'Quizkiz';
 const FIREBASE_SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
 // v1.8: 교사 잠금 이메일은 공개 소스에 두지 않아요. 실제 권한 통제는 Firebase 보안 규칙(auth.token.email)과
 //      Firebase Auth 상태가 서버 쪽에서 담당하고, 화면에는 "선생님 계정으로 로그인해 주세요."만 안내해요.
-// v1.8: 반복 모드 TOP 10 랭킹 · 로봇 얼굴(교사 기기 로컬 전용) · 아바타
+// v1.8: 반복 모드 TOP 10 랭킹 · 아바타 (v3.1.0: 로봇 얼굴 UI 제거 — ROBOT_FACE_KEY 는 옛 저장값 정리용으로만 남겨요)
 const LEADERBOARD_KEY = 'quizkiz.leaderboard.v1';
 const LEADER_FALLBACK_KEY = 'quizkiz.leaderboard.fallback.v1';
 const LEADER_MAX = 10;
@@ -36,8 +36,8 @@ const NICKNAME_KEY = 'quizkiz.nickname.v1';
 const AVATAR_STORE_KEY = 'quizkiz.avatar.v1';
 const ROBOT_FACE_KEY = 'quizkiz.robotface.v1';
 const ROBOT_FACE_SIZE = 200; // px · 원형 크롭 DataURL (160~240 권장)
-// v1.8: 로봇탈출 레이스 상수
-const LAUNCH_MS = 3200; // 경보 → "로봇이 깨어났다! 탈출!" → 3·2·1
+// v1.8: 레이스 상수 (v3.1.0: 퀴즈런)
+const LAUNCH_MS = 3200; // 출발 준비 3·2·1
 const COIN_RUNNER_MS = 8000; // 정답 보너스 코인 러너 8초
 const LASER_LEAD_MS = 500;
 const LASER_WARN_MS = 800; // 빨간 예고선 0.8초
@@ -53,7 +53,7 @@ const LASER_BOOST_PER = 3; // 레이저 1번 회피 = +3%
 const ROCKET_BOOST = 12; // 하위 20% 비상 로켓 부스터 (+12%)
 const GOLDEN_JUMP = 20; // 황금 스프링 대점프 (+20%)
 const BOTTOM_RATIO = 0.2; // 하위 20% (최소 1명)
-const RACE_V18_ROBOT_SPAN = 62; // 로봇이 0 → 62%까지 추격
+const RACE_V18_ROBOT_SPAN = 62; // (옛 로봇 추격용 값 · v3.1.0 퀴즈런에서는 쓰지 않아요)
 const RACE_V18_SPURT = 14; // 마지막 문제 스퍼트 추가
 
 const DEFAULT_SETTINGS = { shuffleQuestions: false, shuffleOptions: false, bgmLevel: 2, bgmLastLevel: 2, liveTop5: true, avatarChoose: true }; // v1.7: bgmLastLevel = ON/OFF 토글 때 되살릴 볼륨 · v2.6.3: avatarChoose = 학생 대기실 아바타 직접 선택(기본 ON · localStorage 저장)

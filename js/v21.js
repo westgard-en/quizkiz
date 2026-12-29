@@ -1,11 +1,14 @@
 'use strict';
-/* v2.1 (#7): 게임 끝내기 · 정답 피드백 · 뒤로가기 보호 */
-function answerFlash(ok) {
+/* v2.1 (#7): 게임 끝내기 · 정답 피드백 · 뒤로가기 보호
+   v3.1.0: 퀴즈런 오답 피드백 — detail(정답)을 넘기면 정답을 함께 1.5초 보여 줘요 */
+function answerFlash(ok, detail) {
   const el = document.createElement('div');
-  el.className = 'ans-flash ' + (ok ? 'ok' : 'no');
-  el.textContent = ok ? '⭕ 정답!' : '❌ 틀렸어요!';
+  const hasDetail = !!detail;
+  el.className = 'ans-flash ' + (ok ? 'ok' : 'no') + (hasDetail ? ' has-detail' : '');
+  el.innerHTML = '<span class="af-main">' + (ok ? '⭕ 정답!' : '❌ 틀렸어요!') + '</span>' +
+    (hasDetail ? '<span class="af-detail">' + esc(detail) + '</span>' : '');
   document.body.appendChild(el);
-  setTimeout(function () { el.remove(); }, 1100);
+  setTimeout(function () { el.remove(); }, hasDetail ? 1500 : 1100);
 }
 document.addEventListener('click', function (e) {
   if (e.target.closest('#btn-rc-end') && window.confirm('게임을 끝내고 결과를 볼까요?')) finishChaseGame();

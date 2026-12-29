@@ -1,13 +1,15 @@
 /* ═══════════════════════════════════════════════════════════════════
-   Quizkiz (퀴즈키즈) · js/chase-v19.js  (v1.9) — 🤖 로봇 추격 모드(게임 모드) 규칙
+   Quizkiz (퀴즈키즈) · js/chase-v19.js  (v3.1.0) — 🏃 퀴즈런 규칙
    ───────────────────────────────────────────────────────────────────
    · 게임 제한시간 3~10분 (교사가 프리셋/직접 지정)
    · 라운드 수: 3분=1R · 4~5분=2R · 6~7분=3R · 8~10분=4R  (라운드 길이 = 전체/라운드 수)
-   · 로봇 속도: 모든 라운드 동일
-   · 라운드 종료 시 로봇에게 잡힌(끝까지 못 도망친) 친구가 한 명이라도 있으면
-     → 전원 같은 라운드 다시 도전 (v3.0.0: 총 2번 잡히면 즉시 게임 종료 → 시상식)
-   · v3.0.0 밸런스: 처음 간격 확대(CHASE_CATCH_GAP 30 · 시작 위치 34% vs 로봇 2%) ·
-     1회 이동량 축소(최대 25% → 14%) · 미니게임 보너스 축소로 순간이동 완화
+   · v3.1.0 「퀴즈런」 — 로봇 추격·잡힘 로직을 모두 걷어 낸 **순수 달리기 경주**!
+     문제를 풀고 미니게임(똥피하기·가시를 피해서)으로 앞으로 달려요.
+     라운드가 끝나면(제한시간) 다음 라운드로, 게임 시간이 끝나면 시상식(podium).
+   · v3.1.0 카메라 — 1등 기준 가로 스크롤(무한 트랙):
+     화면 오른쪽 RUN_LEADER_X(77%) 지점에 1등이 있고, 나머지는 1등과의 거리만큼 왼쪽에 그려요.
+     화면 왼쪽 경계(RUN_MIN_X)에서 멈추고, 1등과의 거리는 `m` 로 표시해요.
+   · v3.1.0 밸런스 — 전체 전진 속도·격차 완화(CHASE_MOVE_MAX 14 → 8 · 미니게임 보너스 축소)
    · 문제는 한 바퀴 다 풀면 다시 랜덤 셔플해서 제한시간 종료까지 무한 출제
    · 불러오는 순서 (index.html): … → race-mode → coin-runner → spike-runner → chase-v19 → student → editor → app
    ═══════════════════════════════════════════════════════════════════ */
@@ -45,10 +47,10 @@ function chaseTimeSummary(min) {
   const m = clampGameMinutes(min);
   const rc = chaseRoundCountForMinutes(m);
   const per = Math.round(m * 60 / rc);
-  return m + '분 · ' + rc + '라운드 (라운드마다 ' + Math.floor(per / 60) + '분 ' + (per % 60 ? (per % 60) + '초' : '') + ') · 모든 라운드 같은 속도!';
+  return m + '분 · ' + rc + '라운드 (라운드마다 ' + Math.floor(per / 60) + '분 ' + (per % 60 ? (per % 60) + '초' : '') + ') · 문제 + 미니게임 달리기!';
 }
 
-/* 로봇 추격 모드의 문제 찾기 — 문제 바퀴를 넘어가면 처음부터 다시 (무한 출제, quiz/questions는 바퀴마다 재셔플) */
+/* 퀴즈런의 문제 찾기 — 문제 바퀴를 넘어가면 처음부터 다시 (무한 출제, quiz/questions는 바퀴마다 재셔플) */
 function quizQuestionAt(room, qIndex) {
   const qs = (room && room.quiz && room.quiz.questions) || [];
   if (!qs.length) return null;
@@ -70,51 +72,61 @@ async function chaseMaybeReshuffle(room, nextIdx) {
   catch (e) { console.warn('문제 순서 재섞기 실패', e); return false; }
 }
 
-/* ── v3.0.0: 로봇 추격 모드 밸런스 상수 ── */
-const CHASE_MOVE_MIN = 4;        // 정답 1문제 최소 이동 (%)
-const CHASE_MOVE_MAX = 14;       // 정답 1문제 최대 이동 (v2.x: 25 → 14 · 순간이동 완화)
-const CHASE_COIN_BOOST_PER = 0.5; // 코인 1개 = +0.5% (v2.x: 1)
-const CHASE_COIN_MAX_BOOST = 10;  // 미니게임 1회 코인 최대 +10% (v2.x: 20)
-const CHASE_LASER_BOOST_PER = 2;  // 레이저 회피/피격 1회 ±2% (v2.x: 3)
-const CHASE_CATCH_GAP = 30;      // 로봇이 학생보다 이만큼(%p) 앞서면 잡힘 (v2.x: 15)
-const CHASE_MAX_CAUGHT = 2;      // v3.0.0: 총 2번 잡히면 즉시 게임 종료(시상식)
+/* ── v3.1.0: 🏃 퀴즈런 밸런스 상수 — 전체 속도·격차 완화 ── */
+const CHASE_MOVE_MIN = 3;         // 정답 1문제 최소 이동 (%) — v3.0: 4
+const CHASE_MOVE_MAX = 8;         // 정답 1문제 최대 이동 (%) — v3.0: 14 → 8 (뒤처진 친구도 화면 안에 계속 보이게)
+const CHASE_COIN_BOOST_PER = 0.3; // 코인 1개 = +0.3% (v3.0: 0.5)
+const CHASE_COIN_MAX_BOOST = 6;   // 미니게임 1회 코인 최대 +6% (v3.0: 10)
+const CHASE_LASER_BOOST_PER = 1.5; // 레이저 회피/피격 1회 ±1.5% (v3.0: 2)
 const CHASE_AWARD_MIN_ANSWERED = 5; // 정확도 왕 최소 5문제 이상 풀이 조건
-/* 트랙 화면 배치 — 학생 시작 34%(pos 0) ~ 92%(pos 100) · 로봇 시작 2%(robotPos 0) ~ 52%(robotPos 100)
-   (v2.x: 학생 22%~92%, 로봇 3%~73%) — 시작 간격을 넓혀 초반 실수로 바로 잡히지 않게 */
-const CHASE_START_X = 34;
-const CHASE_X_SCALE = 0.58;
-const CHASE_ROBOT_X0 = 2;
-const CHASE_ROBOT_X_SCALE = 0.58;
-function chaseRunnerX(pos) { return CHASE_START_X + clamp(Number(pos) || 0, 0, RACE_FINISH) * CHASE_X_SCALE; }
-function chaseRobotX(robotPos) { return CHASE_ROBOT_X0 + clamp(Number(robotPos) || 0, 0, RACE_FINISH) * CHASE_ROBOT_X_SCALE; }
-// 로봇의 현재 위치가 이 학생을 잡았는지 (로봇이 학생보다 CHASE_CATCH_GAP 만큼 앞서면 잡힘)
-function chaseIsCaught(pos, robotPos) { return (Number(robotPos) || 0) >= (Number(pos) || 0) + CHASE_CATCH_GAP; }
-// 정답 1문제 이동량 — 비율(gained/points) × 최대 이동 (최소 이동 보장)
+
+/* ── v3.1.0: 1등 기준 카메라 스크롤(무한 트랙) ──
+   · 1등은 화면 오른쪽 RUN_LEADER_X(77%) 기준선에 서 있어요.
+   · 다른 친구는 (1등 pos - 내 pos) × RUN_SCROLL_SCALE 만큼 왼쪽에 그려요.
+   · 화면 왼쪽 경계(RUN_MIN_X)보다 왼쪽으로는 못 나가요(클램핑) → 뒤처진 친구도 항상 화면 안에 보여요.
+   · 1등과의 거리는 `m` — pos 1% = RUN_METERS_PER_POS(10m) */
+const RUN_LEADER_X = 77;          // 1등 기준선 (화면 가로 %)
+const RUN_SCROLL_SCALE = 3.2;     // pos 1당 화면 % 이동 (77% 기준선에서 20%p 뒤 → 약 13% 지점)
+const RUN_MIN_X = 5;              // 왼쪽 경계 클램핑 (화면 가로 %)
+const RUN_METERS_PER_POS = 10;    // pos 1% = 10m
+const RUN_SCROLL_PX_PER_POS = 14; // 배경·트랙 줄 스크롤 px / pos 1%
+function runLeaderPos(rows) {
+  let m = 0;
+  (rows || []).forEach(function (r) { const p = Number(r && r.pos) || 0; if (p > m) m = p; });
+  return m;
+}
+function runScreenX(pos, leaderPos) {
+  const p = Number(pos) || 0;
+  const l = Math.max(Number(leaderPos) || 0, p);
+  return Math.max(RUN_MIN_X, RUN_LEADER_X - (l - p) * RUN_SCROLL_SCALE);
+}
+function runDistanceM(pos, leaderPos) {
+  const p = Number(pos) || 0;
+  const l = Math.max(Number(leaderPos) || 0, p);
+  return Math.max(0, Math.round((l - p) * RUN_METERS_PER_POS));
+}
+/* 레인 분산 — 3명 같은 소수 인원도 위~아래로 골고루: (idx + 0.5) / count × 100 */
+function runLaneTop(index, count) {
+  const n = Math.max(1, Math.floor(Number(count) || 1));
+  const i = clamp(Math.floor(Number(index) || 0), 0, n - 1);
+  return ((i + 0.5) / n) * 100;
+}
+/* 배경·트랙 줄 스크롤 위치(px, 음수) — 1등이 달린 만큼 왼쪽으로 흘러요 */
+function runScrollPx(leaderPos) {
+  return -Math.round(clamp(Number(leaderPos) || 0, 0, RACE_FINISH) * RUN_SCROLL_PX_PER_POS);
+}
+/* 결승선 깃발의 화면 가로 위치(%) — 마지막 라운드에서만 보여요. 1등이 다가가면 오른쪽에서 들어와요 */
+function runFinishX(leaderPos) {
+  return RUN_LEADER_X + (RACE_FINISH - clamp(Number(leaderPos) || 0, 0, RACE_FINISH)) * RUN_SCROLL_SCALE;
+}
+
+/* 정답 1문제 이동량 — 비율(gained/points) × 최대 이동 (최소 이동 보장) */
 function chaseBaseMove(gained, points) {
   const p = Number(points) || 0;
   const g = Number(gained) || 0;
   if (p <= 0 || g <= 0) return 0;
   const ratio = clamp(g / p, 0, 1);
   return clamp(Math.round(ratio * CHASE_MOVE_MAX), CHASE_MOVE_MIN, CHASE_MOVE_MAX);
-}
-
-/* v2.5.0: 로봇 속도 — 모든 라운드·경과시간에 같은 고정 배율(CHASE_ACCEL) */
-const CHASE_ACCEL = 0.86; // v2.5.0: 모든 라운드·경과시간에 같은 속도
-function chaseRobotAccel() {
-  return CHASE_ACCEL;
-}
-/* 현재 시각의 로봇 위치 (0~100%) — 라운드 시작 0% → 라운드가 끝날 때쯤 결승선을 향해 */
-function chaseRobotPos(room, now) {
-  const meta = (room && room.meta) || {};
-  const tMs = (now == null) ? Date.now() : now;
-  const startNum = Number(meta.roundStartedAt);
-  const start = (meta.roundStartedAt != null && isFinite(startNum)) ? startNum : tMs;
-  const endNum = Number(meta.roundEndsAt);
-  const end = (meta.roundEndsAt != null && isFinite(endNum) && endNum > start) ? endNum : (start + 1);
-  const dur = Math.max(1000, end - start);
-  const t = clamp((tMs - start) / dur, 0, 1);
-  const p = Math.min(1.15, Math.pow(t, 1.2) * chaseRobotAccel(meta, tMs));
-  return clamp(Math.round(p * RACE_FINISH), 0, RACE_FINISH);
 }
 
 /* 현재 라운드(또는 all=true면 게임 전체)의 친구별 이동 거리 — 정답 기록 + 미니게임 기록으로 계산 (추가 write 없음) */
@@ -136,7 +148,7 @@ function computeChaseV19(room, opts) {
       if (rec.correct === true) {
         const qq = quizQuestionAt(room, qi) || {};
         correct += 1;
-        pos += chaseBaseMove(Number(rec.gained) || 0, qq.points); // v3.0.0: 1회 이동량 축소(최대 14%)
+        pos += chaseBaseMove(Number(rec.gained) || 0, qq.points); // v3.1.0: 1회 이동량 축소(최대 8%)
       }
     });
     Object.keys(mini).forEach(function (mk) {
@@ -148,11 +160,11 @@ function computeChaseV19(room, opts) {
       if (!r) return;
       if (r.kind === 'coin') {
         coins += r.coins;
-        const add = Math.min(CHASE_COIN_MAX_BOOST, r.coins * CHASE_COIN_BOOST_PER); // v3.0.0: 코인 보너스 축소
+        const add = Math.min(CHASE_COIN_MAX_BOOST, r.coins * CHASE_COIN_BOOST_PER); // v3.1.0: 코인 보너스 축소
         pos += add; miniBonus += add;
       } else if (r.kind === 'laser') {
         dodged += r.dodged; hit += r.hit;
-        const add = (r.dodged - r.hit) * CHASE_LASER_BOOST_PER; // v3.0.0: ±2%
+        const add = (r.dodged - r.hit) * CHASE_LASER_BOOST_PER; // v3.1.0: ±1.5%
         pos += add; miniBonus += add;
       }
     });
@@ -170,20 +182,13 @@ function computeChaseV19(room, opts) {
 }
 function computeChaseTotals(room) { return computeChaseV19(room, { all: true }); }
 
-/* 라운드 종료 판정 — 로봇에게 잡힌(끝까지 도망치지 못한) 친구가 한 명이라도 있으면 라운드 실패 */
-function chaseRoundVerdict(room, now) {
-  const robotPos = chaseRobotPos(room, now);
-  const rows = computeChaseV19(room);
-  const caught = rows.filter(function (r) { return !r.finished && r.pos < robotPos; });
-  return { ok: caught.length === 0, robotPos: robotPos, caught: caught, rows: rows };
-}
 // 라운드 안에서 몇 번째 문제인지 (1부터)
 function chaseQInRound(meta, qIndex) {
   const base = Number(meta && meta.roundBaseQ) || 0;
   return Math.max(1, (Number(qIndex) || 0) - base + 1);
 }
 
-/* ── v3.0.0: 🤖 로봇 추격 모드 4개 부문 시상식 (1인 1관왕 · 중복 수상 없음) ──
+/* ── v3.0.0: 🏃 퀴즈런 4개 부문 시상식 (1인 1관왕 · 중복 수상 없음) ──
    실제로 저장되는 기록(players/$pid.answers · room.mini)만으로 계산해요.
    · answered = 채점된 답안 수 · maxStreak = 문제 번호 순서대로 이어서 맞힌 최장 기록
    · miniBonus = 미니게임(코인·레이저)으로 얻은 이동 보너스 합(%p) — 트랙 이동과 같은 값 */

@@ -1,14 +1,6 @@
 'use strict';
-/* v2.2 (#8, #7b-8): 로봇 역전 방지 · 강퇴 · 반복 모드 다시 풀기 */
-// 1) 모든 진행 상태에서 0.1초마다 접촉 확인 (chaseEndRound 가 바쁘면 다음 틱에 다시)
-setInterval(function () {
-  const room = T.room, meta = room && room.meta;
-  if (currentScreen !== 'teacher' || !meta || !$('#rc-robot')) return;
-  if (['question', 'reveal', 'minigame', 'distribution'].indexOf(meta.state) < 0) return;
-  const now = Date.now();
-  if (!meta.roundFlashOk && now - (Number(meta.roundFlashAt) || 0) < 2000) return;
-  if (chaseContact(meta, now)) chaseEndRound(now, true);
-}, 100);
+/* v2.2 (#8, #7b-8): 강퇴 · 반복 모드 다시 풀기
+   v3.1.0: 퀴즈런에서 로봇 추격·잡힘 로직을 제거해 0.1초 로봇 접촉 감시를 삭제했어요. */
 
 // 2) 내보내기: 기록을 지우므로 다시 들어오면 0점 (같은 방 번호 재접속은 허용)
 async function kickPlayer(pid) {

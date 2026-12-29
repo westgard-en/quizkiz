@@ -19,7 +19,7 @@
    · v1.7: 선택형 보기 1열(가로형 한 줄씩) 배치, 배경음악 랜덤 10곡(Web Audio 신디사이저 ·
      상단 ON/OFF · ⏭ 다음 곡 · 곡 이름 표시), 저장소 퀴즈 목록 제목만 표시(아코디언 펼치기)
    · v1.8: 반복 모드 🏆 우리 반 TOP 10 랭킹 · OX 버튼 O/X 단순화 · 교사 잠금 이메일 숨김(서버 규칙만),
-     발표 도우미 click 버그 수정 · 🤖 로봇탈출 레이스(설명 없이 3·2·1 출발 · 교사 사진 로봇 얼굴 로컬 저장 ·
+     발표 도우미 click 버그 수정 · 레이스(설명 없이 3·2·1 출발 ·
      경마식 추격 트랙 · ① 코인 러너 8초(바닥+공중 코인·가시 스턴) · ② 3레인 레이저 피하기(결과 1회 write) ·
      하위 20% 역전 보상/황금 스프링 · 레이스 순위·MVP 분리 시상식) · 조합형 인형 아바타(avatars.js 20×20×20+색 10)
    · v2.4.0: 4배 오일파스텔 스티커 아바타 80/80/80 — 캐릭터 80(남20·여20·동물40) + 악세서리 80 + 코스튬 80
@@ -41,6 +41,7 @@
    · 실시간 동기화: Firebase Realtime Database(설정 시) 또는
      로컬 데모 모드(BroadcastChannel + localStorage)
    · Web Audio 5단계 배경음악 + 효과음, CSV(UTF-8 BOM), 포디움·컨페티
+   · v3.1.0: 교사 사이드바 3메뉴(홈 · 내 퀴즈 · 퀴즈 도서관) + 모듈러 홈 대시보드(관리자 카드 조립) · 🏃 퀴즈런(로봇 제거 · 1등 기준 카메라 스크롤 · 레인 분산 · 오답 1.5초 정답 표시) · {학생N} 셔플 백
    ═══════════════════════════════════════════════════════════════════ */
 'use strict';
 
@@ -68,7 +69,6 @@ const T = {
   miniAdvancing: false, // v1.9: 로봇 추격 모드 미니게임 → 자동 다음 진행 중복 방지
   roundBusy: false, // v1.9: 라운드 경계 자동 전환 중복 방지
   gameMinutes: 0, // v1.9: 게임 모드 제한시간 (3~10분 · 교사 선택)
-  robotFace: null, // v1.8: 교사 사진 로봇 얼굴 DataURL — 이 기기 localStorage에만 저장(서버 전송 없음)
   raceFxKey: '', raceFxTimer: null,
 };
 
@@ -256,7 +256,8 @@ async function leaveCurrentScreen(next) {
 }
 
 function goHome() {
-  stopTeacherTimer();
+  // v3.1.0: 방이 열려 있으면(사이드바 메뉴를 보는 중) 타이머를 멈추지 않아요 — 🟢 진행 중 버튼으로 1초 복귀
+  if (!(T.pin && T.room)) stopTeacherTimer();
   stopStudentTimer();
   if (typeof stopStudentPracticeTimer === 'function') stopStudentPracticeTimer();
   stopSoloTimer();
@@ -415,7 +416,7 @@ function bindGlobalEvents() {
       if (tile.closest('#student-root')) {
         // v1.8.4: 🔁 반복 모드 방 — 즉시 채점 피드백
         if (isStudentPractice()) { answerPracticeChoice(choice); return; }
-        // v2.3.0: 🤖 로봇 추격 모드 개인 자유 속도 — 내 문제에 바로 답하기
+        // v2.3.0: 🏃 퀴즈런 개인 자유 속도 — 내 문제에 바로 답하기
         if (typeof isRaceFreeActive === 'function' && isRaceFreeActive()) { raceFreeSubmitPayload({ choice: choice }); return; }
         submitStudentAnswer({ choice: choice }); return;
       }
@@ -583,7 +584,6 @@ async function boot() {
   settings = loadSettings();
   audio.setLevel(settings.bgmLevel);
   ensurePresentHelper();
-  loadRobotFace(); // v1.8: 교사 사진 로봇 얼굴 (이 기기 localStorage 전용)
   bindGlobalEvents();
   renderVolumeControls();
   syncSettingsUI();
@@ -711,7 +711,7 @@ window.Quizkiz = {
   // v1.6: Firebase 실연결 · 교사 Google 로그인 잠금
   isTeacherUser: isTeacherUser,
   isPermissionDeniedError: isPermissionDeniedError,
-  // v1.8: 반복 모드 TOP 10 랭킹 · 로봇 얼굴(로컬) · 로봇탈출 레이스 · 아바타
+  // v1.8: 반복 모드 TOP 10 랭킹 · 레이스 · 아바타
   LEADER_MAX: LEADER_MAX,
   LEADER_MAX_SCORE: LEADER_MAX_SCORE,
   leaderboardQuizKey: leaderboardQuizKey,
@@ -744,7 +744,6 @@ window.Quizkiz = {
   raceV18LaserAfter: raceV18LaserAfter,
   raceV18LaserPlan: raceV18LaserPlan,
   raceV18BottomSet: raceV18BottomSet,
-  raceV18RobotPos: raceV18RobotPos,
   computeRaceV18: computeRaceV18,
   coinRunnerLevel: coinRunnerLevel,
   // v1.8.1: 「가시를 피해서」 이식 상수 (단위 테스트용)
@@ -776,37 +775,45 @@ window.Quizkiz = {
   soloQrUrlWithOpts: soloQrUrlWithOpts,
   soloShareParamsFromUrl: soloShareParamsFromUrl,
   practiceGradeAnswer: practiceGradeAnswer,
-  // v1.9: 로봇 추격 모드 미니게임 선택 · 가시 피하기 4모드 · 4칸 레이저
+  // v1.9: 퀴즈런 미니게임 선택 · 가시 피하기 4모드 · 4칸 레이저
   raceV19MiniPick: raceV19MiniPick,
   SPIKE_MODES: SPIKE_MODES,
   spikeMiniModeFor: spikeMiniModeFor,
   laserLaneAt: laserLaneAt,
-  // v1.9: 게임 모드 제한시간 · 라운드 수 · 로봇 가속 · 무한 출제
+  // v1.9: 게임 제한시간 · 라운드 수 · 무한 출제
   CHASE_MIN_MINUTES: CHASE_MIN_MINUTES,
   CHASE_MAX_MINUTES: CHASE_MAX_MINUTES,
   clampGameMinutes: clampGameMinutes,
   chaseRoundCountForMinutes: chaseRoundCountForMinutes,
-  chaseRobotAccel: chaseRobotAccel,
-  chaseRobotPos: chaseRobotPos,
-  // v3.0.0: 로봇 추격 밸런스 · 2번 잡힘 종료 · 4개 부문 시상식
+  // v3.0.0 → v3.1.0: 퀴즈런 밸런스 · 1등 기준 카메라(무한 트랙) · 레인 분산 · 4개 부문 시상식
   CHASE_MOVE_MIN: CHASE_MOVE_MIN,
   CHASE_MOVE_MAX: CHASE_MOVE_MAX,
-  CHASE_CATCH_GAP: CHASE_CATCH_GAP,
-  CHASE_MAX_CAUGHT: CHASE_MAX_CAUGHT,
-  CHASE_START_X: CHASE_START_X,
-  CHASE_X_SCALE: CHASE_X_SCALE,
-  CHASE_ROBOT_X0: CHASE_ROBOT_X0,
-  CHASE_ROBOT_X_SCALE: CHASE_ROBOT_X_SCALE,
+  CHASE_COIN_BOOST_PER: CHASE_COIN_BOOST_PER,
+  CHASE_COIN_MAX_BOOST: CHASE_COIN_MAX_BOOST,
+  CHASE_LASER_BOOST_PER: CHASE_LASER_BOOST_PER,
+  RUN_LEADER_X: RUN_LEADER_X,
+  RUN_SCROLL_SCALE: RUN_SCROLL_SCALE,
+  RUN_MIN_X: RUN_MIN_X,
+  RUN_METERS_PER_POS: RUN_METERS_PER_POS,
+  RUN_SCROLL_PX_PER_POS: RUN_SCROLL_PX_PER_POS,
+  runLeaderPos: runLeaderPos,
+  runScreenX: runScreenX,
+  runDistanceM: runDistanceM,
+  runLaneTop: runLaneTop,
+  runScrollPx: runScrollPx,
+  runFinishX: runFinishX,
   chaseBaseMove: chaseBaseMove,
-  chaseIsCaught: chaseIsCaught,
-  chaseRunnerX: chaseRunnerX,
-  chaseRobotX: chaseRobotX,
   chasePlayerStats: chasePlayerStats,
   computeChaseAwards: computeChaseAwards,
   computeChaseV19: computeChaseV19,
   computeChaseTotals: computeChaseTotals,
-  chaseRoundVerdict: chaseRoundVerdict,
   quizQuestionAt: quizQuestionAt,
+  // v3.1.0: {학생N} 셔플 백 · 퀴즈런 오답 1.5초 표시 · 수업 설정 기억
+  rosterFill: (typeof rosterFill === 'function') ? rosterFill : null,
+  rosterDrawMap: (typeof rosterDrawMap === 'function') ? rosterDrawMap : null,
+  RF_FLASH_MS: (typeof RF_FLASH_MS !== 'undefined') ? RF_FLASH_MS : null,
+  RF_WRONG_FLASH_MS: (typeof RF_WRONG_FLASH_MS !== 'undefined') ? RF_WRONG_FLASH_MS : null,
+  raceFreeAnswerDelay: (typeof raceFreeAnswerDelay === 'function') ? raceFreeAnswerDelay : null,
   version: APP_VERSION,
 };
 

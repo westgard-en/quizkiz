@@ -1,9 +1,10 @@
 'use strict';
 /* ═══════════════════════════════════════════════════════════════════
-   Quizkiz (퀴즈키즈) · js/v23.js  (v2.3.0) — 🤖 로봇 추격 모드 개인 자유 속도
+   Quizkiz (퀴즈키즈) · js/v23.js  (v3.1.0) — 🏃 퀴즈런 개인 자유 속도
+   · v3.1.0: 로봇 제거(퀴즈런) · 오답 시 정답을 1.5초 보여 준 뒤 자동으로 다음 문제 · 연습장 자동 초기화+닫기
    ───────────────────────────────────────────────────────────────────
    · #7 6번 = #8 1번: 전원 대기 제거 → 학생마다 자기 qIdx로 독립 진행
-     - 답을 제출하면 answerFlash() 뒤 약 1초(0.8~1.1초) 뒤 바로 내 다음 문제로
+     - 답을 제출하면 answerFlash() 뒤 다음 문제로 (정답 1초 · 오답·시간초과는 정답을 1.5초 보여 주고 넘어가요)
      - 답안은 기존처럼 Firebase answers/{내 qIdx}/{pid}에 원본만 저장(규칙 그대로)
      - 채점은 교사 화면(processRaceFreeAnswers)이 하여 players/{pid}의
        score · correctCount · answers 를 갱신 → computeChaseV19 이동(pos)이 실시간 반영
@@ -14,11 +15,14 @@
      - 완료 후 streak = 0 · sinceMini = 0 초기화 → 곧바로 다음 문제
    · 적응형 난이도: 미니게임 시작 시 현재 실시간 순위(computeChaseV19) 상위 35%(최대 3위)
      - 1위 ×1.25 · 2위 ×1.20 · 3위 ×1.15 (상한 1.25 고정) / 그 외 ×1.0
-   · 라운드 실패/성공(chaseEndRound)·로봇 접촉(chaseContact)·내보내기·방 닫기·닉네임 이어받기는 그대로 호환
+   · 라운드 종료(chaseEndRound)·내보내기·방 닫기·닉네임 이어받기는 그대로 호환 (v3.1.0: 로봇 접촉·잡힘 없음)
    · 불러오는 순서 (index.html): … → v22.js → v23.js → scratchpad.js
    ═══════════════════════════════════════════════════════════════════ */
 
-const RF_FLASH_MS = 1000;      // 답 제출 → 다음 문제까지 (0.8~1.1초)
+const RF_FLASH_MS = 1000;      // 정답 제출 → 다음 문제까지
+const RF_WRONG_FLASH_MS = 1500; // v3.1.0: 오답(또는 시간초과) → 정답을 1.5초 보여 주고 자동으로 다음 문제
+/* 답 피드백 → 다음 문제까지 기다리는 시간 (정답 1초 · 오답 1.5초) */
+function raceFreeAnswerDelay(correct) { return correct ? RF_FLASH_MS : RF_WRONG_FLASH_MS; }
 const RF_PREVIEW_MS = 1500;    // 미니게임 예고 카드
 const RF_MINI_MS = 8000;       // v2.4.1: 개인 미니게임 길이(똥피하기·아바타 대쉬·두더지 모두 8초) — 예전엔 이 상수가 없어서 예고 카드 뒤에 ReferenceError 로 멈췄어요!
 const RF_MINI_GRACE_MS = 4000; // v2.4.1: 미니게임 종료 시각이 지나도 안 끝나면 강제로 다음 문제로
@@ -141,7 +145,7 @@ function raceFreeQuestionHTML(room, q, qIdx) {
   const flashRound = Number(meta.roundFlashRound) || round;
   const flashHtml = flashOn
     ? '<div class="stu-round-flash ' + (meta.roundFlashOk ? 'ok' : 'fail') + '" id="stu-round-flash" role="status">' +
-      (meta.roundFlashOk ? ('🏁 R' + flashRound + ' 성공!') : ('🤖 로봇에게 잡혔다! 모두 R' + flashRound + ' 다시 도전!')) + '</div>'
+      ('🏁 R' + flashRound + ' 완료!') + '</div>'
     : '';
   const d = getStudentDraft(qIdx, q);
   const streak = rf ? rf.streak : 0;
@@ -181,6 +185,8 @@ function raceFreeStartQuestion(room) {
   rf.qShownAt = Date.now();
   rf.qEndsAt = rf.qShownAt + (q.timeLimit || 30) * 1000;
   rf.lastTickSec = null;
+  // v3.1.0: 다음 문제로 넘어가면 연습장을 자동으로 비우고 닫아요 (바깥 클릭으로는 지우지 않아요)
+  if (typeof scratchReset === 'function') scratchReset(true);
   const root = $('#student-root');
   if (!root) return;
   try {
@@ -323,7 +329,9 @@ function raceFreeFinishAnswer(payload, isTimeout, elapsed) {
     if (metaBox) metaBox.innerHTML = raceFreeMetaHTML(rf.streak, rf.sinceMini);
   }
   audio.sfx('pop');
-  answerFlash(correct === true);
+  // v3.1.0: 오답·시간초과는 정답을 함께 1.5초 보여 준 뒤 자동으로 다음 문제로 넘어가요
+  if (correct === true) answerFlash(true);
+  else answerFlash(false, '정답: ' + correctAnswerLabel(q));
   // 답안 원본 + 풀이 시간만 전송 (규칙: 학생은 채점 필드를 보낼 수 없음 → 교사가 채점)
   const raw = Object.assign({}, ans, { elapsed: ms, at: Date.now(), name: S.name });
   if (isTimeout) raw.timeout = true;
@@ -340,7 +348,7 @@ function raceFreeFinishAnswer(payload, isTimeout, elapsed) {
       if (needMini) raceFreeStartMini(room, rf.qIdx);
       else { rf.qIdx += 1; raceFreeStartQuestion(S.room); }
     } catch (e) { raceFreeAbortMini(rf, e); }
-  }, RF_FLASH_MS);
+  }, raceFreeAnswerDelay(correct));
 }
 
 /* v2.4.1: 어떤 예외가 나도 멈추지 않게 — 미니게임을 건너뛰고 카운터를 비운 뒤 다음 문제로 */
@@ -464,6 +472,8 @@ function raceFreeStartMini(room, afterQIdx) {
   if (Number(meta.gameEndsAt) && Date.now() >= Number(meta.gameEndsAt)) { rf.phase = 'idle'; return; }
   const pick = raceFreePickMini(rf);
   const mult = raceFreeDiffMult(S.room || room);
+  // v3.1.0: 미니게임이 시작될 때 연습장을 자동으로 비우고 닫아요
+  if (typeof scratchReset === 'function') scratchReset(true);
   rf.phase = 'preview';
   rf.miniKey = pick.key;
   rf.miniKind = pick.miniKind;
@@ -631,4 +641,11 @@ function raceFreeNextBaseQ(room, meta) {
     if (isFinite(n) && n >= base && n + 1 > maxN) maxN = n + 1;
   });
   return Math.max(base + 1, maxN + 1);
+}
+
+/* v3.1.0: app.js 가 먼저 window.Quizkiz 를 만들 때는 아직 정의 전이라 null 이던 값들을 나중에 채워요 (검증 테스트용) */
+if (window.Quizkiz) {
+  window.Quizkiz.RF_FLASH_MS = RF_FLASH_MS;
+  window.Quizkiz.RF_WRONG_FLASH_MS = RF_WRONG_FLASH_MS;
+  window.Quizkiz.raceFreeAnswerDelay = raceFreeAnswerDelay;
 }

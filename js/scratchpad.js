@@ -1,5 +1,9 @@
 'use strict';
-/* v2.0 (#3): 문제 화면 연습장 — 문제가 바뀌면 자동으로 비워요 */
+/* v2.0 (#3): 문제 화면 연습장 — 문제가 바뀌면 자동으로 비워요
+   v3.1.0 (퀴즈런 피드백):
+   · 연습장 바깥을 눌러도 내용을 지우거나 강제로 닫지 않아요 (✕ 닫기·전체 지우기 버튼만).
+   · 다음 문제로 넘어가거나 미니게임이 시작될 때 자동으로 내용 초기화 + 연습장 닫기
+     → 전역 scratchReset(close) 를 js/v23.js(퀴즈런) 가 호출해요. */
 (function () {
   const btn = document.createElement('button'), pad = document.createElement('div');
   btn.type = 'button'; btn.className = 'sc-open'; btn.textContent = '✏️ 연습장'; btn.hidden = true;
@@ -25,6 +29,12 @@
     document.body.style.paddingBottom = open ? '46vh' : '';
     if (open) redraw();
   }
+  /* v3.1.0: 자동 초기화 + 닫기 (다음 문제·미니게임 시작 때 호출) */
+  function scratchReset(close) {
+    strokes = []; cur = null;
+    if (!pad.hidden) { if (close) show(false); else redraw(); }
+  }
+  window.scratchReset = scratchReset;
   const pos = function (e) { return [e.offsetX, e.offsetY]; };
   cv.onpointerdown = function (e) { cv.setPointerCapture(e.pointerId); cur = { tool: tool, pts: [pos(e)] }; strokes.push(cur); line(cur); };
   cv.onpointermove = function (e) { if (cur) { cur.pts.push(pos(e)); line(cur); } };
@@ -45,7 +55,9 @@
     const pill = function (sel) { const el = $(sel); return el ? (el.closest('.stage').querySelector('.stage-pill') || el).textContent : null; };
     if (name === 'student') {
       const meta = (S.room && S.room.meta) || {};
-      on = S.phase === 'in' && meta.state === 'question';
+      // v3.1.0: 퀴즈런 개인 미니게임·예고·결과 중에는 연습장 버튼을 숨겨요
+      const rfBusy = !!(typeof S !== 'undefined' && S.raceFree && S.raceFree.phase && S.raceFree.phase !== 'question');
+      on = S.phase === 'in' && meta.state === 'question' && !rfBusy;
       key = 's' + meta.qIndex; quiz = (S.room && S.room.quiz) || {};
     } else if (name === 'solo' || name === 'teacher') {
       const t = pill(name === 'solo' ? '#solo-root .stage-solo' : '#teacher-root .stage-question');

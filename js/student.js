@@ -177,7 +177,7 @@ async function joinStudent() {
       if (room.meta && room.meta.state !== 'lobby' && room.meta.roundStartedAt) {
         const others = computeChaseV19(room).map(function (x) { return x.pos; });
         player.joinBase = Number(room.meta.roundBaseQ) || 0;
-        player.joinPos = Math.max(chaseRobotPos(room, Date.now()) + 10, others.length ? Math.min.apply(null, others) : 0);
+        player.joinPos = others.length ? Math.min.apply(null, others) : 0; // v3.1.0: 퀴즈런 — 중간 입장은 이번 라운드 맨 뒤에서 출발
       }
       await adapter.set(pin, 'players/' + pid, player);
       }
@@ -332,7 +332,7 @@ function onStudentRoom(room) {
   syncRoomPinBar();
   // v1.8.4: 🔁 반복 모드 방(mode: 'solo') — 학생마다 자기 속도로 풀고 바로 정답·해설을 보는 전용 흐름
   if (room.meta && room.meta.state === 'practice') { handleStudentPracticeRoom(room); return; }
-  // v2.3.0: 🤖 로봇 추격 모드 — 개인 자유 속도(전원 대기 없음) + 개인 미니게임 + 적응형 난이도
+  // v2.3.0: 🏃 퀴즈런 — 개인 자유 속도(전원 대기 없음) + 개인 미니게임 + 적응형 난이도
   if (typeof isRaceFreeRoom === 'function' && isRaceFreeRoom(room)) { handleStudentRaceFree(room); return; }
   if (S.raceFree) { if (typeof stopStudentRaceFree === 'function') stopStudentRaceFree(); S.raceFree = null; }
   const meta = room.meta || {};
@@ -374,7 +374,7 @@ function renderStudentView(room, st, qIndex) {
     return;
   }
 
-  // v1.8: 🤖 로봇탈출 레이스 미니게임(① 코인 러너 8초 / ② 3레인 레이저 피하기)
+  // v1.8: 레이스 미니게임(① 가시를 피해서 / ② 똥피하기(레이저))
   if (st === 'minigame' || (smode === 'race' && st === 'distribution')) {
     renderStudentMinigame(room);
     return;
@@ -475,7 +475,7 @@ function studentWaitingHTML(room) {
     const t = st.teams.find(function (x) { return x.id === tid; });
     gameNote = '<div class="wait-game" id="stu-wait-game">⚡ 팀 파워업 모드' + (t ? (' · 내 팀 ' + teamBadgeHTML(t) + ' ' + esc(t.name)) : '') + '</div>';
   } else if (mode === 'race') {
-    gameNote = '<div class="wait-game" id="stu-wait-game">🤖 로봇 추격 모드 — 문제를 풀고 미니게임으로 로봇을 따돌려요!</div>';
+    gameNote = '<div class="wait-game" id="stu-wait-game">🏃 퀴즈런 — 문제를 풀고 미니게임을 즐기며 끝까지 달려요!</div>';
   } else if (mode === 'speed') {
     gameNote = '<div class="wait-game" id="stu-wait-game">🏴‍☠️ 스피드 레이스 모드 — 정답을 맞히면 보물섬 트랙을 앞으로!</div>';
   } else if (mode === 'solo') {
@@ -583,7 +583,7 @@ function studentQuestionHTML(room, q, qIndex, mine, draft) {
     '</div>';
 }
 
-/* ── v1.8: 🤖 로봇탈출 레이스 — 학생 문제 화면 (출발 3·2·1 오버레이 포함) ── */
+/* ── v1.8: 레이스 학생 문제 화면 (출발 3·2·1 오버레이 포함) ── */
 function studentRaceQuestionHTML(room, q, qIndex, mine, draft) {
   const answered = !!mine;
   const me = (room.players && room.players[S.playerId]) || {};
@@ -595,7 +595,7 @@ function studentRaceQuestionHTML(room, q, qIndex, mine, draft) {
     : '<div class="wait-banner">' + studentAnswerHint(q) + ' <small>(답한 친구 <b data-answered-count>' + answeredCount + '</b>명)</small></div>';
   const startAt = Number(room.meta.questionStartedAt) || 0;
   const launchPending = startAt - Date.now() > 0;
-  // v1.9: 로봇 추격 모드 — 현재 라운드(R x/y) · 이번 라운드 몇 번째 문제(Q n) · 라운드 결과 배너
+  // v1.9: 퀴즈런 — 현재 라운드(R x/y) · 이번 라운드 몇 번째 문제(Q n) · 라운드 완료 배너
   const rm = room.meta || {};
   const round = Math.max(1, Number(rm.round) || 1);
   const roundCount = Math.max(1, Number(rm.roundCount) || 1);
@@ -605,7 +605,7 @@ function studentRaceQuestionHTML(room, q, qIndex, mine, draft) {
   const flashRound = Number(rm.roundFlashRound) || round;
   const flashHtml = flashOn
     ? '<div class="stu-round-flash ' + (rm.roundFlashOk ? 'ok' : 'fail') + '" id="stu-round-flash" role="status">' +
-      (rm.roundFlashOk ? ('🏁 R' + flashRound + ' 성공!' ) : ('🤖 로봇에게 잡혔다! 모두 R' + flashRound + ' 다시 도전!')) + '</div>'
+      ('🏁 R' + flashRound + ' 완료!') + '</div>'
     : '';
   return '<div class="student-stage student-race-stage">' +
     flashHtml +
@@ -620,8 +620,8 @@ function studentRaceQuestionHTML(room, q, qIndex, mine, draft) {
     '<div id="answer-area" data-answer-area>' + answerAreaHTML(q, studentAnswerOpts(q, mine, draft)) + '</div>' +
     '<div id="stu-status">' + status + '</div>' +
     '<div class="stu-launch" id="stu-launch"' + (launchPending ? '' : ' hidden') + '>' +
-    '<div class="stu-launch-alarm">🚨 경보! 🚨</div>' +
-    '<div class="stu-launch-title">로봇이 깨어났다! 탈출!</div>' +
+    '<div class="stu-launch-alarm">🏁 출발 준비!</div>' +
+    '<div class="stu-launch-title">곧 달려요!</div>' +
     '<div class="stu-launch-num" data-stu-launch-num>3</div>' +
     '<div class="stu-launch-sub">3·2·1 뒤에 바로 답할 수 있어요!</div>' +
     '</div>' +
@@ -685,7 +685,7 @@ function renderStudentMinigame(room) {
   const q = quizQuestionAt(room, qIndex) || {};
   const kind = meta.miniKind === 'laser' ? 'laser' : 'coin';
   const key = String(meta.miniKey || raceV18MiniKey(kind, qIndex));
-  // v1.9: 로봇 추격 모드 — 완료한 라운드의 미니게임 결과 화면 유지
+  // v1.9: 퀴즈런 — 완료한 라운드의 미니게임 결과 화면 유지
   if (S.miniDoneKey === key) {
     if (kind === 'laser') renderLaserDone(room, key, S.miniLocal && S.miniLocal.key === key ? S.miniLocal : null);
     else renderSpikeDone(room, key, S.miniLocal && S.miniLocal.key === key ? S.miniLocal : null);
@@ -812,9 +812,10 @@ function studentFinalHTML(room) {
       return '<li data-award="' + a.key + '">' + a.emoji + ' <b>' + a.title + '</b> ' + (a.winner ? (esc(a.winner.name) + ' · ' + esc(a.record)) : '해당 없음') + '</li>';
     }).join('') + '</ul>' : '';
     gameResult = '<div class="card stu-race-result" id="stu-race-result">' +
-      '<div class="card-label">🤖 로봇 추격 모드 결과</div>' +
+      '<div class="card-label">🏃 퀴즈런 결과</div>' +
       '<ol class="stu-race-top">' + (topR.map(function (r, i) {
-        return '<li class="' + (i === 0 ? 'first' : '') + '"><span aria-hidden="true">' + medalsR[i] + '</span> ' + esc(r.name) + ' <b>' + r.pos + '%</b>' + (r.finished ? ' 🏁' : '') + '</li>';
+        const behindM = (typeof runDistanceM === 'function' && topR[0]) ? runDistanceM(r.pos, topR[0].pos) : 0;
+        return '<li class="' + (i === 0 ? 'first' : '') + '"><span aria-hidden="true">' + medalsR[i] + '</span> ' + esc(r.name) + ' <b>' + r.pos + '%</b>' + (behindM > 0 ? ' <small>(' + behindM + 'm)</small>' : '') + (r.finished ? ' 🏁' : '') + '</li>';
       }).join('') || '<li>참가자가 없어요</li>') + '</ol>' +
       awHtml +
       (meR ? '<div class="stu-team-line">내 거리 <b>' + meR.pos + '%</b> · 점수 <b>' + fmtNum(meR.score || 0) + '점</b> · 정답 <b>' + meR.correct + '</b>개 · 🪙 ' + meR.coins + '개' + (meR.laserDodged ? ' · ⚡ ' + meR.laserDodged + '회피' : '') + '</div>' : '') +
@@ -1006,7 +1007,7 @@ function handleAnswerAreaClick(e) {
     const item = leftEl || rightEl;
     if (item.disabled || item.getAttribute('disabled') !== null) return true;
     if (studentRoot) {
-      // v2.3.0: 🤖 로봇 추격 모드 개인 자유 속도 — 선잇기 선택
+      // v2.3.0: 🏃 퀴즈런 개인 자유 속도 — 선잇기 선택
       if (typeof isRaceFreeActive === 'function' && isRaceFreeActive()) {
         raceFreeMatchClick(leftEl ? Number(leftEl.dataset.leftIndex) : null, rightEl ? Number(rightEl.dataset.rightIndex) : null);
         return true;
@@ -1047,7 +1048,7 @@ function handleAnswerAreaClick(e) {
     if (orderEl.disabled || orderEl.getAttribute('disabled') !== null) return true;
     const idx = Number(orderEl.dataset.itemIndex);
     if (studentRoot) {
-      // v2.3.0: 🤖 로봇 추격 모드 개인 자유 속도 — 순서형 선택
+      // v2.3.0: 🏃 퀴즈런 개인 자유 속도 — 순서형 선택
       if (typeof isRaceFreeActive === 'function' && isRaceFreeActive()) { raceFreeOrderClick(idx); return true; }
       // v1.8.4: 🔁 반복 모드 방 — 순서형 선택
       if (isStudentPractice()) {
