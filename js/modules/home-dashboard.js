@@ -11,7 +11,7 @@
   const MODULES_KEY = 'quizkiz.home.modules.v1';
   const CATALOG = [
     {
-      id: 'minigame', ico: '🎮', title: '미니게임 테스트', sub: '똥피하기 · 가시를 피해서 · 한 줄 팡! · 스톱워치 타이밍!',
+      id: 'minigame', ico: '🎮', title: '미니게임 테스트', sub: '똥피하기 · 가시를 피해서 · 한 줄 팡! · 스톱워치 · 과일가게 주문!',
       run: function () { if (window.QKHomeTools) window.QKHomeTools.openMiniTest(); },
     },
     {

@@ -75,6 +75,9 @@ function qkPayloadOfResult(gameId, result, key, at) {
   if (gameId === 'retro-stopwatch') {
     return Object.assign(base, { tier: r.tier || 'fail', tierLabel: r.tierLabel || '', score: Math.round(Number(r.score) || 0), deltaMs: Number(r.deltaMs) || 0, absDeltaMs: Number(r.absDeltaMs) || 0, elapsedMs: Math.max(0, Math.round(Number(r.elapsedMs) || 0)), targetMs: Math.max(0, Math.round(Number(r.targetMs) || 0)) });
   }
+  if (gameId === 'fruit-shop') {
+    return Object.assign(base, { score: Math.round(Number(r.score) || 0), orders: Math.max(0, Math.round(Number(r.orders) || 0)), maxCombo: Math.max(0, Math.round(Number(r.maxCombo) || 0)), hits: Math.max(0, Math.round(Number(r.hits) || 0)), misses: Math.max(0, Math.round(Number(r.misses) || 0)), durationMs: Math.max(0, Math.round(Number(r.durationMs) || 0)) });
+  }
   return Object.assign(base, r);
 }
 /* 결과 → 기존 Firebase 규칙(c| · l|)을 그대로 통과하는 저장 문자열 */
@@ -93,6 +96,10 @@ function qkRecordStringOf(gameId, result) {
   if (g.scoreKind === 'stopwatch') {
     const ti = qkBoostTierOfResult(gameId, r);
     return coinResultString({ coins: ti, stunned: r.tier === 'fail', doubled: false, at: at, name: name });
+  }
+  if (g.scoreKind === 'fruit') {
+    const ti = qkBoostTierOfResult(gameId, r);
+    return coinResultString({ coins: ti, stunned: false, doubled: false, at: at, name: name });
   }
   return coinResultString({ coins: clamp(Math.round(Number(r.coins) || 0), 0, 60), stunned: !!r.stunned, doubled: !!r.doubled, at: at, name: name });
 }
@@ -148,6 +155,14 @@ function qkStartContainerRoomGame(gameId, room, meta, q, qIndex, key, opts) {
     ctl = window.RetroStopwatchGame.start(host, { targetMs: (o.targetMs != null ? o.targetMs : undefined), onFinish: function (result) {
       qkFinishContainerRoomGame(gameId, room, meta, key, result);
     } });
+  } else if (gameId === 'fruit-shop') {
+    if (typeof window === 'undefined' || !window.FruitShopGame || typeof window.FruitShopGame.start !== 'function') {
+      if (typeof console !== 'undefined') console.warn('[registry] window.FruitShopGame 이 없어요 — minigames/fruit-shop.js 로드 확인');
+      return null;
+    }
+    ctl = window.FruitShopGame.start(host, { durationMs: timing.durMs, onFinish: function (score, stats) {
+      qkFinishContainerRoomGame(gameId, room, meta, key, Object.assign({}, stats || {}, { score: (score != null ? score : (stats && stats.score) || 0) }));
+    } });
   } else return null;
   if (typeof S !== 'undefined') S.miniCtl = { gameId: gameId, key: key, ctl: ctl, host: host };
   if (typeof startMiniCountdown === 'function') startMiniCountdown(room, key);
@@ -171,6 +186,11 @@ function qkRenderRoomDone(gameId, room, key, payload) {
     emoji = p.tier === 'perfect' ? '🏆' : (p.tier === 'success' ? '👍' : '🥺');
     title = (p.tierLabel || '실패') + ' · 오차 ' + qkDeltaText(p.deltaMs);
     detail = '실제 ' + ((Number(p.elapsedMs) || 0) / 1000).toFixed(2) + '초 (목표 ' + ((Number(p.targetMs) || 0) / 1000).toFixed(2) + '초) · 부스터 <b>+' + pct + '% (+' + bm + 'm)</b> ' + (pct > 0 ? '적립!' : '— 다음엔 더 잘할 수 있어요!');
+  } else if (gameId === 'fruit-shop') {
+    const orders = Math.max(0, Math.round(Number(p.orders) || 0));
+    emoji = orders >= 4 ? '🌟' : (orders >= 2 ? '🧺' : '🥺');
+    title = orders + '주문! · ' + Math.round(Number(p.score) || 0) + '점';
+    detail = (p.maxCombo ? ('최고 ' + p.maxCombo + '콤보 · ') : '') + '부스터 <b>+' + pct + '% (+' + bm + 'm)</b> ' + (pct > 0 ? '적립!' : '— 다음엔 더 잘할 수 있어요!');
   }
   root.innerHTML = miniShellHTML(room || S.room || {}, g.miniKind,
     '<div class="mini-done qk-room-done" id="qk-room-done" data-mini-game="' + esc(gameId) + '" data-tier="' + tierIdx + '" data-boost="' + pct + '" data-lines="' + (p.lines != null ? p.lines : '') + '" data-score="' + (p.score != null ? p.score : '') + '">' +
@@ -238,6 +258,25 @@ const QK_GAMES = [
     startSolo: function (container, opts) {
       if (typeof window === 'undefined' || !window.RetroStopwatchGame || typeof window.RetroStopwatchGame.start !== 'function') return null;
       return window.RetroStopwatchGame.start(container, opts);
+    },
+  },
+  {
+    id: 'fruit-shop', emoji: '🧺', name: '과일가게 주문!', sub: '주문표대로 과일을 골라 담아요!',
+    miniKind: 'fruit-shop', scoreKind: 'fruit', keyPrefix: 'f', mode: 0,
+    quizrunMs: 10000, soloMs: 10000, soloTimes: [10, 30, 60],
+    boostDesc: '주문 4개 이상 +6% · 2개 이상 +3% · 그 외 +0%',
+    boostTier: function (r) {
+      if (r && r.orders != null) {
+        const orders = Math.max(0, Math.round(Number(r.orders) || 0));
+        return orders >= 4 ? 2 : (orders >= 2 ? 1 : 0);
+      }
+      const ti = (r && r.tierIndex != null) ? r.tierIndex : (r && r.coins);
+      return qkClampTier(ti);
+    },
+    startRoom: function (room, meta, q, qIndex, key, opts) { return qkStartContainerRoomGame('fruit-shop', room, meta, q, qIndex, key, opts); },
+    startSolo: function (container, opts) {
+      if (typeof window === 'undefined' || !window.FruitShopGame || typeof window.FruitShopGame.start !== 'function') return null;
+      return window.FruitShopGame.start(container, opts);
     },
   },
 ];

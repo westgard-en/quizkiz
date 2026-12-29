@@ -8,7 +8,8 @@
             게임 선택 4종 2×2 컴팩트 그리드 + 다시·끝내기, 게임을 누르면 즉시 게임 화면이
             뷰포트 안에 보이게 헤더·그리드를 접고 자동 스크롤(scrollIntoView).
           🐾 아바타 미리보기 — 7동물 · 35종 전체 갤러리(판다·나무늘보 포함) 추가.
-   v3.2.2: 🐾 아바타 미리보기 — 11동물 · 55종 전체 갤러리(카피바라·아홀로틀·펭귄·여우 20종 추가). */
+   v3.2.2: 🐾 아바타 미리보기 — 11동물 · 55종 전체 갤러리(카피바라·아홀로틀·펭귄·여우 20종 추가).
+   v3.2.3: 🎮 미니게임 테스트 — 🧺 과일가게 주문!(fruit-shop) 추가(registry.js 자동 목록 · onFinish → window.__qkFruitShopLast). */
 (function () {
   function overlay(html) {
     const el = document.createElement('div');
@@ -121,8 +122,10 @@
         testHost.style.cssText = 'width:100%;height:calc(100vh - 120px);min-height:440px;max-width:760px;margin:8px auto 0;text-align:left;';
         root.parentNode.insertBefore(testHost, root);
         const isStopwatch = g.id === 'retro-stopwatch';
+        const isFruitShop = g.id === 'fruit-shop';
         const options = { durationMs: g.soloMs || 10000, onFinish: function (a, b) {
           if (isStopwatch) window.__qkRetroStopwatchLast = a; // { score, deltaMs, absDeltaMs, elapsedMs, targetMs, tier, ... }
+          else if (isFruitShop) window.__qkFruitShopLast = { score: a, stats: b }; // { score, orders, maxCombo, hits, misses, durationMs }
           else window.__qkLinePangLast = { score: a, stats: b };
         } };
         testCtl = (typeof qkStartSoloGame === 'function') ? qkStartSoloGame(g.id, testHost, options) : null;

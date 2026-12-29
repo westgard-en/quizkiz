@@ -14,7 +14,7 @@
 
 
 /* ───────────────────────── 상수 & 유틸 ───────────────────────── */
-const APP_VERSION = '3.2.2'; // v3.2.2: 1차 배치 v3 아바타 20종(35→55종: 카피바라·아홀로틀·펭귄·여우) · 가시를 피해서 색깔 선택 UI 삭제 · 똥피하기 무지개 🌈 단독 표시
+const APP_VERSION = '3.2.3'; // v3.2.3: 🧺 과일가게 주문!(ID-003 · fruit-shop) 추가 — registry.js QK_GAMES 자동 연동(퀴즈런 체크박스 · 오락실 10/30/60초 · 🎮 미니게임 테스트)
 const QUIZ_KEY = 'quizkiz.quiz.v1';
 const LIBRARY_KEY = 'quizkiz.library.v1';
 const LIBRARY_FAV_KEY = 'quizkiz.library.favorites.v1'; // v1.5: ★ 즐겨찾기 (퀴즈 ID 목록)

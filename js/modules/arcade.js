@@ -3,9 +3,9 @@
    Quizkiz v3.2.1 · js/modules/arcade.js — 공유 오락실 (?game=arcade · ?game={id})
    ───────────────────────────────────────────────────────────────────
    · ?game=arcade       → 로그인·교사 화면 없이 아이들 전용 오락실 선택창 (registry.js QK_GAMES 자동 연동)
-   · ?game={id}         → 해당 게임만 바로 전체화면 실행 (poop · dash · line-pang · retro-stopwatch)
+   · ?game={id}         → 해당 게임만 바로 전체화면 실행 (poop · dash · line-pang · retro-stopwatch · fruit-shop)
    · 공유 오락실 전용 시간/판수 (수업 퀴즈런은 그대로 8초/10초):
-       line-pang · poop · dash → 10초 / 30초 / 60초  (선택값 localStorage 저장)
+       line-pang · poop · dash · fruit-shop → 10초 / 30초 / 60초  (선택값 localStorage 저장)
        retro-stopwatch         → 1판 / 3판 합산
    · Firebase 0: 오늘의 내 최고 기록은 기기 localStorage(quizkiz.arcade.best.v1)에만 저장
        { date: 'YYYY-MM-DD', records: { 'game:setting': { v, label, at } } } — 날짜가 바뀌면 자동 초기화
@@ -185,7 +185,7 @@
       '<p class="arcade-sub">로그인 없이 바로 즐기는 미니게임! 오늘의 내 최고 기록에 도전해 봐요.</p>' +
       '</header>' +
       '<section class="arcade-opts" aria-label="오락실 설정">' +
-      '<div class="arc-opt-row"><span class="arc-opt-label">⏱ 시간 <small>한 줄 팡! · 똥피하기 · 가시를 피해서</small></span><div class="arc-chips" role="group" aria-label="시간 선택">' + timeChips + '</div></div>' +
+      '<div class="arc-opt-row"><span class="arc-opt-label">⏱ 시간 <small>한 줄 팡! · 똥피하기 · 가시를 피해서 · 과일가게 주문!</small></span><div class="arc-chips" role="group" aria-label="시간 선택">' + timeChips + '</div></div>' +
       '<div class="arc-opt-row"><span class="arc-opt-label">⏱ 스톱워치 판수 <small>스톱워치 타이밍!</small></span><div class="arc-chips" role="group" aria-label="스톱워치 판수">' + roundChips + '</div></div>' +
       '</section>' +
       '<div class="arcade-grid">' + games.map(gameCardHTML).join('') + '</div>' +
@@ -306,6 +306,11 @@
       const score = Math.round(Number(payload.score) || 0);
       v = score; label = score + '점 · ' + lines + '줄'; main = lines + '줄! · ' + score + '점';
       tierIdx = qkBoostTierOfResult('line-pang', payload);
+    } else if (g.id === 'fruit-shop') {
+      const orders = Math.max(0, Math.round(Number(payload.orders) || 0));
+      const score = Math.round(Number(payload.score) || 0);
+      v = score; label = score + '점 · ' + orders + '주문'; main = orders + '주문! · ' + score + '점';
+      tierIdx = qkBoostTierOfResult('fruit-shop', payload);
     } else if (g.id === 'dash') {
       const coins = Math.max(0, Math.round(Number(payload.coins) || 0));
       v = coins; label = '코인 ' + coins + '개'; main = '코인 ' + coins + '개 획득!';
