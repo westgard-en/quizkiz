@@ -291,6 +291,7 @@
     else if (force) loadCatalog(true);
   }
 
+  window.renderLibraryCatalog = renderLibraryCatalog; // library.js renderHome · sidebar.js 가 이름으로 호출
   window.QKLibCat = {
     state: S0,
     render: renderLibraryCatalog,

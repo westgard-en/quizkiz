@@ -129,6 +129,7 @@
   const root = document.getElementById('home-dashboard');
   if (root) root.addEventListener('click', handleAction);
 
+  window.renderHomeDashboard = renderHomeDashboard; // library.js renderHome · sidebar.js 가 이름으로 호출
   window.QKHome = {
     MODULES_KEY: MODULES_KEY,
     CATALOG: CATALOG,
