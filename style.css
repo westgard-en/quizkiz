@@ -2060,14 +2060,35 @@ body[data-screen="teacher"] #teacher-root.has-race-v18 { padding-bottom: 30px; }
 .rs-runner .qa-badge { font-size: 9px; padding: 0 4px; top: 2px; }
 
 /* 8) 레이스 시상식 — 레이스 순위 / MVP 분리 */
+.race-v18-wrap { display: flex; flex-direction: column; gap: 14px; width: 100%; }
 .race-v18-results { display: grid; grid-template-columns: 1.25fr 1fr; gap: 14px; align-items: stretch; }
+/* v3.0.0: 로봇 추격 모드 4개 부문 시상식 (1인 1관왕) — 큰 카드 4장 */
+.chase-awards { background: linear-gradient(180deg, #fffaf0, #fff 60%); border: 2px solid #ffe1a8; }
+.chase-awards-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(8px, 1vw, 14px); margin-top: 8px; }
+.chase-award-card { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; padding: 16px 10px 14px; border-radius: 20px; background: #fff; border: 2.5px solid #ffe1a8; box-shadow: 0 8px 20px rgba(217, 154, 0, .12); overflow: hidden; }
+.chase-award-card:nth-child(2) { border-color: #bfdbfe; box-shadow: 0 8px 20px rgba(37, 99, 235, .10); }
+.chase-award-card:nth-child(3) { border-color: #c7d2fe; box-shadow: 0 8px 20px rgba(99, 102, 241, .10); }
+.chase-award-card:nth-child(4) { border-color: #fecaca; box-shadow: 0 8px 20px rgba(239, 68, 68, .10); }
+.chase-award-card.empty { opacity: .55; }
+.ca-ribbon { position: absolute; right: -22px; top: 10px; transform: rotate(36deg); background: #fbbf24; color: #fff; font-size: 12px; font-weight: 900; padding: 2px 24px; }
+.ca-emoji { font-size: clamp(34px, 3.4vw, 54px); line-height: 1; }
+.ca-title { font-size: clamp(15px, 1.5vw, 22px); font-weight: 900; color: #1f2a44; line-height: 1.2; }
+.ca-title small { display: block; margin-top: 2px; font-size: clamp(10.5px, .95vw, 13.5px); font-weight: 800; color: #64748b; }
+.ca-avatar { display: inline-flex; margin: 6px 0 2px; }
+.ca-name { font-size: clamp(17px, 1.8vw, 26px); font-weight: 900; color: #0f172a; word-break: keep-all; }
+.ca-record { display: inline-block; margin-top: 2px; font-size: clamp(13px, 1.25vw, 18px); font-weight: 900; color: #b45309; background: #fff3d6; border-radius: 999px; padding: 3px 14px; font-variant-numeric: tabular-nums; }
+.chase-award-card:nth-child(2) .ca-record { color: #1d4ed8; background: #e0ecff; }
+.chase-award-card:nth-child(3) .ca-record { color: #4338ca; background: #e8e9ff; }
+.chase-award-card:nth-child(4) .ca-record { color: #b91c1c; background: #ffe4e6; }
+.stu-race-awards { list-style: none; padding: 0; margin: 4px 0 8px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 800; color: var(--ink-2); }
+.stu-race-awards b { color: var(--ink); }
 .rv18-race-list .race-result-item { display: flex; align-items: center; gap: 8px; }
 .rr-medal { font-size: 22px; line-height: 1; }
 .rv18-mvp-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px; }
 .rv18-mvp-list li { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 14.5px; font-weight: 800; color: var(--ink-2); background: #f8faff; border-radius: 12px; padding: 8px 10px; }
 .rv18-mvp-list .mvp-name { color: var(--ink); font-size: 16px; }
 .stu-race-top { margin: 4px 0 8px; padding-left: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; font-weight: 800; }
-@media (max-width: 700px) { .race-v18-results { grid-template-columns: 1fr; } }
+@media (max-width: 700px) { .race-v18-results { grid-template-columns: 1fr; } .chase-awards-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* 9) 반복 모드 🏆 우리 반 TOP 10 */
 .solo-nick-field { margin-top: 4px; }
@@ -2377,7 +2398,7 @@ body.rc-board-on #teacher-root.has-rc-v19 { padding-bottom: 0; }
 .rc-lane.ln1 { top: 20%; } .rc-lane.ln2 { top: 40%; } .rc-lane.ln3 { top: 60%; } .rc-lane.ln4 { top: 80%; }
 .rc-finish { position: absolute; right: 0; top: 0; bottom: 0; width: 44px; background: repeating-conic-gradient(#2c3550 0% 25%, #fff 0% 50%) 50% / 26px 26px; opacity: .9; border-left: 4px solid #fff; }
 .rc-runners { position: absolute; left: 0; right: 0; top: 28%; bottom: 0; }
-.rc-runner { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 4px; transition: left .55s cubic-bezier(.3, .9, .4, 1); z-index: 2; }
+.rc-runner { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 4px; transition: left .7s cubic-bezier(.25, .9, .3, 1); z-index: 2; }
 .rc-name { background: #fff; border-radius: 999px; padding: 2px clamp(8px, .8vw, 14px); font-weight: 900; font-size: clamp(12px, 1.05vw, 19px); color: #334155; box-shadow: 0 3px 8px rgba(51, 65, 85, .16); white-space: nowrap; max-width: 22vw; overflow: hidden; text-overflow: ellipsis; }
 /* v2.4.1: 달리기 모션 — 통통 바운스(-6~-9px) + 살랑 기울기(±4deg), 학생마다 박자(--rc-delay·--rc-dur)가 달라요 */
 .rc-av { display: inline-flex; line-height: 0; filter: drop-shadow(0 7px 7px rgba(51, 65, 85, .2)); animation: rcRunHop var(--rc-dur, .54s) ease-in-out var(--rc-delay, 0s) infinite alternate; transform-origin: 50% 100%; will-change: transform; }

@@ -806,11 +806,17 @@ function studentFinalHTML(room) {
     const meR = myIdxR >= 0 ? ct[myIdxR] : null;
     const topR = ct.slice(0, 3);
     const medalsR = ['🥇', '🥈', '🥉'];
+    // v3.0.0: 4개 부문 시상식(1인 1관왕) — 교사 전자칠판 시상식과 같은 결과
+    const awR = (typeof computeChaseAwards === 'function') ? computeChaseAwards(room) : [];
+    const awHtml = awR.length ? '<ul class="stu-race-awards">' + awR.map(function (a) {
+      return '<li data-award="' + a.key + '">' + a.emoji + ' <b>' + a.title + '</b> ' + (a.winner ? (esc(a.winner.name) + ' · ' + esc(a.record)) : '해당 없음') + '</li>';
+    }).join('') + '</ul>' : '';
     gameResult = '<div class="card stu-race-result" id="stu-race-result">' +
       '<div class="card-label">🤖 로봇 추격 모드 결과</div>' +
       '<ol class="stu-race-top">' + (topR.map(function (r, i) {
         return '<li class="' + (i === 0 ? 'first' : '') + '"><span aria-hidden="true">' + medalsR[i] + '</span> ' + esc(r.name) + ' <b>' + r.pos + '%</b>' + (r.finished ? ' 🏁' : '') + '</li>';
       }).join('') || '<li>참가자가 없어요</li>') + '</ol>' +
+      awHtml +
       (meR ? '<div class="stu-team-line">내 거리 <b>' + meR.pos + '%</b> · 점수 <b>' + fmtNum(meR.score || 0) + '점</b> · 정답 <b>' + meR.correct + '</b>개 · 🪙 ' + meR.coins + '개' + (meR.laserDodged ? ' · ⚡ ' + meR.laserDodged + '회피' : '') + '</div>' : '') +
       '</div>';
   }

@@ -14,7 +14,7 @@
 
 
 /* ───────────────────────── 상수 & 유틸 ───────────────────────── */
-const APP_VERSION = '2.6.3';
+const APP_VERSION = '3.0.0'; // v3.0.0: v3 일체형 동물 아바타 정식 승격 · 로봇 추격 밸런스/2회 잡힘 종료 · 4개 부문 시상식 · 구 안전교육 6세트 정리
 const QUIZ_KEY = 'quizkiz.quiz.v1';
 const LIBRARY_KEY = 'quizkiz.library.v1';
 const LIBRARY_FAV_KEY = 'quizkiz.library.favorites.v1'; // v1.5: ★ 즐겨찾기 (퀴즈 ID 목록)

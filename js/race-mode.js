@@ -451,10 +451,7 @@ function rcFmtClock(ms) {
   const s = Math.max(0, Math.ceil(ms / 1000));
   return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
 }
-function rcRunnersHTML(room, rows) {
-  const ids = Object.keys(room.players || {});
-  const n = ids.length;
-  if (!n) return '<div class="rc-empty">아직 입장한 친구가 없어요.<br>친구들이 입장하면 트랙 위에 달려 나와요!</div>';
+function rcRunnerLayout(n) {
   // v2.4.1: 전자칠판 달리기 아바타 약 2배(64→약 120) — 화면 높이와 줄 수에 맞춰 트랙에 안 넘치게 자동 조절
   const rowsN = clamp(Math.ceil(n / 4), 1, 4);
   const vh = Math.max(420, Number(window.innerHeight) || 768);
@@ -462,24 +459,34 @@ function rcRunnersHTML(room, rows) {
   const rowGap = rowsN > 1 ? (trackH * 0.76) / (rowsN - 1) : trackH;
   const avMax = n > 20 ? 96 : (n > 12 ? 110 : 128);
   const avSize = clamp(Math.round(Math.min(rowGap - 30, avMax)), 60, 128);
+  return { rowsN: rowsN, avSize: avSize };
+}
+function rcRunnerTop(rowsN, i) {
+  const row = i % rowsN;
+  return rowsN === 1 ? 50 : (12 + row * (76 / (rowsN - 1)));
+}
+function rcRunnersHTML(room, rows) {
+  const ids = Object.keys(room.players || {});
+  const n = ids.length;
+  if (!n) return '<div class="rc-empty">아직 입장한 친구가 없어요.<br>친구들이 입장하면 트랙 위에 달려 나와요!</div>';
+  const L = rcRunnerLayout(n);
   const byId = {};
   (rows || []).forEach(function (p) { byId[p.id] = p; });
   const robotPos = chaseRobotPos(room, Date.now());
   return ids.map(function (pid, i) {
     const p = byId[pid] || { id: pid, name: '친구', pos: 0, avatar: null };
     const pos = clamp(Number(p.pos) || 0, 0, 100);
-    const row = i % rowsN;
-    const top = rowsN === 1 ? 50 : (12 + row * (76 / (rowsN - 1)));
-    const x = 22 + pos * 0.70; // 22%(로봇 바로 앞) ~ 92%(결승선 앞)
-    const danger = !p.finished && pos < robotPos;
+    const top = rcRunnerTop(L.rowsN, i);
+    const x = chaseRunnerX(pos); // v3.0.0: 34%(출발) ~ 92%(결승선 앞) — 로봇과 처음 간격을 넓혀요
+    const danger = !p.finished && chaseIsCaught(pos, robotPos);
     // v2.4.1: 달리기 모션 — 학생마다 박자가 다르게 (pid 해시로 animation-delay·duration)
     let hv = 0;
     for (let k = 0; k < pid.length; k++) hv = (hv * 31 + pid.charCodeAt(k)) % 997;
     const delay = ((-(hv % 60)) / 100).toFixed(2);
     const dur = (0.46 + (hv % 9) * 0.02).toFixed(2);
-    return '<div class="rc-runner' + (danger ? ' danger' : '') + (p.finished ? ' finished' : '') + '" data-rc-pid="' + esc(pid) + '" data-rc-pos="' + Math.round(pos) + '" style="left:' + x.toFixed(2) + '%;top:' + top.toFixed(1) + '%;--rc-av:' + avSize + 'px;--rc-delay:' + delay + 's;--rc-dur:' + dur + 's">' +
+    return '<div class="rc-runner' + (danger ? ' danger' : '') + (p.finished ? ' finished' : '') + '" data-rc-pid="' + esc(pid) + '" data-rc-pos="' + Math.round(pos) + '" style="left:' + x.toFixed(2) + '%;top:' + top.toFixed(1) + '%;--rc-av:' + L.avSize + 'px;--rc-delay:' + delay + 's;--rc-dur:' + dur + 's">' +
       '<span class="rc-name">' + esc(p.name || '친구') + '</span>' +
-      '<span class="rc-av">' + avatarBadgeHTML(p.avatar, p.avatar ? '' : p.name, avSize) + '</span>' +
+      '<span class="rc-av">' + avatarBadgeHTML(p.avatar, p.avatar ? '' : p.name, L.avSize) + '</span>' +
       '</div>';
   }).join('');
 }
@@ -515,7 +522,7 @@ function teacherRaceBoardInnerHTML(room) {
     '<span class="rc-cloud rc-cloud1"></span><span class="rc-cloud rc-cloud2"></span><span class="rc-cloud rc-cloud3"></span>' +
     '<span class="rc-hill rc-hill1"></span><span class="rc-hill rc-hill2"></span></div>' +
     '<div class="rc-track" aria-hidden="true"><span class="rc-lane ln1"></span><span class="rc-lane ln2"></span><span class="rc-lane ln3"></span><span class="rc-lane ln4"></span><span class="rc-finish"></span></div>' +
-    '<div class="rc-robot" id="rc-robot" style="left:' + (3 + robotPos * 0.70).toFixed(2) + '%">' +
+    '<div class="rc-robot" id="rc-robot" style="left:' + chaseRobotX(robotPos).toFixed(2) + '%">' +
     '<span class="rc-bolt b1">⚡</span><span class="rc-bolt b2">⚡</span><span class="rc-dust d1"></span><span class="rc-dust d2"></span><span class="rc-dust d3"></span>' +
     rcRobotSVG() + '</div>' +
     '<div class="rc-runners" id="rc-runners">' + rcRunnersHTML(room, rows) + '</div>' +
@@ -537,13 +544,32 @@ function patchTeacherRace(room) {
   const rows = computeChaseV19(room);
   const runners = $('#rc-runners');
   if (runners) {
-    const sig = Object.keys(room.players || {}).map(function (pid) {
-      const p = rows.find(function (x) { return x.id === pid; }) || {};
-      return pid + ':' + Math.round(p.pos || 0) + ':' + (p.finished ? 'f' : '') + ':' + (p.name || '');
-    }).join('|') + '|' + Math.round(chaseRobotPos(room, Date.now()) / 8);
-    if (runners.dataset.sig !== sig) {
-      runners.dataset.sig = sig;
+    // v3.0.0: 답안·로봇 위치가 바뀔 때마다 innerHTML을 다시 그리면 전환 애니메이션이 끊겨 순간이동처럼 보여요.
+    //   → 명단이 바뀔 때만 다시 그리고, 위치는 기존 요소의 left를 바꿔 CSS transition으로 스르르 이동시켜요.
+    const ids = Object.keys(room.players || {});
+    const setSig = ids.join('|');
+    if (runners.dataset.rcSet !== setSig) {
+      runners.dataset.rcSet = setSig;
       runners.innerHTML = rcRunnersHTML(room, rows);
+    } else if (ids.length) {
+      const byId = {};
+      rows.forEach(function (x) { byId[x.id] = x; });
+      const L = rcRunnerLayout(ids.length);
+      const robotPos = chaseRobotPos(room, Date.now());
+      const els = {};
+      runners.querySelectorAll('.rc-runner').forEach(function (el) { els[el.dataset.rcPid] = el; });
+      ids.forEach(function (pid, i) {
+        const el = els[pid];
+        if (!el) return;
+        const p = byId[pid] || { id: pid, name: '친구', pos: 0, avatar: null };
+        const pos = clamp(Number(p.pos) || 0, 0, 100);
+        el.style.left = chaseRunnerX(pos).toFixed(2) + '%';
+        el.style.top = rcRunnerTop(L.rowsN, i).toFixed(1) + '%';
+        el.style.setProperty('--rc-av', L.avSize + 'px');
+        el.dataset.rcPos = String(Math.round(pos));
+        el.classList.toggle('danger', !p.finished && chaseIsCaught(pos, robotPos));
+        el.classList.toggle('finished', !!p.finished);
+      });
     }
   }
   const round = Math.max(1, Number(meta.round) || 1);
@@ -571,8 +597,13 @@ function updateChaseClockUI(room, now) {
   const fill = $('#rc-progress-fill'); if (fill) fill.style.width = pct.toFixed(1) + '%';
   const run = $('#rc-progress-runner'); if (run) run.style.left = pct.toFixed(1) + '%';
   const rp = chaseRobotPos(room, now);
-  const robot = $('#rc-robot'); if (robot) robot.style.left = (3 + rp * 0.70).toFixed(2) + '%';
+  const robot = $('#rc-robot'); if (robot) robot.style.left = chaseRobotX(rp).toFixed(2) + '%';
   const scene = $('#rc-scene'); if (scene) scene.classList.toggle('rc-danger', rp >= 80);
+  // v3.0.0: 로봇이 100ms마다 움직이므로 위험 표시도 꾸준히 갱신 (rebuild 없이 클래스만)
+  $$('.rc-runner').forEach(function (el) {
+    const pos = Number(el.dataset.rcPos) || 0;
+    el.classList.toggle('danger', !el.classList.contains('finished') && chaseIsCaught(pos, rp));
+  });
   const failScene = $('#rc-scene');
   if (failScene) failScene.classList.toggle('rc-fail', !meta.roundFlashOk && !!meta.roundFlashAt && now - meta.roundFlashAt < 2000);
   const flash = $('#rc-flash');
@@ -610,20 +641,22 @@ function chaseContact(meta, now) {
     return r.width > 0 && front >= r.left;
   });
   if (touch) return true;
-  // 화면 크기와 상관없이 추월 못 하게: 출발 간격(+15)만큼 앞서면 잡힘
+  // 화면 크기와 상관없이 추월 못 하게: v3.0.0 간격(CHASE_CATCH_GAP=30)만큼 앞서면 잡힘 (v2.x: 15)
+  // → 초반 2~3문제를 못 맞힌 학생이 바로 잡히지 않게 간격을 넓혔어요.
   const left = T.room ? computeChaseV19(T.room).filter(function (x) { return !x.finished; }) : [];
-  return left.length > 0 && chaseRobotPos(T.room, now) >= Math.min.apply(null, left.map(function (x) { return x.pos; })) + 15;
+  return left.length > 0 && left.some(function (x) { return chaseIsCaught(x.pos, chaseRobotPos(T.room, now)); });
 }
 async function finishChaseGame() {
   const room = T.room;
   if (!room || !room.meta || T.busy) return;
   if (room.meta.state === 'podium') return;
   T.busy = true;
-  try { await adapter.update(T.pin, 'meta', { state: 'podium', roundFlashAt: 0, miniKind: null, miniKey: null, updatedAt: Date.now() }); }
+  try { await adapter.update(T.pin, 'meta', { state: 'podium', endReason: 'time', roundFlashAt: 0, miniKind: null, miniKey: null, updatedAt: Date.now() }); }
   catch (e) { console.error(e); }
   T.busy = false;
 }
-/* 라운드 종료 — 잡힌 친구가 있으면 전원 같은 라운드 다시 도전, 모두 도망쳤으면 다음 라운드 (로봇 속도 동일) */
+/* 라운드 종료 — 잡힌 친구가 있으면 전원 같은 라운드 다시 도전, 모두 도망쳤으면 다음 라운드 (로봇 속도 동일)
+   v3.0.0: 총 2번(CHASE_MAX_CAUGHT) 잡히면 더 이상 재시작하지 않고 즉시 게임 종료 → 시상식(podium) */
 async function chaseEndRound(now, contact) {
   const room = T.room;
   if (!room || !room.meta || T.busy || T.roundBusy) return;
@@ -641,14 +674,27 @@ async function chaseEndRound(now, contact) {
       ? raceFreeNextBaseQ(room, meta)
       : ((Number(meta.qIndex) || 0) + 1);
     const ok = !contact && verdict.ok;
+    const caughtCount = (Number(meta.caughtCount) || 0) + (ok ? 0 : 1);
+    T.lastTickSec = null; T.autoRevealKey = null;
+    // v3.0.0: 2번째로 잡히면 게임을 즉시 끝내고 시상식으로 (무한 반복 없음)
+    if (!ok && caughtCount >= CHASE_MAX_CAUGHT) {
+      await adapter.update(T.pin, 'meta', {
+        state: 'podium', caughtCount: caughtCount, endReason: 'caught',
+        roundFlashAt: 0, roundFlashOk: false, roundFlashRound: round,
+        miniKind: null, miniKey: null, miniQ: null, miniMode: 0, updatedAt: now,
+      });
+      try { audio.sfx('podium'); } catch (e) {}
+      T.roundBusy = false;
+      return;
+    }
     const nextRound = ok ? Math.min(roundCount, round + 1) : round;
     const roundEndAt = Math.min(Number(meta.gameEndsAt) || (now + roundDur), now + roundDur);
-    T.lastTickSec = null; T.autoRevealKey = null;
     if (!meta.freeSpeed) await chaseMaybeReshuffle(room, nextBaseQ); // 자유 속도: 진행 중 문제가 바뀌지 않게 순서 유지(처음 섞인 순서로 무한 순환)
     const nq = quizQuestionAt(room, nextBaseQ) || {};
     await adapter.update(T.pin, 'meta', {
       state: 'question', qIndex: nextBaseQ, round: nextRound,
       attempt: (Number(meta.attempt) || 1) + (ok ? 0 : 1),
+      caughtCount: caughtCount, endReason: null,
       roundBaseQ: nextBaseQ, roundStartedAt: now, roundEndsAt: roundEndAt,
       roundFlashAt: now, roundFlashOk: ok, roundFlashRound: round,
       miniKind: null, miniKey: null, miniQ: null, miniMode: 0,
@@ -889,15 +935,17 @@ function studentRaceStripInnerHTML(room) {
   const me = rows.find(function (r) { return r.id === S.playerId; }) || { pos: 0, finished: false, coins: 0 };
   const pos = clamp(me.pos || 0, 0, RACE_FINISH);
   const robotPos = chaseRobotPos(room, Date.now());
-  const danger = !me.finished && pos < robotPos;
+  const danger = !me.finished && chaseIsCaught(pos, robotPos); // v3.0.0: 간격(CHASE_CATCH_GAP)까지 고려
   const meta = (room && room.meta) || {};
+  // v3.0.0: 전자칠판 트랙과 같은 배치(학생 34~92% · 로봇 2~52%)로 간격이 넓어 보이게
+  const x = chaseRunnerX(pos), rx = chaseRobotX(robotPos);
   return '<div class="rs-head"><span class="rs-title">🤖 로봇 추격 모드 · R' + (Number(meta.round) || 1) + '/' + (Number(meta.roundCount) || 1) + '</span>' +
     (me.finished ? '<span class="race-badge shield">🏁 탈출!</span>' : (danger ? '<span class="race-badge danger">🤖 로봇 근처!</span>' : '')) +
     '<span class="rs-pos">' + pos + '%</span></div>' +
-    '<div class="rs-track"><div class="rs-fill" style="width:' + pos + '%"></div>' +
-    '<span class="rs-robot" style="left:' + robotPos + '%" title="로봇 추격 ' + robotPos + '%" aria-hidden="true"><img src="assets/avatars/robot-default.webp" alt=""></span>' +
+    '<div class="rs-track"><div class="rs-fill" style="width:' + x.toFixed(1) + '%"></div>' +
+    '<span class="rs-robot" style="left:' + rx.toFixed(1) + '%" title="로봇 추격 ' + robotPos + '%" aria-hidden="true"><img src="assets/avatars/robot-default.webp" alt=""></span>' +
     '<span class="race-flag" aria-hidden="true">🏁</span>' +
-    '<span class="rs-runner" style="left:calc((100% - 34px) * ' + (pos / 100).toFixed(3) + ')">' + avatarBadgeHTML(playerAvatarOf(room, S.playerId), S.name, 30) + '</span></div>';
+    '<span class="rs-runner" style="left:calc((100% - 34px) * ' + (x / 100).toFixed(3) + ')">' + avatarBadgeHTML(playerAvatarOf(room, S.playerId), S.name, 30) + '</span></div>';
 }
 function studentGameBarHTML(room) {
   const mode = normalizeTeacherMode(room && room.meta && room.meta.mode);
