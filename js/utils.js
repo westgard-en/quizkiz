@@ -14,7 +14,7 @@
 
 
 /* ───────────────────────── 상수 & 유틸 ───────────────────────── */
-const APP_VERSION = '2.6.0';
+const APP_VERSION = '2.6.1';
 const QUIZ_KEY = 'quizkiz.quiz.v1';
 const LIBRARY_KEY = 'quizkiz.library.v1';
 const LIBRARY_FAV_KEY = 'quizkiz.library.favorites.v1'; // v1.5: ★ 즐겨찾기 (퀴즈 ID 목록)
@@ -75,7 +75,7 @@ const OX_STYLES = [
 
 // v1.2: 학년(초1~고3) · 난이도 5단계
 const GRADES = ['초1', '초2', '초3', '초4', '초5', '초6', '중1', '중2', '중3', '고1', '고2', '고3'];
-const DIFFICULTIES = ['기초', '기본', '보통', '응용', '심화'];
+const DIFFICULTIES = ['쉬움', '기초', '기본', '보통', '응용', '심화'];
 
 // v1.5: 보관함 과목 자동 분류 (subject 필드 또는 제목·설명 키워드)
 const SUBJECT_ORDER = ['사회', '과학', '국어', '수학', '영어', '기타'];

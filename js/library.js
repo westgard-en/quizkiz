@@ -465,7 +465,7 @@ function libCardHTML(item, entry) {
     '<div class="lib-title-row">' +
     '<button type="button" class="lib-fav-btn' + (entry.favorite ? ' on' : '') + '" data-lib-action="fav" data-lib-id="' + id + '" aria-pressed="' + (entry.favorite ? 'true' : 'false') + '" aria-label="' + esc(item.title || '제목 없음') + ' 즐겨찾기 ' + (entry.favorite ? '해제' : '추가') + '" title="' + (entry.favorite ? '즐겨찾기 해제' : '즐겨찾기') + '">' + (entry.favorite ? '★' : '☆') + '</button>' +
     '<input type="checkbox" class="lib-merge-check" data-lib-merge="' + id + '"' + (libMergeIds.indexOf(item.id) >= 0 ? ' checked' : '') + ' aria-label="' + esc(item.title || '제목 없음') + ' 합치기 선택" title="합치기 선택">' +
-    '<button type="button" class="lib-toggle" data-lib-toggle="' + id + '" aria-expanded="' + open + '"><span class="lib-title">' + esc(item.title || '제목 없음') + '</span> <span aria-hidden="true">' + (open ? '▴' : '▾') + '</span></button>' +
+    '<button type="button" class="lib-toggle" data-lib-toggle="' + id + '" aria-expanded="' + open + '"><span class="lib-title">' + esc(item.title || '제목 없음') + '</span> <span class="lib-summary">' + esc([item.grade, item.subject, (item.questions || []).length + '문항'].filter(Boolean).join(' · ')) + '</span> <span aria-hidden="true">' + (open ? '▴' : '▾') + '</span></button>' +
     (active ? '<span class="lib-active-badge">사용 중 ✓</span>' : '') +
     '</div>' +
     '<div class="lib-detail"' + (open ? '' : ' hidden') + '>' +
@@ -854,8 +854,8 @@ function renderLibraryPanel() {
     libChipButtonHTML('data-lib-subject', '전체', libUI.subject) +
     opts.subjects.map(function (s) { return libChipButtonHTML('data-lib-subject', s, libUI.subject); }).join('') +
     '</div>' +
-    (tagList.length ? '<div class="lib-chip-row" role="group" aria-label="태그 필터"><span class="lib-chip-label">태그</span>' +
-      ['전체'].concat(tagList).map(function (t) { return libChipButtonHTML('data-lib-tagf', t, libUI.tag || '전체'); }).join('') + '</div>' : '') +
+    (tagList.length ? '<div class="lib-chip-row" role="group" aria-label="태그 필터"><button type="button" class="btn ghost sm" id="btn-lib-tags" aria-expanded="' + !!libUI.tagOpen + '">🏷 태그' + (libUI.tag && libUI.tag !== '전체' ? ': ' + esc(libUI.tag) : '') + (libUI.tagOpen ? ' ▴' : ' ▾') + '</button>' +
+      (libUI.tagOpen ? ['전체'].concat(tagList).map(function (t) { return libChipButtonHTML('data-lib-tagf', t, libUI.tag || '전체'); }).join('') : '') + '</div>' : '') +
     '<div class="lib-search-row">' +
     '<input type="search" id="lib-search" class="input lib-search" placeholder="🔍 제목·쪽수·키워드 검색 (예: 140, 풍습, 광복)" aria-label="퀴즈 검색" autocomplete="off" value="' + esc(libUI.query) + '">' +
     '<select id="lib-sort" class="input lib-sort" aria-label="정렬">' +
@@ -881,6 +881,7 @@ function renderLibraryPanel() {
     if (gradeBtn) { libUI.grade = gradeBtn.dataset.libGrade; renderLibraryPanel(); return; }
     const subjBtn = e.target.closest('[data-lib-subject]');
     if (subjBtn) { libUI.subject = subjBtn.dataset.libSubject; renderLibraryPanel(); return; }
+    if (e.target.closest('#btn-lib-tags')) { libUI.tagOpen = !libUI.tagOpen; renderLibraryPanel(); return; }
     const tagBtn = e.target.closest('[data-lib-tagf]');
     if (tagBtn) { libUI.tag = tagBtn.dataset.libTagf; renderLibraryPanel(); return; }
     if (e.target.closest('#btn-lib-merge')) { mergeLibraryQuizzes(); return; }
