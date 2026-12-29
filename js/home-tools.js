@@ -13,16 +13,34 @@
 
   function openMiniTest() {
     if (T.pin) { toast('열려 있는 방을 먼저 닫아 주세요.'); return; }
-    const el = overlay(QK_GAMES.map(function (x) { return '<button type="button" class="btn soft" data-t="' + x.id + '">' + x.emoji + ' ' + x.name + '</button>'; }).join('') + '<button type="button" class="btn ghost" data-t="again">다시</button><p>통과한 게임만 실전 투입</p>');
+    const testGames = (typeof qkAllGames === 'function') ? qkAllGames() : QK_GAMES;
+    const el = overlay(testGames.map(function (x) { return '<button type="button" class="btn soft" data-t="' + x.id + '">' + x.emoji + ' ' + x.name + '</button>'; }).join('') + '<button type="button" class="btn ghost" data-t="again">다시</button><p>통과한 게임만 실전 투입</p>');
     const root = $('#student-root'), mark = document.createComment('student-root');
     const saved = { room: S.room, pid: S.playerId, set: adapter.set, avatar: S.avatar, name: S.name };
     let last = QK_GAMES[0].id;
+    let testCtl = null, testHost = null;
     root.replaceWith(mark); el.appendChild(root);
     adapter.set = async function () {}; // 테스트 결과는 저장하지 않아요
+    const stopTestGame = function () {
+      if (testCtl) { try { testCtl.destroy(); } catch (e) {} testCtl = null; }
+      if (testHost && testHost.parentNode) testHost.parentNode.removeChild(testHost);
+      testHost = null;
+    };
     const run = function (kind) {
-      last = kind; stopStudentMiniGames(); S.miniDoneKey = null; S.playerId = 'test';
+      last = kind; stopTestGame(); stopStudentMiniGames(); S.miniDoneKey = null; S.playerId = 'test';
       const avMod = AV();
       S.avatar = (avMod && avMod.randomAvatar) ? avMod.randomAvatar() : null; S.name = '테스트';
+      const tg = (typeof qkTestGame === 'function') ? qkTestGame(kind) : null;
+      if (tg) { // v3.1.1: 테스트 창 전용 미니게임 — start(container, { durationMs, onFinish }) 계약
+        testHost = document.createElement('div');
+        testHost.className = 'lp-test-host';
+        testHost.style.cssText = 'width:100%;height:calc(100vh - 120px);min-height:440px;max-width:760px;margin:8px auto 0;text-align:left;';
+        el.insertBefore(testHost, root);
+        testCtl = tg.start(testHost, { durationMs: tg.durationMs || 10000, onFinish: function (score, stats) {
+          window.__qkLinePangLast = { score: score, stats: stats };
+        } });
+        return;
+      }
       const now = Date.now(), game = qkGame(kind);
       const meta = { state: 'minigame', freePersonal: true, miniKind: game.kind, miniMode: game.mode, miniSeed: now, miniStartedAt: now, miniEndsAt: now + 8000 };
       S.room = { meta: meta, players: {}, quiz: {} };
@@ -34,10 +52,10 @@
     };
     el.addEventListener('click', function (e) {
       const t = e.target.dataset.t;
-      if (QK_GAMES.some(function (x) { return x.id === t; })) run(t);
+      if (QK_GAMES.some(function (x) { return x.id === t; }) || (typeof qkTestGame === 'function' && qkTestGame(t))) run(t);
       else if (t === 'again') run(last);
       else if (t === 'close') {
-        stopStudentMiniGames(); root.innerHTML = ''; mark.replaceWith(root); el.remove();
+        stopTestGame(); stopStudentMiniGames(); root.innerHTML = ''; mark.replaceWith(root); el.remove();
         adapter.set = saved.set; S.room = saved.room; S.playerId = saved.pid; S.avatar = saved.avatar; S.name = saved.name; S.miniDoneKey = null;
       }
     });
