@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <base href="/quizkiz/">
+  <!-- v3.1.0 브라우저 스모크 테스트용 임시 프리뷰 (로컬 데모: FIREBASE_CONFIG=null) — 테스트 후 삭제 -->
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#4f46e5">
+  <meta name="quizkiz-version" content="3.1.0">
+  <title>Quizkiz</title>
+  <meta name="description" content="Quizkiz(퀴즈키즈) — 교실에서 바로 쓰는 실시간 퀴즈 플랫폼. 선택형(4/5지)·OX·선잇기·서술형·빈칸형·발표형·순서형 문제와 해설에 이미지·유튜브를 넣고, 반 친구들과 함께 풀어요. 🏃 퀴즈런(문제 풀이 + 똥피하기·가시를 피해서 미니게임 달리기 경주), 팀 파워업, v3 동물 아바타 25종, 혼자 복습 TOP 10, 랜덤 배경음악 10곡!">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8E%AF%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="booting" data-screen="home" data-app-version="3.1.0">
+  <p class="boot-note" role="status">불러오는 중…</p>
+
+  <!-- 장식용 배경 도형 -->
+  <div class="bg-deco" aria-hidden="true">
+    <span class="deco d1"></span>
+    <span class="deco d2"></span>
+    <span class="deco d3"></span>
+    <span class="deco d4"></span>
+    <span class="deco d5"></span>
+    <span class="deco d6"></span>
+  </div>
+
+  <!-- 상단 바 -->
+  <header class="topbar">
+    <button type="button" class="topbar-hub" id="btn-teacher-hub" hidden aria-label="교사 메뉴로 (방은 그대로 유지)">☰ 메뉴</button>
+    <button type="button" class="brand" id="brand-btn" aria-label="Quizkiz 홈으로">
+      <span class="brand-mark" aria-hidden="true">🎯</span>
+      <span class="brand-text">Quiz<b>kiz</b></span>
+      <span class="brand-sub">퀴즈키즈</span>
+    </button>
+    <!-- 방 번호(PIN) 바 · 교사 화면에서는 순위 보기 버튼까지 항상 표시 (v1.1) -->
+    <div id="room-pin" class="room-pin" hidden aria-live="polite"></div>
+    <div class="topbar-right">
+      <!-- v1.7: 배경음악 랜덤 10곡 — ON/OFF · 현재 곡 · ⏭ 다음 곡 -->
+      <div class="bgm-pill" id="bgm-pill" data-bgm-on="1" role="group" aria-label="배경음악">
+        <button type="button" class="bgm-btn bgm-toggle" id="bgm-toggle" aria-pressed="true" aria-label="배경음악 끄기" title="배경음악 끄기">ON</button>
+        <span class="bgm-track" id="bgm-track-label" aria-live="polite">🎵 1/10 경쾌한 칩튠</span>
+        <button type="button" class="bgm-btn bgm-next" id="bgm-next" aria-label="다음 곡" title="다음 곡">⏭</button>
+      </div>
+      <div class="volume-mini" data-volume-control role="group" aria-label="배경음악 볼륨"></div>
+      <span id="conn-badge" class="conn-badge local" title="로컬 데모 모드">🧪 로컬 데모 모드</span>
+    </div>
+  </header>
+
+  <main id="main">
+
+    <!-- ══════════ 교사 홈 (v3.1.0) — 왼쪽 사이드바 3메뉴(홈 · 내 퀴즈 · 퀴즈 도서관) + 오른쪽 화면 전환 ══════════ -->
+    <section id="screen-home" class="screen" aria-label="교사 홈">
+      <div class="teacher-shell" id="teacher-shell">
+        <div class="t-side-backdrop" id="t-side-backdrop" hidden></div>
+        <aside class="t-side" id="t-side" aria-label="교사 메뉴"></aside>
+        <div class="t-main" id="t-main">
+          <div class="t-main-top">
+            <button type="button" class="t-drawer-btn" id="t-drawer-btn" aria-label="메뉴 서랍 열기" aria-controls="t-side" aria-expanded="false">☰</button>
+            <div id="home-quiz-info" class="quiz-info-bar"></div>
+          </div>
+          <div class="t-view" id="t-view-home" data-t-tab="home">
+            <div id="home-dashboard" class="home-dashboard"></div>
+          </div>
+          <div class="t-view" id="t-view-quizzes" data-t-tab="quizzes" hidden>
+            <div id="home-library" class="library-card card"></div>
+          </div>
+          <div class="t-view" id="t-view-library" data-t-tab="library" hidden>
+            <div id="library-catalog" class="library-catalog"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════ 수업용(교사) ══════════ -->
+    <section id="screen-teacher" class="screen" aria-label="수업용 교사 화면">
+      <div id="teacher-root"></div>
+    </section>
+
+    <!-- ══════════ 학생 ══════════ -->
+    <section id="screen-student" class="screen" aria-label="학생 참가 화면">
+      <div id="student-root"></div>
+    </section>
+
+    <!-- ══════════ 반복 모드 ══════════ -->
+    <section id="screen-solo" class="screen" aria-label="반복 모드">
+      <div id="solo-root"></div>
+    </section>
+
+    <!-- ══════════ 문제 편집기 ══════════ -->
+    <section id="screen-editor" class="screen" aria-label="퀴즈 만들기 · 편집기">
+
+      <!-- ✨ AI 출제 통로 (PDF · 자료 → Quizkiz) -->
+      <section class="ai-bridge" aria-labelledby="ai-bridge-title">
+        <div class="ai-bridge-head">
+          <span class="ai-badge">✨ PDF · 자료 → Quizkiz</span>
+          <h2 id="ai-bridge-title">🤖 AI 출제 통로</h2>
+          <p>교과서 PDF·전자책 페이지·수업 자료를 <b>어느 AI(ChatGPT, Claude, Gemini, Groq, 캔디스 등)</b>에든 올리고 아래 프롬프트를 붙여넣으세요. AI가 만든 JSON을 여기로 가져오면 문제가 뚝딱 만들어져요!</p>
+        </div>
+        <div class="ai-steps">
+          <div class="ai-step">
+            <span class="step-num" aria-hidden="true">1</span>
+            <div class="step-body">
+              <b class="step-title">출제 조건 고르고, 프롬프트 복사하기</b>
+              <div class="ai-options">
+                <div class="field field-inline ai-count-field"><span>문제 수 <small>직접 입력 OK</small></span>
+                  <div class="ai-count-row">
+                    <div class="ai-count-chips" role="group" aria-label="문제 수 빠른 선택">
+                      <button type="button" class="count-btn" data-ai-count="5">5문제</button>
+                      <button type="button" class="count-btn" data-ai-count="10">10문제</button>
+                      <button type="button" class="count-btn" data-ai-count="15">15문제</button>
+                    </div>
+                    <label class="ai-count-custom"><input id="ai-count-custom" class="input" type="number" min="1" max="50" step="1" inputmode="numeric" value="10" aria-label="문제 수 직접 입력 (1~50)"><span>문제</span></label>
+                  </div>
+                  <p class="helper ai-count-hint" id="ai-count-hint" aria-live="polite">1~50문제 사이로 직접 입력할 수 있어요. (예: 7, 12, 16, 25)</p>
+                </div>
+                <label class="field field-inline"><span>학년</span>
+                  <select id="ai-grade" class="input">
+                    <option value="초1">초1</option>
+                    <option value="초2">초2</option>
+                    <option value="초3">초3</option>
+                    <option value="초4" selected>초4</option>
+                    <option value="초5">초5</option>
+                    <option value="초6">초6</option>
+                    <option value="중1">중1</option>
+                    <option value="중2">중2</option>
+                    <option value="중3">중3</option>
+                    <option value="고1">고1</option>
+                    <option value="고2">고2</option>
+                    <option value="고3">고3</option>
+                  </select>
+                </label>
+                <label class="field field-inline"><span>난이도</span>
+                  <select id="ai-difficulty" class="input">
+                    <option value="기초">기초</option>
+                    <option value="기본">기본</option>
+                    <option value="보통" selected>보통</option>
+                    <option value="응용">응용</option>
+                    <option value="심화">심화</option>
+                  </select>
+                </label>
+              </div>
+              <button type="button" class="btn primary block" id="btn-copy-ai-prompt">📋 어느 AI나 OK — 출제 프롬프트 복사</button>
+              <p class="helper">복사한 프롬프트를 AI 채팅에 붙여넣고, 그 아래에 교과서 PDF·페이지 캡처·자료를 함께 올리면 돼요. <b>Gemini</b>를 쓴다면 Gem에 한 번 저장해 두고 PDF만 올려도 돼요!</p>
+            </div>
+          </div>
+          <div class="ai-step">
+            <span class="step-num" aria-hidden="true">2</span>
+            <div class="step-body">
+              <b class="step-title">AI가 만든 JSON을 여기로!</b>
+              <div class="ai-actions">
+                <button type="button" class="btn soft" id="btn-open-paste">📥 JSON 붙여넣기 → 바로 불러오기</button>
+                <label class="btn soft file-btn">📂 .json 파일 올리기<input type="file" id="editor-import-ai" accept=".json,.txt,application/json,text/plain" hidden></label>
+                <button type="button" class="btn ghost" id="btn-download-prompt-md">📄 프롬프트 파일 받기 (AI_PROMPT.md)</button>
+              </div>
+              <p class="helper">AI 답변에 <code>```json ... ```</code> 코드 블록이나 앞뒤 설명글이 섞여 있어도 자동으로 정리해요. 문제가 있으면 몇 번 문제의 무엇이 잘못됐는지 한국어로 알려 드려요. <b>새 퀴즈로 보관함에 저장</b>(추천) · 현재 퀴즈에 추가 · 현재 퀴즈 덮어쓰기 중에 골라요.</p>
+            </div>
+          </div>
+        </div>
+        <details class="ai-why">
+          <summary>❓ 왜 사이트에서 AI를 바로 부르지 않고 '붙여넣기'로 받나요?</summary>
+          <p>Quizkiz는 GitHub Pages에 공개되는 사이트예요. 여기에 AI API 키를 넣으면 누구나 키를 볼 수 있어 요금이 새어 나갈 수 있어요. 그래서 <b>어느 AI의 결과든 받아오는 출제 통로</b>를 두었어요. 평소 쓰는 AI 아무거나에 프롬프트를 붙여넣고 결과 JSON만 여기로 가져오면 돼요. 직접 문제를 만들고 고치는 편집기도 그대로 쓸 수 있어요!</p>
+        </details>
+      </section>
+
+      <div class="editor-head">
+        <div class="editor-title-row">
+          <button type="button" class="btn ghost sm" data-go="home">← 홈</button>
+          <h2>✏️ 퀴즈 만들기 · 편집</h2>
+          <span class="save-chip saved" id="editor-save-chip">저장됨 ✓</span>
+        </div>
+        <div class="editor-quiz-meta">
+          <label class="field">
+            <span>퀴즈 제목</span>
+            <input id="editor-quiz-title" class="input" type="text" maxlength="60" placeholder="예: 3학년 과학 2단원 퀴즈">
+          </label>
+          <label class="field">
+            <span>태그 <small>(선택 · 쉼표나 띄어쓰기로 구분)</small></span>
+            <input id="editor-quiz-tags" class="input" type="text" maxlength="120" placeholder="예: 초3, 수학, 단원평가">
+          </label>
+          <label class="field">
+            <span>설명 <small>(선택)</small></span>
+            <input id="editor-quiz-desc" class="input" type="text" maxlength="120" placeholder="퀴즈에 대한 짧은 소개">
+          </label>
+          <label class="field">
+            <span>대상 학년 <small>(초1~고3)</small></span>
+            <select id="editor-quiz-grade" class="input">
+              <option value="초1">초1</option>
+              <option value="초2">초2</option>
+              <option value="초3">초3</option>
+              <option value="초4">초4</option>
+              <option value="초5">초5</option>
+              <option value="초6">초6</option>
+              <option value="중1">중1</option>
+              <option value="중2">중2</option>
+              <option value="중3">중3</option>
+              <option value="고1">고1</option>
+              <option value="고2">고2</option>
+              <option value="고3">고3</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>난이도 <small>(5단계)</small></span>
+            <select id="editor-quiz-difficulty" class="input">
+              <option value="기초">기초</option>
+              <option value="기본">기본</option>
+              <option value="보통">보통</option>
+              <option value="응용">응용</option>
+              <option value="심화">심화</option>
+            </select>
+          </label>
+        </div>
+        <div class="editor-tools">
+          <label class="editor-switch-wrap"><span>📚 보관함</span>
+            <select id="editor-quiz-switch" class="input editor-switch" aria-label="보관함에서 퀴즈 전환"></select>
+          </label>
+          <label class="btn file-btn">📂 JSON 가져오기
+            <input type="file" id="editor-import" accept=".json,application/json" hidden>
+          </label>
+          <button type="button" class="btn" id="editor-export">📤 JSON 내보내기</button>
+          <button type="button" class="btn ghost" id="editor-sample">♻️ 샘플 퀴즈 복원</button>
+          <span class="spacer"></span>
+          <button type="button" class="btn primary" id="editor-start-class">🏫 이 퀴즈로 수업 시작</button>
+        </div>
+      </div>
+
+      <div class="editor-grid">
+        <aside class="editor-side">
+          <div class="editor-side-head">
+            <b>문제 목록</b>
+            <span class="pill-soft" id="editor-count">4개</span>
+          </div>
+          <div id="editor-list" class="editor-list"></div>
+          <div class="editor-add" id="editor-add">
+            <button type="button" class="btn soft" data-add-question="choice">＋ 선택형</button>
+            <button type="button" class="btn soft" data-add-question="ox">＋ OX</button>
+            <button type="button" class="btn soft" data-add-question="match">＋ 선잇기</button>
+            <button type="button" class="btn soft" data-add-question="short">＋ 서술형</button>
+            <button type="button" class="btn soft" data-add-question="blank">＋ 빈칸형</button>
+            <button type="button" class="btn soft" data-add-question="present">＋ 발표형</button>
+            <button type="button" class="btn soft" data-add-question="order">＋ 순서형</button>
+          </div>
+        </aside>
+        <div id="editor-form" class="editor-form"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <div id="toast-root" aria-live="polite"></div>
+  <div id="modal-root"></div>
+  <div id="confetti-root" aria-hidden="true"></div>
+
+  <noscript>
+    <div style="padding:24px;text-align:center;font-weight:700;">이 퀴즈를 사용하려면 브라우저에서 JavaScript를 켜 주세요.</div>
+  </noscript>
+
+  <script>window.FIREBASE_CONFIG = null;</script>
+  <script src="avatars.js"></script>
+  <!-- v1.8.2: app.js를 기능별 모듈로 분리 (일반 <script defer> — file:// 로컬에서도 그대로 열려요 · 순서 중요) -->
+  <script defer src="js/utils.js"></script>
+  <script defer src="js/audio.js"></script>
+  <script defer src="js/quiz-data.js"></script>
+  <script defer src="js/firebase-sync.js"></script>
+  <script defer src="js/library.js"></script>
+  <script defer src="js/solo-and-choices.js"></script>
+  <script defer src="js/teacher-live.js"></script>
+  <script defer src="js/race-mode.js"></script>
+  <script defer src="js/coin-runner.js"></script>
+  <script defer src="js/spike-runner.js"></script>
+  <script defer src="js/chase-v19.js"></script>
+  <script defer src="js/minigames-v2.js"></script>
+  <script defer src="minigames/registry.js"></script>
+  <script defer src="js/student.js"></script>
+  <script defer src="js/editor.js"></script>
+  <script defer src="js/roster.js"></script>
+  <script defer src="js/neon-spike.js"></script>
+  <script defer src="js/home-tools.js"></script>
+  <script defer src="js/avatar-v3.js"></script>
+  <script defer src="app.js"></script>
+  <script defer src="js/v21.js"></script>
+  <script defer src="js/v22.js"></script>
+  <script defer src="js/v23.js"></script>
+  <script defer src="js/scratchpad.js"></script>
+  <!-- v3.1.0: 교사 사이드바 + 모듈러 홈 대시보드 + 퀴즈 도서관 (작은 독립 모듈) -->
+  <script defer src="js/modules/sidebar.js"></script>
+  <script defer src="js/modules/home-dashboard.js"></script>
+  <script defer src="js/modules/library-catalog.js"></script>
+</body>
+</html>
