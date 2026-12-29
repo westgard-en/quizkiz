@@ -121,7 +121,8 @@ function settingsCardHTML(opts) {
   const liveDesc = o.solo
     ? '실시간 수업 중 교사 화면 맨 아래에 실시간 1~5등을 띄워요 · 혼자 반복에는 쓰이지 않아요'
     : '수업 중 교사 화면 맨 아래에 실시간 1~5등을 띄워요 (기본 켜짐)';
-  return '<div class="card-head"><h3>⚙️ 기본 설정</h3><span class="hint">문제를 풀기 전에 적용되고 자동 저장돼요</span></div>' +
+  // v3.1.0: classOnly(방 열기 화면의 ⚙️ 수업 설정)에서는 바깥 <summary> 제목을 쓰므로 안쪽 제목은 숨겨요
+  return (o.classOnly ? '' : '<div class="card-head"><h3>⚙️ 기본 설정</h3><span class="hint">문제를 풀기 전에 적용되고 자동 저장돼요</span></div>') +
     '<div class="setting-row">' +
     '<div class="setting-text"><b>문제 순서 섞기</b><span>문제가 나오는 순서를 무작위로 바꿔요</span></div>' +
     '<label class="switch"><input type="checkbox" data-toggle="shuffleQuestions" aria-label="문제 순서 섞기"><span class="switch-slider"></span></label>' +

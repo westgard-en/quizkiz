@@ -40,20 +40,13 @@
 
   function esc2(v) { return (typeof esc === 'function') ? esc(v) : String(v == null ? '' : v); }
 
-  function moduleCardHTML(m, order, admin) {
-    const idx = order.indexOf(m.id);
+  function moduleCardHTML(m) {
+    // v3.1.0: 추가·제거·순서 변경은 관리자 카탈로그 패널(.dash-admin)에서만 — 카드 자체는 깔끔하게 유지해요
     return '<div class="dash-card card" data-hm-card="' + m.id + '">' +
       '<span class="dc-ico" aria-hidden="true">' + m.ico + '</span>' +
       '<div class="dc-body"><b>' + esc2(m.title) + '</b><span>' + esc2(m.sub) + '</span></div>' +
       '<div class="dc-actions">' +
       '<button type="button" class="btn soft sm" data-hd-act="run" data-hm="' + m.id + '">열기 →</button>' +
-      (admin
-        ? '<span class="dc-admin-tools">' +
-          '<button type="button" class="hm-mini-btn" data-hd-act="up" data-hm="' + m.id + '" aria-label="' + esc2(m.title) + ' 위로"' + (idx <= 0 ? ' disabled' : '') + '>↑</button>' +
-          '<button type="button" class="hm-mini-btn" data-hd-act="down" data-hm="' + m.id + '" aria-label="' + esc2(m.title) + ' 아래로"' + (idx >= order.length - 1 ? ' disabled' : '') + '>↓</button>' +
-          '<button type="button" class="btn ghost sm hm-remove" data-hd-act="remove" data-hm="' + m.id + '">- 제거</button>' +
-          '</span>'
-        : '') +
       '</div>' +
       '</div>';
   }
@@ -87,7 +80,7 @@
     const admin = !!(window.QKSide && window.QKSide.isAdmin());
     const order = loadOrder();
     const quiz = (typeof state !== 'undefined' && state.quiz) ? state.quiz : { title: '', questions: [] };
-    const cards = order.map(function (id) { return catalogById(id); }).filter(Boolean).map(function (m) { return moduleCardHTML(m, order, admin); }).join('');
+    const cards = order.map(function (id) { return catalogById(id); }).filter(Boolean).map(function (m) { return moduleCardHTML(m); }).join('');
     root.innerHTML =
       '<div class="card dash-quick">' +
       '<div class="dash-quick-head"><span class="dash-pill">🚀 빠른 시작</span><span class="hint">지금 고른 퀴즈로 수업 형태(수업용 · 퀴즈런 · 혼자 복습)를 고르고 방을 열어요</span></div>' +
