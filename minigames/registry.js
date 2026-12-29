@@ -1,6 +1,6 @@
 'use strict';
 /* ═══════════════════════════════════════════════════════════════════
-   Quizkiz v3.2.0 · minigames/registry.js — 미니게임 등록부 (단일 소스)
+   Quizkiz v3.3.1 · minigames/registry.js — 미니게임 등록부 (단일 소스)
    ───────────────────────────────────────────────────────────────────
    퀴즈런 · 공유 오락실(?game=arcade) · 🎮 미니게임 테스트 창이 모두 이 목록 하나를 읽어요.
    새 미니게임은 아래 QK_GAMES 배열에 항목 하나만 추가하면:
@@ -17,6 +17,8 @@
                               'coin'  = c|코인|스턴|2배|at|이름 (가시를 피해서)
                               'line'  = c|줄|0|0|at|이름 (한 줄 팡! — 기존 c| 문자열 형식 재사용)
                               'stopwatch' = c|등급(0~2)|실패|0|at|이름 (스톱워치 — 기존 c| 형식 재사용)
+                              'fruit' = c|등급(0~2)|0|0|at|이름 (과일가게 주문! — 기존 c| 형식 재사용)
+                              'boost' = c|등급(0~2)|0|0|at|이름 (v3.3.1 신규 5종 — 기존 c| 형식 재사용)
                               ※ 저장 문자열은 모두 기존 Firebase 규칙(c|·l|)을 그대로 통과해요. 규칙 수정 불필요.
      keyPrefix              — mini/{prefix}{q}/{pid} 키 첫 글자 (l·c·p·t). 옛 기록의 l·c 도 그대로 읽어요.
      mode                   — 옛 mode 값 (똥피하기 0 · 가시 1) — 메타 호환용
@@ -52,7 +54,17 @@ function qkBoostText(tier) {
   return '+' + QK_BOOST_PCT[t] + '% · +' + QK_BOOST_M[t] + 'm';
 }
 
-/* ── 퀴즈런 개인 미니게임 — 컨테이너형 게임(한 줄 팡! · 스톱워치) 공통 어댑터 ── */
+/* ── 퀴즈런 개인 미니게임 — 컨테이너형 게임 공통 어댑터 ── */
+/* v3.3.1: 컨테이너형 게임 id → window 전역 객체 이름 (start(container,{durationMs,onFinish(score,stats)}) 계약) */
+const QK_SOLO_GLOBALS = {
+  'line-pang': 'LinePangGame',
+  'fruit-shop': 'FruitShopGame',
+  'laundry-sort': 'LaundrySortGame',
+  'burger-stack': 'BurgerStackGame',
+  'popcorn-pop': 'PopcornPopGame',
+  'odd-sticker': 'OddStickerGame',
+  'ruler-catch': 'RulerCatchGame',
+};
 function qkRoomTiming(meta, fallbackMs) {
   const startAt = Number(meta && meta.miniStartedAt) || Date.now();
   const endAt = Number(meta && meta.miniEndsAt) || 0;
@@ -78,6 +90,23 @@ function qkPayloadOfResult(gameId, result, key, at) {
   if (gameId === 'fruit-shop') {
     return Object.assign(base, { score: Math.round(Number(r.score) || 0), orders: Math.max(0, Math.round(Number(r.orders) || 0)), maxCombo: Math.max(0, Math.round(Number(r.maxCombo) || 0)), hits: Math.max(0, Math.round(Number(r.hits) || 0)), misses: Math.max(0, Math.round(Number(r.misses) || 0)), durationMs: Math.max(0, Math.round(Number(r.durationMs) || 0)) });
   }
+  /* v3.3.1: 신규 5종 (호닝님 피클 니니 제출) — stats 필드명은 각 게임 onFinish(score, stats) 실측값과 동일 */
+  if (gameId === 'laundry-sort') {
+    return Object.assign(base, { score: Math.round(Number(r.score) || 0), sorted: Math.max(0, Math.round(Number(r.sorted) || 0)), maxCombo: Math.max(0, Math.round(Number(r.maxCombo) || 0)), hits: Math.max(0, Math.round(Number(r.hits) || 0)), misses: Math.max(0, Math.round(Number(r.misses) || 0)), durationMs: Math.max(0, Math.round(Number(r.durationMs) || 0)) });
+  }
+  if (gameId === 'burger-stack') {
+    return Object.assign(base, { score: Math.round(Number(r.score) || 0), layers: Math.max(0, Math.round(Number(r.layers) || 0)), perfects: Math.max(0, Math.round(Number(r.perfects) || 0)), maxCombo: Math.max(0, Math.round(Number(r.maxCombo) || 0)), misses: Math.max(0, Math.round(Number(r.misses) || 0)), durationMs: Math.max(0, Math.round(Number(r.durationMs) || 0)) });
+  }
+  if (gameId === 'popcorn-pop') {
+    return Object.assign(base, { score: Math.round(Number(r.score) || 0), popped: Math.max(0, Math.round(Number(r.popped) || 0)), golden: Math.max(0, Math.round(Number(r.golden) || 0)), maxCombo: Math.max(0, Math.round(Number(r.maxCombo) || 0)), hits: Math.max(0, Math.round(Number(r.hits) || 0)), misses: Math.max(0, Math.round(Number(r.misses) || 0)), durationMs: Math.max(0, Math.round(Number(r.durationMs) || 0)) });
+  }
+  if (gameId === 'odd-sticker') {
+    return Object.assign(base, { score: Math.round(Number(r.score) || 0), cleared: Math.max(0, Math.round(Number(r.cleared) || 0)), maxCombo: Math.max(0, Math.round(Number(r.maxCombo) || 0)), hits: Math.max(0, Math.round(Number(r.hits) || 0)), misses: Math.max(0, Math.round(Number(r.misses) || 0)), durationMs: Math.max(0, Math.round(Number(r.durationMs) || 0)) });
+  }
+  if (gameId === 'ruler-catch') {
+    const bestCm = (r.bestCm != null && isFinite(Number(r.bestCm))) ? Math.round(Number(r.bestCm) * 10) / 10 : null;
+    return Object.assign(base, { score: Math.round(Number(r.score) || 0), bestCm: bestCm, catches: Math.max(0, Math.round(Number(r.catches) || 0)), misses: Math.max(0, Math.round(Number(r.misses) || 0)), falseStarts: Math.max(0, Math.round(Number(r.falseStarts) || 0)), rounds: Math.max(0, Math.round(Number(r.rounds) || 0)), roundsDone: Math.max(0, Math.round(Number(r.roundsDone) || 0)), durationMs: Math.max(0, Math.round(Number(r.durationMs) || 0)) });
+  }
   return Object.assign(base, r);
 }
 /* 결과 → 기존 Firebase 규칙(c| · l|)을 그대로 통과하는 저장 문자열 */
@@ -97,7 +126,7 @@ function qkRecordStringOf(gameId, result) {
     const ti = qkBoostTierOfResult(gameId, r);
     return coinResultString({ coins: ti, stunned: r.tier === 'fail', doubled: false, at: at, name: name });
   }
-  if (g.scoreKind === 'fruit') {
+  if (g.scoreKind === 'fruit' || g.scoreKind === 'boost') {
     const ti = qkBoostTierOfResult(gameId, r);
     return coinResultString({ coins: ti, stunned: false, doubled: false, at: at, name: name });
   }
@@ -139,15 +168,7 @@ function qkStartContainerRoomGame(gameId, room, meta, q, qIndex, key, opts) {
   const timing = qkRoomTiming(meta, g.quizrunMs);
   const o = opts || {};
   let ctl = null;
-  if (gameId === 'line-pang') {
-    if (typeof window === 'undefined' || !window.LinePangGame || typeof window.LinePangGame.start !== 'function') {
-      if (typeof console !== 'undefined') console.warn('[registry] window.LinePangGame 이 없어요 — minigames/line-pang.js 로드 확인');
-      return null;
-    }
-    ctl = window.LinePangGame.start(host, { durationMs: timing.durMs, onFinish: function (score, stats) {
-      qkFinishContainerRoomGame(gameId, room, meta, key, Object.assign({}, stats || {}, { score: (score != null ? score : (stats && stats.score) || 0) }));
-    } });
-  } else if (gameId === 'retro-stopwatch') {
+  if (gameId === 'retro-stopwatch') {
     if (typeof window === 'undefined' || !window.RetroStopwatchGame || typeof window.RetroStopwatchGame.start !== 'function') {
       if (typeof console !== 'undefined') console.warn('[registry] window.RetroStopwatchGame 이 없어요 — minigames/retro-stopwatch.js 로드 확인');
       return null;
@@ -155,12 +176,14 @@ function qkStartContainerRoomGame(gameId, room, meta, q, qIndex, key, opts) {
     ctl = window.RetroStopwatchGame.start(host, { targetMs: (o.targetMs != null ? o.targetMs : undefined), onFinish: function (result) {
       qkFinishContainerRoomGame(gameId, room, meta, key, result);
     } });
-  } else if (gameId === 'fruit-shop') {
-    if (typeof window === 'undefined' || !window.FruitShopGame || typeof window.FruitShopGame.start !== 'function') {
-      if (typeof console !== 'undefined') console.warn('[registry] window.FruitShopGame 이 없어요 — minigames/fruit-shop.js 로드 확인');
+  } else if (QK_SOLO_GLOBALS[gameId]) { // v3.3.1: line-pang · fruit-shop · 신규 5종 공통 (durationMs · onFinish(score, stats))
+    const gName = QK_SOLO_GLOBALS[gameId];
+    const GG = (typeof window !== 'undefined') ? window[gName] : null;
+    if (!GG || typeof GG.start !== 'function') {
+      if (typeof console !== 'undefined') console.warn('[registry] window.' + gName + ' 이 없어요 — minigames/' + g.id + '.js 로드 확인');
       return null;
     }
-    ctl = window.FruitShopGame.start(host, { durationMs: timing.durMs, onFinish: function (score, stats) {
+    ctl = GG.start(host, { durationMs: timing.durMs, onFinish: function (score, stats) {
       qkFinishContainerRoomGame(gameId, room, meta, key, Object.assign({}, stats || {}, { score: (score != null ? score : (stats && stats.score) || 0) }));
     } });
   } else return null;
@@ -191,6 +214,31 @@ function qkRenderRoomDone(gameId, room, key, payload) {
     emoji = orders >= 4 ? '🌟' : (orders >= 2 ? '🧺' : '🥺');
     title = orders + '주문! · ' + Math.round(Number(p.score) || 0) + '점';
     detail = (p.maxCombo ? ('최고 ' + p.maxCombo + '콤보 · ') : '') + '부스터 <b>+' + pct + '% (+' + bm + 'm)</b> ' + (pct > 0 ? '적립!' : '— 다음엔 더 잘할 수 있어요!');
+  } else if (gameId === 'laundry-sort') {
+    const sorted = Math.max(0, Math.round(Number(p.sorted) || 0));
+    emoji = sorted >= 12 ? '🌟' : (sorted >= 7 ? '🧺' : '🥺');
+    title = sorted + '벌! · ' + Math.round(Number(p.score) || 0) + '점';
+    detail = (p.maxCombo ? ('최고 ' + p.maxCombo + '콤보 · ') : '') + '부스터 <b>+' + pct + '% (+' + bm + 'm)</b> ' + (pct > 0 ? '적립!' : '— 다음엔 더 잘할 수 있어요!');
+  } else if (gameId === 'burger-stack') {
+    const layers = Math.max(0, Math.round(Number(p.layers) || 0));
+    emoji = layers >= 8 ? '🌟' : (layers >= 5 ? '🍔' : '🥺');
+    title = layers + '층! · ' + Math.round(Number(p.score) || 0) + '점';
+    detail = (p.perfects ? ('퍼펙트 ' + p.perfects + '번 · ') : '') + '부스터 <b>+' + pct + '% (+' + bm + 'm)</b> ' + (pct > 0 ? '적립!' : '— 다음엔 더 잘할 수 있어요!');
+  } else if (gameId === 'popcorn-pop') {
+    const popped = Math.max(0, Math.round(Number(p.popped) || 0));
+    emoji = popped >= 10 ? '🌟' : (popped >= 5 ? '🍿' : '🥺');
+    title = popped + '개! · ' + Math.round(Number(p.score) || 0) + '점';
+    detail = (p.maxCombo ? ('최고 ' + p.maxCombo + '콤보 · ') : '') + '부스터 <b>+' + pct + '% (+' + bm + 'm)</b> ' + (pct > 0 ? '적립!' : '— 다음엔 더 잘할 수 있어요!');
+  } else if (gameId === 'odd-sticker') {
+    const cleared = Math.max(0, Math.round(Number(p.cleared) || 0));
+    emoji = cleared >= 6 ? '🌟' : (cleared >= 3 ? '🐾' : '🥺');
+    title = cleared + '판! · ' + Math.round(Number(p.score) || 0) + '점';
+    detail = (p.maxCombo ? ('최고 ' + p.maxCombo + '콤보 · ') : '') + '부스터 <b>+' + pct + '% (+' + bm + 'm)</b> ' + (pct > 0 ? '적립!' : '— 다음엔 더 잘할 수 있어요!');
+  } else if (gameId === 'ruler-catch') {
+    const cm = (p.bestCm != null && isFinite(Number(p.bestCm))) ? Number(p.bestCm) : null;
+    emoji = (cm != null && cm <= 5) ? '🌟' : ((cm != null && cm <= 12) ? '📏' : '🥺');
+    title = (cm != null ? ('최고 ' + cm.toFixed(1) + 'cm! · ') : '아쉬워요! · ') + Math.round(Number(p.score) || 0) + '점';
+    detail = '잡은 횟수 ' + Math.max(0, Math.round(Number(p.catches) || 0)) + '번 · 부스터 <b>+' + pct + '% (+' + bm + 'm)</b> ' + (pct > 0 ? '적립!' : '— 다음엔 더 잘할 수 있어요!');
   }
   root.innerHTML = miniShellHTML(room || S.room || {}, g.miniKind,
     '<div class="mini-done qk-room-done" id="qk-room-done" data-mini-game="' + esc(gameId) + '" data-tier="' + tierIdx + '" data-boost="' + pct + '" data-lines="' + (p.lines != null ? p.lines : '') + '" data-score="' + (p.score != null ? p.score : '') + '">' +
@@ -261,7 +309,7 @@ const QK_GAMES = [
     },
   },
   {
-    id: 'fruit-shop', emoji: '🧺', name: '과일가게 주문!', sub: '주문표대로 과일을 골라 담아요!',
+    id: 'fruit-shop', emoji: '🧺', name: '과일가게 주문!', sub: '상하좌우로 붙은 묶음을 주문 수만큼 통째로 탭!',
     miniKind: 'fruit-shop', scoreKind: 'fruit', keyPrefix: 'f', mode: 0,
     quizrunMs: 10000, soloMs: 10000, soloTimes: [10, 30, 60],
     boostDesc: '주문 4개 이상 +6% · 2개 이상 +3% · 그 외 +0%',
@@ -277,6 +325,103 @@ const QK_GAMES = [
     startSolo: function (container, opts) {
       if (typeof window === 'undefined' || !window.FruitShopGame || typeof window.FruitShopGame.start !== 'function') return null;
       return window.FruitShopGame.start(container, opts);
+    },
+  },
+  /* ── v3.3.1: 신규 10초 보너스 미니게임 5종 (호닝님·피클 니니 제출 원문 · minigames/*.js) ── */
+  {
+    id: 'laundry-sort', emoji: '🧺', name: '쓱싹 빨래 분류!', sub: '상의는 왼쪽, 하의는 오른쪽 바구니로!',
+    miniKind: 'laundry-sort', scoreKind: 'boost', keyPrefix: 's', mode: 0,
+    quizrunMs: 10000, soloMs: 10000, soloTimes: [10, 30, 60],
+    boostDesc: '12벌 이상 +6% · 7~11벌 +3% · 6벌 이하 +0%',
+    boostTier: function (r) {
+      if (r && r.sorted != null) {
+        const sorted = Math.max(0, Math.round(Number(r.sorted) || 0));
+        return sorted >= 12 ? 2 : (sorted >= 7 ? 1 : 0);
+      }
+      const ti = (r && r.tierIndex != null) ? r.tierIndex : (r && r.coins);
+      return qkClampTier(ti);
+    },
+    startRoom: function (room, meta, q, qIndex, key, opts) { return qkStartContainerRoomGame('laundry-sort', room, meta, q, qIndex, key, opts); },
+    startSolo: function (container, opts) {
+      if (typeof window === 'undefined' || !window.LaundrySortGame || typeof window.LaundrySortGame.start !== 'function') return null;
+      return window.LaundrySortGame.start(container, opts);
+    },
+  },
+  {
+    id: 'burger-stack', emoji: '🍔', name: '아슬아슬 버거 쌓기!', sub: '겹쳐서 높이 높이 쌓아요!',
+    miniKind: 'burger-stack', scoreKind: 'boost', keyPrefix: 'b', mode: 0,
+    quizrunMs: 10000, soloMs: 10000, soloTimes: [10, 30, 60],
+    boostDesc: '8층 이상 +6% · 5~7층 +3% · 4층 이하 +0%',
+    boostTier: function (r) {
+      if (r && r.layers != null) {
+        const layers = Math.max(0, Math.round(Number(r.layers) || 0));
+        return layers >= 8 ? 2 : (layers >= 5 ? 1 : 0);
+      }
+      const ti = (r && r.tierIndex != null) ? r.tierIndex : (r && r.coins);
+      return qkClampTier(ti);
+    },
+    startRoom: function (room, meta, q, qIndex, key, opts) { return qkStartContainerRoomGame('burger-stack', room, meta, q, qIndex, key, opts); },
+    startSolo: function (container, opts) {
+      if (typeof window === 'undefined' || !window.BurgerStackGame || typeof window.BurgerStackGame.start !== 'function') return null;
+      return window.BurgerStackGame.start(container, opts);
+    },
+  },
+  {
+    id: 'popcorn-pop', emoji: '🍿', name: '팝콘 팡팡!', sub: '터지는 순간 팬을 탭해서 받아요!',
+    miniKind: 'popcorn-pop', scoreKind: 'boost', keyPrefix: 'o', mode: 0,
+    quizrunMs: 10000, soloMs: 10000, soloTimes: [10, 30, 60],
+    boostDesc: '10개 이상 +6% · 5~9개 +3% · 4개 이하 +0%',
+    boostTier: function (r) {
+      if (r && r.popped != null) {
+        const popped = Math.max(0, Math.round(Number(r.popped) || 0));
+        return popped >= 10 ? 2 : (popped >= 5 ? 1 : 0);
+      }
+      const ti = (r && r.tierIndex != null) ? r.tierIndex : (r && r.coins);
+      return qkClampTier(ti);
+    },
+    startRoom: function (room, meta, q, qIndex, key, opts) { return qkStartContainerRoomGame('popcorn-pop', room, meta, q, qIndex, key, opts); },
+    startSolo: function (container, opts) {
+      if (typeof window === 'undefined' || !window.PopcornPopGame || typeof window.PopcornPopGame.start !== 'function') return null;
+      return window.PopcornPopGame.start(container, opts);
+    },
+  },
+  {
+    id: 'odd-sticker', emoji: '🐾', name: '하나만 다른 그림!', sub: '여럿 중 하나만 다른 그림을 찾아요!',
+    miniKind: 'odd-sticker', scoreKind: 'boost', keyPrefix: 'd', mode: 0,
+    quizrunMs: 10000, soloMs: 10000, soloTimes: [10, 30, 60],
+    boostDesc: '6판 이상 +6% · 3~5판 +3% · 2판 이하 +0%',
+    boostTier: function (r) {
+      if (r && r.cleared != null) {
+        const cleared = Math.max(0, Math.round(Number(r.cleared) || 0));
+        return cleared >= 6 ? 2 : (cleared >= 3 ? 1 : 0);
+      }
+      const ti = (r && r.tierIndex != null) ? r.tierIndex : (r && r.coins);
+      return qkClampTier(ti);
+    },
+    startRoom: function (room, meta, q, qIndex, key, opts) { return qkStartContainerRoomGame('odd-sticker', room, meta, q, qIndex, key, opts); },
+    startSolo: function (container, opts) {
+      if (typeof window === 'undefined' || !window.OddStickerGame || typeof window.OddStickerGame.start !== 'function') return null;
+      return window.OddStickerGame.start(container, opts);
+    },
+  },
+  {
+    id: 'ruler-catch', emoji: '📏', name: '떨어지는 자 잡기!', sub: '떨어지는 자를 최대한 빨리 잡아요!',
+    miniKind: 'ruler-catch', scoreKind: 'boost', keyPrefix: 'r', mode: 0,
+    quizrunMs: 10000, soloMs: 10000, soloTimes: [10, 30, 60],
+    boostDesc: '최고 5cm 이내 +6% · 12cm 이내 +3% · 그 외·놓침 +0%',
+    boostTier: function (r) {
+      if (r && r.bestCm !== undefined) {
+        if (r.bestCm == null || !isFinite(Number(r.bestCm))) return 0;
+        const cm = Number(r.bestCm);
+        return cm <= 5 ? 2 : (cm <= 12 ? 1 : 0);
+      }
+      const ti = (r && r.tierIndex != null) ? r.tierIndex : (r && r.coins);
+      return qkClampTier(ti);
+    },
+    startRoom: function (room, meta, q, qIndex, key, opts) { return qkStartContainerRoomGame('ruler-catch', room, meta, q, qIndex, key, opts); },
+    startSolo: function (container, opts) {
+      if (typeof window === 'undefined' || !window.RulerCatchGame || typeof window.RulerCatchGame.start !== 'function') return null;
+      return window.RulerCatchGame.start(container, opts);
     },
   },
 ];

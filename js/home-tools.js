@@ -9,8 +9,16 @@
             뷰포트 안에 보이게 헤더·그리드를 접고 자동 스크롤(scrollIntoView).
           🐾 아바타 미리보기 — 7동물 · 35종 전체 갤러리(판다·나무늘보 포함) 추가.
    v3.2.2: 🐾 아바타 미리보기 — 11동물 · 55종 전체 갤러리(카피바라·아홀로틀·펭귄·여우 20종 추가).
-   v3.2.3: 🎮 미니게임 테스트 — 🧺 과일가게 주문!(fruit-shop) 추가(registry.js 자동 목록 · onFinish → window.__qkFruitShopLast). */
+   v3.2.3: 🎮 미니게임 테스트 — 🧺 과일가게 주문!(fruit-shop) 추가(registry.js 자동 목록 · onFinish → window.__qkFruitShopLast).
+   v3.3.1: 🎮 미니게임 테스트 — 신규 5종(쓱싹 빨래 분류! · 아슬아슬 버거 쌓기! · 팝콘 팡팡! · 하나만 다른 그림! · 떨어지는 자 잡기!) 자동 추가
+            (registry.js QK_GAMES 10종 · onFinish(score, stats) → window.__qkSoloLast + 게임별 __qk<Name>Last). */
 (function () {
+  /* v3.3.1: 컨테이너형 게임 onFinish 결과를 남기는 전역 이름 (게임별 1개 + 공통 __qkSoloLast) */
+  const SOLO_LAST_KEYS = {
+    'line-pang': '__qkLinePangLast', 'fruit-shop': '__qkFruitShopLast',
+    'laundry-sort': '__qkLaundrySortLast', 'burger-stack': '__qkBurgerStackLast', 'popcorn-pop': '__qkPopcornPopLast',
+    'odd-sticker': '__qkOddStickerLast', 'ruler-catch': '__qkRulerCatchLast',
+  };
   function overlay(html) {
     const el = document.createElement('div');
     el.className = 'tool-back';
@@ -121,12 +129,11 @@
         testHost.className = 'lp-test-host';
         testHost.style.cssText = 'width:100%;height:calc(100vh - 120px);min-height:440px;max-width:760px;margin:8px auto 0;text-align:left;';
         root.parentNode.insertBefore(testHost, root);
-        const isStopwatch = g.id === 'retro-stopwatch';
-        const isFruitShop = g.id === 'fruit-shop';
         const options = { durationMs: g.soloMs || 10000, onFinish: function (a, b) {
-          if (isStopwatch) window.__qkRetroStopwatchLast = a; // { score, deltaMs, absDeltaMs, elapsedMs, targetMs, tier, ... }
-          else if (isFruitShop) window.__qkFruitShopLast = { score: a, stats: b }; // { score, orders, maxCombo, hits, misses, durationMs }
-          else window.__qkLinePangLast = { score: a, stats: b };
+          if (g.id === 'retro-stopwatch') { window.__qkRetroStopwatchLast = a; return; } // { score, deltaMs, absDeltaMs, elapsedMs, targetMs, tier, ... }
+          window.__qkSoloLast = { gameId: g.id, score: a, stats: b }; // v3.3.1: 모든 컨테이너형 게임 공통 기록
+          const k = SOLO_LAST_KEYS[g.id];
+          if (k) window[k] = { score: a, stats: b }; // 게임별 기록 (예: __qkLaundrySortLast)
         } };
         testCtl = (typeof qkStartSoloGame === 'function') ? qkStartSoloGame(g.id, testHost, options) : null;
         focusStage();

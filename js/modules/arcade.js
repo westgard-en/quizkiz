@@ -3,9 +3,9 @@
    Quizkiz v3.2.1 · js/modules/arcade.js — 공유 오락실 (?game=arcade · ?game={id})
    ───────────────────────────────────────────────────────────────────
    · ?game=arcade       → 로그인·교사 화면 없이 아이들 전용 오락실 선택창 (registry.js QK_GAMES 자동 연동)
-   · ?game={id}         → 해당 게임만 바로 전체화면 실행 (poop · dash · line-pang · retro-stopwatch · fruit-shop)
+   · ?game={id}         → 해당 게임만 바로 전체화면 실행 (poop · dash · line-pang · retro-stopwatch · fruit-shop · v3.3.1 신규 5종)
    · 공유 오락실 전용 시간/판수 (수업 퀴즈런은 그대로 8초/10초):
-       line-pang · poop · dash · fruit-shop → 10초 / 30초 / 60초  (선택값 localStorage 저장)
+       line-pang · poop · dash · fruit-shop · 신규 5종 → 10초 / 30초 / 60초  (선택값 localStorage 저장)
        retro-stopwatch         → 1판 / 3판 합산
    · Firebase 0: 오늘의 내 최고 기록은 기기 localStorage(quizkiz.arcade.best.v1)에만 저장
        { date: 'YYYY-MM-DD', records: { 'game:setting': { v, label, at } } } — 날짜가 바뀌면 자동 초기화
@@ -179,13 +179,14 @@
     const roundChips = WATCH_ROUNDS.map(function (r) {
       return '<button type="button" class="arc-chip' + (pref.rounds === r ? ' active' : '') + '" data-arc-rounds="' + r + '" aria-pressed="' + (pref.rounds === r ? 'true' : 'false') + '">' + (r === 1 ? '1판' : '3판 합산') + '</button>';
     }).join('');
+    const timedCount = games.filter(function (g) { return !!g.soloTimes; }).length;
     return '<div class="arcade-home">' +
       '<header class="arcade-head">' +
       '<div class="arcade-logo"><span aria-hidden="true">🎮</span> Quizkiz <b>오락실</b></div>' +
       '<p class="arcade-sub">로그인 없이 바로 즐기는 미니게임! 오늘의 내 최고 기록에 도전해 봐요.</p>' +
       '</header>' +
       '<section class="arcade-opts" aria-label="오락실 설정">' +
-      '<div class="arc-opt-row"><span class="arc-opt-label">⏱ 시간 <small>한 줄 팡! · 똥피하기 · 가시를 피해서 · 과일가게 주문!</small></span><div class="arc-chips" role="group" aria-label="시간 선택">' + timeChips + '</div></div>' +
+      '<div class="arc-opt-row"><span class="arc-opt-label">⏱ 시간 <small>' + timedCount + '종 미니게임 · 10초 / 30초 / 60초</small></span><div class="arc-chips" role="group" aria-label="시간 선택">' + timeChips + '</div></div>' +
       '<div class="arc-opt-row"><span class="arc-opt-label">⏱ 스톱워치 판수 <small>스톱워치 타이밍!</small></span><div class="arc-chips" role="group" aria-label="스톱워치 판수">' + roundChips + '</div></div>' +
       '</section>' +
       '<div class="arcade-grid">' + games.map(gameCardHTML).join('') + '</div>' +
@@ -311,6 +312,33 @@
       const score = Math.round(Number(payload.score) || 0);
       v = score; label = score + '점 · ' + orders + '주문'; main = orders + '주문! · ' + score + '점';
       tierIdx = qkBoostTierOfResult('fruit-shop', payload);
+    } else if (g.id === 'laundry-sort') {
+      const sorted = Math.max(0, Math.round(Number(payload.sorted) || 0));
+      const score = Math.round(Number(payload.score) || 0);
+      v = score; label = score + '점 · ' + sorted + '벌'; main = sorted + '벌! · ' + score + '점';
+      tierIdx = qkBoostTierOfResult('laundry-sort', payload);
+    } else if (g.id === 'burger-stack') {
+      const layers = Math.max(0, Math.round(Number(payload.layers) || 0));
+      const score = Math.round(Number(payload.score) || 0);
+      v = score; label = score + '점 · ' + layers + '층'; main = layers + '층! · ' + score + '점';
+      tierIdx = qkBoostTierOfResult('burger-stack', payload);
+    } else if (g.id === 'popcorn-pop') {
+      const popped = Math.max(0, Math.round(Number(payload.popped) || 0));
+      const score = Math.round(Number(payload.score) || 0);
+      v = score; label = score + '점 · 팝콘 ' + popped + '개'; main = popped + '개! · ' + score + '점';
+      tierIdx = qkBoostTierOfResult('popcorn-pop', payload);
+    } else if (g.id === 'odd-sticker') {
+      const cleared = Math.max(0, Math.round(Number(payload.cleared) || 0));
+      const score = Math.round(Number(payload.score) || 0);
+      v = score; label = score + '점 · ' + cleared + '판'; main = cleared + '판! · ' + score + '점';
+      tierIdx = qkBoostTierOfResult('odd-sticker', payload);
+    } else if (g.id === 'ruler-catch') {
+      const cm = (payload.bestCm != null && isFinite(Number(payload.bestCm))) ? Number(payload.bestCm) : null;
+      const score = Math.round(Number(payload.score) || 0);
+      v = score;
+      label = score + '점 · ' + (cm != null ? ('최고 ' + cm.toFixed(1) + 'cm') : '놓침');
+      main = cm != null ? ('최고 ' + cm.toFixed(1) + 'cm! · ' + score + '점') : ('아쉬워요! · ' + score + '점');
+      tierIdx = qkBoostTierOfResult('ruler-catch', payload);
     } else if (g.id === 'dash') {
       const coins = Math.max(0, Math.round(Number(payload.coins) || 0));
       v = coins; label = '코인 ' + coins + '개'; main = '코인 ' + coins + '개 획득!';

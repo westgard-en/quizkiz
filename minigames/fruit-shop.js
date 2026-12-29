@@ -5,14 +5,21 @@
  * start(container, { durationMs: 10000, onFinish(score, stats) }) → { stop(), destroy(), getState() }
  * · 비DOM container → console.warn + no-op · durationMs 비유효 → 10000 · onFinish 자연 종료 시 1회
  *   (score, { orders, combo, maxCombo, hits, misses, durationMs, score }) · stop()/destroy() 는 onFinish 없음
- * · 6×6 4과일 각 9칸 · 주문(1종 1~3개 / 2종 각 1~3·합 2~4) 정확히 채우면 서빙 → 선택 칸만 리필 → 새 주문
- * · 오답·이미 채운 과일 탭: misses+1, combo=0 · 점수 = 100 + 과일수×20 + min(combo-1,10)×25 + (2종 보너스 30)
+ * · 6×6 4과일 각 9칸 · 상하좌우(4방향) 연결 묶음(Connected Component) 정확 매칭
+ *   주문 "체리 2개 묶음" → 상하좌우로 "정확히 2개만" 붙어 있는 체리 묶음을 원탭(묶음 전체 선택·판정)
+ *   다른 크기의 묶음(크기 3 등) · 떨어진 다른 묶음 · 주문에 없는 과일 탭은 모두 오답
+ * · 주문은 항상 현재 보드의 실제 4방향 연결 묶음 크기 분포에서만 출제(풀 수 없는 주문 0건)
+ *   2종 주문(예: 레몬 2개 묶음 + 블루베리 3개 묶음)은 각 과일의 정확한 크기 묶음을 하나씩 탭
+ * · 정답 묶음: 묶음 칸 전체 리필 + 점수/콤보 · 오답 묶음: 묶음 전체 흔들림 + misses+1 · combo=0
+ * · PC 호버·탭 시 연결 묶음 전체 강조 · 점수 = 100 + 묶음 크기×20 + min(combo-1,10)×25 + (2종 완성 보너스 30)
+ * onFinish stats = { orders, combo, maxCombo, hits, misses, durationMs, score }
  */
 (function(root){
 'use strict';
 var GAME_ID='fruit-shop',GAME_NAME='과일가게 주문!',GAME_EMOJI='🧺',STYLE_ATTR='data-qk-style',STYLE_VALUE='fruit-shop';
 var SVG_NS='http://www.w3.org/2000/svg',DEFAULT_MS=10000,LOW_MS=3000,N=6,CELL_COUNT=36;
 var BASE_POINTS=100,PER_FRUIT=20,COMBO_STEP=25,COMBO_CAP=10,MULTI_BONUS=30;
+var MAX_SINGLE_NEED=6,MULTI_MAX_NEED=3,MULTI_MAX_TOTAL=4;
 var FRUITS=[{id:'avocado',name:'아보카도'},{id:'cherry',name:'체리'},{id:'lemon',name:'레몬'},{id:'blueberry',name:'블루베리'}];
 var FRUIT_BY_ID={};
 for(var fi=0;fi<FRUITS.length;fi++)FRUIT_BY_ID[FRUITS[fi].id]=FRUITS[fi];
@@ -20,6 +27,33 @@ function fruitName(id){return FRUIT_BY_ID[id]?FRUIT_BY_ID[id].name:String(id);}
 var PARTICLE_COLORS=['#ffd36b','#ffb07a','#9fe6bd','#ffe98a','#ffc7d1','#c9d8ff'];
 function randInt(n){return Math.floor(Math.random()*n);}
 function shuffle(a){for(var i=a.length-1;i>0;i--){var j=randInt(i+1),t=a[i];a[i]=a[j];a[j]=t;}return a;}
+
+/* ---------- 상하좌우(4방향) 연결 묶음(Connected Component) 계산 ----------
+   board = 길이 36의 과일 id 배열. 4방향 BFS로 같은 과일이 이어진 묶음 전체를 찾는다.
+   반환: { compOf:[36개 묶음 id], comps:[{id,kind,size,cells:[idx…]}], sizes:{kind:{크기:묶음 수}} } */
+function computeComponents(board){
+var compOf=new Array(CELL_COUNT),comps=[],sizes={},i,f,k;
+for(i=0;i<CELL_COUNT;i++)compOf[i]=-1;
+for(f=0;f<FRUITS.length;f++)sizes[FRUITS[f].id]={};
+for(i=0;i<CELL_COUNT;i++){
+if(compOf[i]>=0)continue;
+var cid=comps.length,kind=board[i],stack=[i],group=[];
+compOf[i]=cid;
+while(stack.length){
+var x=stack.pop();group.push(x);
+var r=Math.floor(x/N),c=x%N,u;
+if(r>0){u=x-N;if(compOf[u]<0&&board[u]===kind){compOf[u]=cid;stack.push(u);}}
+if(r<N-1){u=x+N;if(compOf[u]<0&&board[u]===kind){compOf[u]=cid;stack.push(u);}}
+if(c>0){u=x-1;if(compOf[u]<0&&board[u]===kind){compOf[u]=cid;stack.push(u);}}
+if(c<N-1){u=x+1;if(compOf[u]<0&&board[u]===kind){compOf[u]=cid;stack.push(u);}}
+}
+var comp={id:cid,kind:kind,size:group.length,cells:group};
+comps.push(comp);
+if(!sizes[kind])sizes[kind]={};
+sizes[kind][comp.size]=(sizes[kind][comp.size]||0)+1;
+}
+return{compOf:compOf,comps:comps,sizes:sizes};
+}
 
 /* ---------- 오일파스텔 과일 일러스트 (인라인 SVG, 외부 이미지 0) ---------- */
 var ATTR={f:'fill',s:'stroke',w:'stroke-width',o:'opacity',t:'transform'};
@@ -114,9 +148,11 @@ var CSS_TEXT = `
 .fs-fruit{display:block;width:88%;height:88%;pointer-events:none}
 .fs-svg{display:block;width:100%;height:100%}
 .fs-svg *{stroke-linejoin:round;stroke-linecap:round}
-.fs-cell.is-picked{background:radial-gradient(80% 70% at 30% 20%,#e9fff4,#c9f2dc);border-color:#5db991;box-shadow:inset 0 2px 0 #fff,0 0 0 2px #8ed8b6,0 2px 0 #3f9a73aa;cursor:default}
-.fs-cell.is-picked .fs-fruit{transform:scale(.78) rotate(-5deg);opacity:.5}
-.fs-check{position:absolute;right:-4px;top:-4px;width:20px;height:20px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:linear-gradient(#ffe38a,#ffbe4d);border:2px solid #fff;color:#7a3e00;font-size:11px;font-weight:900;box-shadow:0 2px 0 #c2842f88;pointer-events:none}
+.fs-cell{transition:transform .08s ease,box-shadow .08s ease,border-color .08s ease}
+.fs-cell.is-group{z-index:2;border-color:#e9922e;background:radial-gradient(80% 70% at 30% 20%,#fff8e4,#ffe1a1);box-shadow:inset 0 2px 0 #fff,0 0 0 3px #ffb347,0 5px 0 #b7772e66;transform:translateY(-2px)}
+.fs-cell.is-group .fs-fruit{transform:scale(1.07)}
+.fs-rule{margin-top:clamp(3px,.6vh,5px);text-align:center;font-size:max(9px,1.25vh);font-weight:800;color:#a27a4d;line-height:1.25}
+.fs-rule b{color:#d9552f}
 .fs-cell.is-newfruit .fs-fruit{animation:fs-pop .26s cubic-bezier(.2,1.35,.4,1) both}
 .fs-cell.is-wrong{animation:fs-shake .26s ease;border-color:#f08b78;box-shadow:inset 0 0 0 2px #ffc2b6,0 0 0 3px #ff9c8a66;background:linear-gradient(#fff6f2,#ffe4dc)}
 .fs-fx{position:absolute;inset:0;z-index:6;pointer-events:none}
@@ -151,7 +187,7 @@ var st=mk('style');st.setAttribute(STYLE_ATTR,STYLE_VALUE);st.textContent=CSS_TE
 }
 function nowMs(){return(root.performance&&typeof root.performance.now==='function')?root.performance.now():Date.now();}
 function noopController(){
-var idle=function(){return{id:GAME_ID,phase:'noop',running:false,finished:false,stopped:true,destroyed:false,score:0,orders:0,combo:0,maxCombo:0,hits:0,misses:0,durationMs:DEFAULT_MS,timeLeftMs:0,muted:false,orderNumber:0,order:null,board:[],counts:null};};
+var idle=function(){return{id:GAME_ID,phase:'noop',running:false,finished:false,stopped:true,destroyed:false,score:0,orders:0,combo:0,maxCombo:0,hits:0,misses:0,durationMs:DEFAULT_MS,timeLeftMs:0,muted:false,orderNumber:0,order:null,board:[],counts:null,components:[],compOf:[]};};
 return{stop:idle,destroy:idle,getState:idle};
 }
 
@@ -167,7 +203,7 @@ var onFinish=typeof options.onFinish==='function'?options.onFinish:null;
 var score=0,orders=0,combo=0,maxCombo=0,hits=0,misses=0;
 var phase='playing',running=true,finished=false,stopped=false,destroyed=false,muted=false;
 var startedAt=nowMs(),rafId=0,pending=new Set(),actx=null;
-var cells=[],kinds=[],order=null,orderNumber=0,prevOrderKey='';
+var cells=[],kinds=[],order=null,orderNumber=0,prevOrderKey='',compInfo=null,hlCompId=-1,hlCells=null;
 function later(fn,ms){var id=setTimeout(function(){pending.delete(id);if(!destroyed&&!stopped)fn();},ms);pending.add(id);return id;}
 function removeLater(node,ms){later(function(){if(node.parentNode)node.parentNode.removeChild(node);},ms);}
 ensureStyle();
@@ -186,16 +222,44 @@ orderEl.setAttribute('role','status');orderEl.setAttribute('aria-live','polite')
 var tapeL=mk('span','fs-tape fs-tape-l'),tapeR=mk('span','fs-tape fs-tape-r');
 tapeL.setAttribute('aria-hidden','true');tapeR.setAttribute('aria-hidden','true');
 var orderNoEl=mk('span','fs-order-no','#1'),orderHead=add(mk('div','fs-order-head'),mk('span','fs-order-title','주문표'),orderNoEl),itemsEl=mk('div','fs-order-items');
-add(orderEl,tapeL,tapeR,orderHead,itemsEl);orderWrap.appendChild(orderEl);
+var ruleEl=mk('div','fs-rule');
+add(ruleEl,document.createTextNode('같은 과일이 상하좌우로 붙은 '),mk('b',null,'묶음'),document.createTextNode('을 통째로 탭! 주문한 개수와 딱 맞아야 해요'));
+add(orderEl,tapeL,tapeR,orderHead,itemsEl,ruleEl);orderWrap.appendChild(orderEl);
 var grid=mk('div','fs-grid');grid.setAttribute('role','group');grid.setAttribute('aria-label','6×6 과일 진열대');
 var fx=mk('div','fs-fx');fx.setAttribute('aria-hidden','true');
 var board=add(mk('div','fs-board'),grid,fx);
 add(card,hud,orderWrap,board);rootEl.appendChild(card);
 
-  /* 보드 */
+  /* 보드 · 연결 묶음 */
 function paintCell(cell){
 clear(cell.art);cell.art.appendChild(fruitSvg(cell.kind));
-cell.el.setAttribute('aria-label',fruitName(cell.kind)+' '+(Math.floor(cell.idx/N)+1)+'행 '+(cell.idx%N+1)+'열'+(cell.picked?' · 담김':''));
+var comp=compInfo?compInfo.comps[compInfo.compOf[cell.idx]]:null;
+cell.el.setAttribute('aria-label',fruitName(cell.kind)+(comp?' '+comp.size+'개 묶음':'')+' · '+(Math.floor(cell.idx/N)+1)+'행 '+(cell.idx%N+1)+'열');
+}
+function syncCells(){
+if(!compInfo)return;
+for(var i=0;i<CELL_COUNT;i++){
+var cell=cells[i],comp=compInfo.comps[compInfo.compOf[i]];
+cell.el.setAttribute('data-comp',String(comp.id));
+cell.el.setAttribute('data-size',String(comp.size));
+cell.el.setAttribute('aria-label',fruitName(cell.kind)+' '+comp.size+'개 묶음 · '+(Math.floor(i/N)+1)+'행 '+(i%N+1)+'열');
+}
+}
+function buildComponents(){compInfo=computeComponents(kinds);syncCells();}
+function clearHighlight(){
+if(!hlCells)return;
+for(var i=0;i<hlCells.length;i++)cells[hlCells[i]].el.classList.remove('is-group');
+hlCells=null;hlCompId=-1;
+}
+function highlightComponent(idx){
+if(!compInfo||idx<0||idx>=CELL_COUNT)return null;
+var comp=compInfo.comps[compInfo.compOf[idx]];
+if(!comp)return null;
+if(hlCompId===comp.id&&hlCells)return comp;
+clearHighlight();
+hlCompId=comp.id;hlCells=comp.cells.slice();
+for(var i=0;i<hlCells.length;i++)cells[hlCells[i]].el.classList.add('is-group');
+return comp;
 }
 function initBoard(){
 for(var f=0;f<FRUITS.length;f++)for(var n=0;n<9;n++)kinds.push(FRUITS[f].id);
@@ -204,9 +268,11 @@ for(var i=0;i<CELL_COUNT;i++){
 var btn=mk('button','fs-cell');btn.type='button';btn.setAttribute('data-idx',String(i));
 var art=mk('span','fs-fruit');btn.appendChild(art);
 btn.addEventListener('click',(function(idx){return function(){onCell(idx);};})(i));
-var cell={el:btn,art:art,idx:i,kind:kinds[i],picked:false};
-cells.push(cell);grid.appendChild(btn);paintCell(cell);
+var cell={el:btn,art:art,idx:i,kind:kinds[i]};
+cells.push(cell);grid.appendChild(btn);
 }
+buildComponents();
+for(i=0;i<CELL_COUNT;i++)paintCell(cells[i]);
 }
 function boardCounts(excludeMap){
 var c={},f;for(f=0;f<FRUITS.length;f++)c[FRUITS[f].id]=0;
@@ -214,36 +280,124 @@ for(var i=0;i<CELL_COUNT;i++){if(excludeMap&&excludeMap[i])continue;c[cells[i].k
 return c;
 }
 
-  /* 주문 생성 */
+  /* 주문 생성 — 항상 현재 보드의 실제 4방향 연결 묶음 크기 분포에서만 출제 (풀 수 없는 주문 0건) */
 function orderKey(items){var p=[];for(var i=0;i<items.length;i++)p.push(items[i].kind+':'+items[i].need);p.sort();return p.join('|');}
-function buildOrderCandidates(countsObj,first){
-var list=[],f,g,q1,q2,need;
+function exactComponentExists(kind,need){
+return !!(compInfo&&compInfo.sizes[kind]&&compInfo.sizes[kind][need]>0);
+}
+function buildOrderCandidates(first){
+var sizes=compInfo?compInfo.sizes:{},list=[],f,g,q1,q2,need;
 for(f=0;f<FRUITS.length;f++){
 var id=FRUITS[f].id;
-for(need=first?2:1;need<=(first?2:3);need++)if(countsObj[id]>=need)list.push([{kind:id,need:need}]);
+for(need=1;need<=MAX_SINGLE_NEED;need++){
+if(!sizes[id]||!sizes[id][need])continue;
+if(first&&need<2)continue;
+var w=need===1?0.55:(need===2?1.25:1);
+list.push({items:[{kind:id,need:need}],w:w});
 }
-for(f=0;f<FRUITS.length;f++)for(g=0;g<FRUITS.length;g++){
-if(f===g)continue;
+}
+for(f=0;f<FRUITS.length;f++)for(g=f+1;g<FRUITS.length;g++){
 var id1=FRUITS[f].id,id2=FRUITS[g].id;
-for(q1=1;q1<=3;q1++)for(q2=1;q2<=3;q2++){
-if(first?(q1+q2<2||q1+q2>3):(q1+q2>4))continue;
-if(countsObj[id1]>=q1&&countsObj[id2]>=q2)list.push([{kind:id1,need:q1},{kind:id2,need:q2}]);
+for(q1=1;q1<=MULTI_MAX_NEED;q1++){
+if(!sizes[id1]||!sizes[id1][q1])continue;
+for(q2=1;q2<=MULTI_MAX_NEED;q2++){
+if(!sizes[id2]||!sizes[id2][q2])continue;
+if(q1+q2>MULTI_MAX_TOTAL)continue;
+if(first&&q1+q2>3)continue;
+list.push({items:[{kind:id1,need:q1},{kind:id2,need:q2}],w:0.8});
+}
 }
 }
 return list;
 }
 function createOrder(isFirst){
-var countsObj=boardCounts(null),cands=buildOrderCandidates(countsObj,isFirst);
-if(!cands.length)cands=buildOrderCandidates(countsObj,false);
-if(!cands.length){var some=countsObj[FRUITS[0].id]>0?FRUITS[0].id:FRUITS[1].id;cands=[[{kind:some,need:1}]];}
-var filtered=[],i;
-for(i=0;i<cands.length;i++)if(orderKey(cands[i])!==prevOrderKey)filtered.push(cands[i]);
-var pool=filtered.length?filtered:cands,chosen=pool[randInt(pool.length)].slice();
-shuffle(chosen);
-var total=0,items=[];
-for(i=0;i<chosen.length;i++){total+=chosen[i].need;items.push({kind:chosen[i].kind,need:chosen[i].need,filled:0});}
+var cands=buildOrderCandidates(isFirst);
+if(!cands.length)cands=buildOrderCandidates(false);
+if(!cands.length&&compInfo&&compInfo.comps.length){ // 안전망: 실제 존재하는 묶음 하나를 그대로 주문
+var cc=compInfo.comps[randInt(compInfo.comps.length)];
+cands=[{items:[{kind:cc.kind,need:cc.size}],w:1}];
+}
+var pool=[],i;
+for(i=0;i<cands.length;i++)if(orderKey(cands[i].items)!==prevOrderKey)pool.push(cands[i]);
+if(!pool.length)pool=cands;
+var totW=0;for(i=0;i<pool.length;i++)totW+=pool[i].w;
+var r=Math.random()*totW,acc=0,pick=pool[0];
+for(i=0;i<pool.length;i++){acc+=pool[i].w;if(r<acc){pick=pool[i];break;}}
+var items=[],total=0;
+for(i=0;i<pick.items.length;i++){items.push({kind:pick.items[i].kind,need:pick.items[i].need,filled:0});total+=pick.items[i].need;}
 prevOrderKey=orderKey(items);
-return{items:items,total:total,picked:[]};
+return{items:items,total:total};
+}
+function repairOrder(){
+if(!order||order.items.length<2)return false;
+var sizes=compInfo?compInfo.sizes:{},changed=false,i,j;
+for(i=0;i<order.items.length;i++){
+var it=order.items[i];
+if(it.filled>=it.need||exactComponentExists(it.kind,it.need))continue;
+var alt=0;
+for(var s=1;s<=MULTI_MAX_NEED;s++)if(sizes[it.kind]&&sizes[it.kind][s]){alt=s;break;}
+if(alt){it.need=alt;changed=true;continue;}
+var cands=buildOrderCandidates(false);
+for(j=0;j<cands.length;j++){
+var ci=cands[j].items[0];
+if(cands[j].items.length!==1||ci.need>MULTI_MAX_NEED)continue;
+var dup=false;
+for(var k=0;k<order.items.length;k++)if(k!==i&&order.items[k].kind===ci.kind)dup=true;
+if(!dup){it.kind=ci.kind;it.need=ci.need;changed=true;break;}
+}
+}
+// 마지막 안전망: 그래도 풀 수 없는 항목이 남으면 현재 보드에서 새 주문을 통째로 다시 뽑는다
+var stillBad=false;
+for(i=0;i<order.items.length;i++){
+var it2=order.items[i];
+if(it2.filled<it2.need&&!exactComponentExists(it2.kind,it2.need))stillBad=true;
+}
+if(stillBad){
+order=createOrder(false);
+renderOrder();
+showSwitchNote();
+return 'reset';
+}
+if(changed){
+var t=0;for(i=0;i<order.items.length;i++)t+=order.items[i].need;
+order.total=t;prevOrderKey=orderKey(order.items);
+renderOrder();
+showSwitchNote();
+}
+return changed;
+}
+function showSwitchNote(){
+var note=mk('span','fs-stamp','주문 내용이 바뀌었어요!');note.setAttribute('aria-hidden','true');
+orderWrap.appendChild(note);removeLater(note,700);
+}
+function ensureClusterVariety(){
+if(!compInfo)return;
+var multi=0,i;
+for(i=0;i<compInfo.comps.length;i++)if(compInfo.comps[i].size>=2)multi++;
+if(multi>=2)return;
+// 스마트 리필: 큰 묶음이 부족하면 1칸짜리 과일 1~2칸을 이웃한 1칸짜리 과일과 같은 종류로 바꿔 2칸 묶음을 만든다
+for(var tries=0;tries<2;tries++){
+var cands=[];
+for(i=0;i<CELL_COUNT;i++){
+if(compInfo.comps[compInfo.compOf[i]].size!==1)continue;
+var r=Math.floor(i/N),c=i%N,nb=[];
+if(r>0)nb.push(i-N);if(r<N-1)nb.push(i+N);if(c>0)nb.push(i-1);if(c<N-1)nb.push(i+1);
+for(var j=0;j<nb.length;j++)if(kinds[nb[j]]!==kinds[i]&&compInfo.comps[compInfo.compOf[nb[j]]].size===1){cands.push(i);break;}
+}
+if(!cands.length)break;
+var idx=cands[randInt(cands.length)],rr=Math.floor(idx/N),cc=idx%N,nbs=[];
+if(rr>0)nbs.push(idx-N);if(rr<N-1)nbs.push(idx+N);if(cc>0)nbs.push(idx-1);if(cc<N-1)nbs.push(idx+1);
+var nk=null;
+for(var k=0;k<nbs.length;k++){
+var nk2=kinds[nbs[k]];
+if(nk2!==kinds[idx]&&compInfo.comps[compInfo.compOf[nbs[k]]].size===1){nk=nk2;break;}
+}
+if(nk==null)break;
+kinds[idx]=nk;cells[idx].kind=nk;paintCell(cells[idx]);
+buildComponents();
+multi=0;for(i=0;i<compInfo.comps.length;i++)if(compInfo.comps[i].size>=2)multi++;
+if(multi>=2)break;
+}
 }
 
   /* 주문표 */
@@ -253,7 +407,7 @@ for(var i=0;i<order.items.length;i++){
 if(i>0)itemsEl.appendChild(mk('span','fs-plus','+'));
 var it=order.items[i],chip=mk('span','fs-chip');chip.setAttribute('data-kind',it.kind);
 var icon=mk('span','fs-chip-icon');icon.setAttribute('aria-hidden','true');icon.appendChild(fruitSvg(it.kind));
-add(chip,icon,mk('span','fs-chip-text',fruitName(it.kind)+' '+it.need+'개'),mk('span','fs-chip-prog',it.filled+'/'+it.need));
+add(chip,icon,mk('span','fs-chip-text',fruitName(it.kind)+' '+it.need+'개 묶음'),mk('span','fs-chip-prog','찾기'));
 itemsEl.appendChild(chip);
 }
 refreshProgress();
@@ -263,8 +417,8 @@ var chips=itemsEl.querySelectorAll('.fs-chip');
 for(var i=0;i<order.items.length&&i<chips.length;i++){
 var it=order.items[i],chip=chips[i],done=it.filled>=it.need;
 chip.classList.toggle('is-done',done);
-var prog=chip.querySelector('.fs-chip-prog');if(prog)prog.textContent=done?'✓':(it.filled+'/'+it.need);
-chip.setAttribute('aria-label',fruitName(it.kind)+' '+it.need+'개'+(done?' 완료':' 중 '+it.filled+'개 담음'));
+var prog=chip.querySelector('.fs-chip-prog');if(prog)prog.textContent=done?'✓':'찾기';
+chip.setAttribute('aria-label',fruitName(it.kind)+' '+it.need+'개 묶음'+(done?' 완료':' 찾기'));
 }
 }
 function showStamp(gain){
@@ -286,11 +440,22 @@ return ids[ids.length-1];
 function refill(indices){
 var ex={},i;for(i=0;i<indices.length;i++)ex[indices[i]]=true;
 var countsObj=boardCounts(ex);
+var K=cells[indices[0]]?cells[indices[0]].kind:null;
+if(K!=null&&countsObj[K]<=0){
+// 이 묶음이 K 과일의 마지막 재고 → 4종 유지: 묶음 밖 가장 많은 종류 1칸을 K로 바꿔 재고를 남긴다
+// → 묶음 안 칸은 전부 다른 과일로 리필된다
+var bestIdx=-1,bestCount=1;
+for(i=0;i<CELL_COUNT;i++){if(ex[i])continue;var kk=kinds[i];if(countsObj[kk]>bestCount){bestCount=countsObj[kk];bestIdx=i;}}
+if(bestIdx>=0){
+var oldK=kinds[bestIdx];countsObj[oldK]-=1;countsObj[K]+=1;
+kinds[bestIdx]=K;cells[bestIdx].kind=K;paintCell(cells[bestIdx]);
+cells[bestIdx].el.classList.remove('is-newfruit');void cells[bestIdx].el.offsetWidth;cells[bestIdx].el.classList.add('is-newfruit');
+later((function(c){return function(){c.el.classList.remove('is-newfruit');};})(cells[bestIdx]),320);
+}
+}
 for(var j=0;j<indices.length;j++){
 var idx=indices[j],cell=cells[idx],nk=pickRefillKind(countsObj,cell.kind);
-countsObj[nk]+=1;cell.kind=nk;kinds[idx]=nk;cell.picked=false;cell.el.disabled=false;
-cell.el.classList.remove('is-picked');
-var badge=cell.el.querySelector('.fs-check');if(badge&&badge.parentNode)badge.parentNode.removeChild(badge);
+countsObj[nk]+=1;cell.kind=nk;kinds[idx]=nk;
 paintCell(cell);
 cell.el.classList.remove('is-newfruit');void cell.el.offsetWidth;cell.el.classList.add('is-newfruit');
 later((function(c){return function(){c.el.classList.remove('is-newfruit');};})(cell),320);
@@ -358,45 +523,88 @@ if(n>=2)w.appendChild(mk('span','fs-float-combo',n+' 콤보!'));
 fx.appendChild(w);removeLater(w,860);
 }
 
-  /* 게임 진행 */
+  /* 게임 진행 — 원탭: 탭한 칸이 속한 상하좌우 연결 묶음 전체를 한꺼번에 선택·판정 */
 function onCell(idx){
 if(!running||phase!=='playing')return;
 var cell=cells[idx];
-if(!cell||cell.picked||cell.el.disabled)return;
+if(!cell||!compInfo)return;
 initAudio();
+var comp=compInfo.comps[compInfo.compOf[idx]];
+if(!comp)return;
 var item=null,i;
-for(i=0;i<order.items.length;i++)if(order.items[i].kind===cell.kind){item=order.items[i];break;}
-if(item&&item.filled<item.need){
-cell.picked=true;cell.el.disabled=true;cell.el.classList.add('is-picked');
-var badge=mk('span','fs-check','✓');badge.setAttribute('aria-hidden','true');cell.el.appendChild(badge);
-item.filled+=1;hits+=1;order.picked.push(idx);
-paintCell(cell);refreshProgress();sfxPick(item.filled);
-var done=true;
-for(i=0;i<order.items.length;i++)if(order.items[i].filled<order.items[i].need)done=false;
-if(done)completeOrder();
+for(i=0;i<order.items.length;i++){
+var it=order.items[i];
+if(it.kind===comp.kind&&it.filled<it.need){item=it;break;}
+}
+if(item&&comp.size===item.need)onCorrect(comp,item);
+else onWrong(comp);
+}
+function onCorrect(comp,item){
+clearHighlight();
+hits+=1;combo+=1;if(combo>maxCombo)maxCombo=combo;
+item.filled=item.need;
+var allDone=true,i;
+for(i=0;i<order.items.length;i++)if(order.items[i].filled<order.items[i].need)allDone=false;
+var gain=BASE_POINTS+item.need*PER_FRUIT+Math.min(combo-1,COMBO_CAP)*COMBO_STEP;
+if(allDone&&order.items.length>1)gain+=MULTI_BONUS;
+score+=gain;
+var compCells=comp.cells.slice();
+addCompleteFx(compCells,gain,combo);
+sfxPick(combo);
+refill(compCells);
+buildComponents();
+if(allDone){
+orders+=1;
+sfxComplete(combo);showStamp(gain);
+orderNumber+=1;
+ensureClusterVariety();
+order=createOrder(false);
+renderOrder();
 }else{
+repairOrder();
+refreshProgress();
+}
+updateHud();
+}
+function onWrong(comp){
+clearHighlight();
 misses+=1;combo=0;updateHud();
-cell.el.classList.remove('is-wrong');void cell.el.offsetWidth;cell.el.classList.add('is-wrong');
-later((function(c){return function(){c.el.classList.remove('is-wrong');};})(cell),320);
+var idxs=comp.cells.slice();
+for(var i=0;i<idxs.length;i++){
+var el=cells[idxs[i]].el;
+el.classList.remove('is-wrong');void el.offsetWidth;el.classList.add('is-wrong');
+later((function(e){return function(){e.classList.remove('is-wrong');};})(el),340);
+}
 sfxMiss();
 }
-}
-function completeOrder(){
-orders+=1;combo+=1;if(combo>maxCombo)maxCombo=combo;
-var gain=BASE_POINTS+order.total*PER_FRUIT+Math.min(combo-1,COMBO_CAP)*COMBO_STEP+(order.items.length>1?MULTI_BONUS:0);
-score+=gain;
-var pickedIdx=order.picked.slice();
-addCompleteFx(pickedIdx,gain,combo);showStamp(gain);sfxComplete(combo);
-refill(pickedIdx);
-orderNumber+=1;order=createOrder(false);renderOrder();updateHud();
-}
+/* PC 호버·탭 시 연결 묶음 전체 강조 */
+grid.addEventListener('pointerover',function(e){
+try{if(e.pointerType==='touch')return;}catch(err){}
+if(!running||phase!=='playing')return;
+var btn=e.target&&e.target.closest?e.target.closest('.fs-cell'):null;
+if(!btn||!grid.contains(btn))return;
+highlightComponent(Number(btn.getAttribute('data-idx')));
+});
+grid.addEventListener('pointerout',function(e){
+try{if(e.pointerType==='touch')return;}catch(err){}
+var to=e.relatedTarget;
+if(to&&grid.contains(to)&&to.closest&&to.closest('.fs-cell'))return;
+clearHighlight();
+});
+grid.addEventListener('pointerleave',function(){clearHighlight();});
+grid.addEventListener('pointerdown',function(e){
+if(!running||phase!=='playing')return;
+var btn=e.target&&e.target.closest?e.target.closest('.fs-cell'):null;
+if(!btn)return;
+highlightComponent(Number(btn.getAttribute('data-idx')));
+});
 
   /* 종료 · 결과 */
 function orderInfo(){
 if(!order)return null;
 var items=[],done=true;
 for(var i=0;i<order.items.length;i++){
-var it=order.items[i];items.push({kind:it.kind,name:fruitName(it.kind),need:it.need,filled:it.filled});
+var it=order.items[i];items.push({kind:it.kind,name:fruitName(it.kind),need:it.need,filled:it.filled,found:it.filled>=it.need});
 if(it.filled<it.need)done=false;
 }
 return{number:orderNumber,total:order.total,items:items,done:done};
@@ -418,6 +626,7 @@ running=false;
 if(rafId){root.cancelAnimationFrame(rafId);rafId=0;}
 pending.forEach(function(id){clearTimeout(id);});pending.clear();
 mute.removeEventListener('click',toggleMute);
+hlCells=null;hlCompId=-1;
 }
 function finish(){
 if(finished||stopped||destroyed)return;
@@ -451,7 +660,9 @@ function getState(){
 return{id:GAME_ID,phase:phase,running:running,finished:finished,stopped:stopped,destroyed:destroyed,
 score:score,orders:orders,combo:combo,maxCombo:maxCombo,hits:hits,misses:misses,durationMs:dur,
 timeLeftMs:(running&&!finished&&!stopped&&!destroyed)?Math.max(0,Math.round(remaining())):0,
-muted:muted,orderNumber:orderNumber,order:orderInfo(),board:kinds.slice(),counts:boardCounts(null)};
+muted:muted,orderNumber:orderNumber,order:orderInfo(),board:kinds.slice(),counts:boardCounts(null),
+components:compInfo?compInfo.comps.map(function(c){return{id:c.id,kind:c.kind,size:c.size,cells:c.cells.slice()};}):[],
+compOf:compInfo?compInfo.compOf.slice():[]};
 }
 container.appendChild(rootEl);
 initBoard();
@@ -462,7 +673,7 @@ return{stop:stop,destroy:destroy,getState:getState};
 }
 
 /* 전역 등록 */
-var FruitShopGame={id:GAME_ID,name:GAME_NAME,emoji:GAME_EMOJI,start:start};
+var FruitShopGame={id:GAME_ID,name:GAME_NAME,emoji:GAME_EMOJI,start:start,componentsOf:computeComponents};
 if(root)root.FruitShopGame=FruitShopGame;
 if(typeof module!=='undefined'&&module.exports)module.exports=FruitShopGame;
 })(typeof window!=='undefined'?window:(typeof globalThis!=='undefined'?globalThis:this));

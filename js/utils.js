@@ -14,7 +14,7 @@
 
 
 /* ───────────────────────── 상수 & 유틸 ───────────────────────── */
-const APP_VERSION = '3.3.0'; // v3.3.0: 🌰 숲속 도토리 대작전(acorn) 신규 모드 · 대기실 이름표 슬림 칩화(퀴즈런 체크박스 · 오락실 10/30/60초 · 🎮 미니게임 테스트)
+const APP_VERSION = '3.3.1'; // v3.3.1: 신규 10초 보너스 미니게임 5종(쓱싹 빨래 분류! · 아슬아슬 버거 쌓기! · 팝콘 팡팡! · 하나만 다른 그림! · 떨어지는 자 잡기!) + 과일가게 주문! 연결 묶음 원탭 룰
 const QUIZ_KEY = 'quizkiz.quiz.v1';
 const LIBRARY_KEY = 'quizkiz.library.v1';
 const LIBRARY_FAV_KEY = 'quizkiz.library.favorites.v1'; // v1.5: ★ 즐겨찾기 (퀴즈 ID 목록)
