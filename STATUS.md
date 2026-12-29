@@ -9,7 +9,7 @@
 
 | 최종 갱신 | 라이브 버전 | 최신 커밋 | 저장소 퀴즈 |
 |---|---|---|---|
-| 2026-12-29 21:xx KST | `v3.2.0` | `59eff5f` | 19개(`catalog` 19 · `index.json` 20) |
+| 2026-12-29 21:50 KST | `v3.2.0` | `59eff5f` | 19개(`catalog` 19 · `index.json` 20) |
 
 라이브: https://westgard-en.github.io/quizkiz/
 
