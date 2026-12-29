@@ -1,12 +1,12 @@
 # Quizkiz STATUS — 단일 현황판
 
-> ✅ **`v2.5.1` 배포 완료 (2026-12-29)** — 「가시를 피해서」 원작 3요소 복원(벽·자동점프 부스터·더블점프 오브) · C안 햇살 링 메달 코인 · 똥피하기 3단 피드백(1.5초 둔화·머리 💩·바닥 쌓임) · 🧪 테스트 창 예고 배너 숨김/랜덤 아바타 · **v3 동물 달리기 아바타 25종 연동**(manifest 기반 선택·트랙·미리보기).
-> 📌 **다음 작업** — 실기기에서 v2.5.1(벽·부스터·오브·똥피하기)과 v3 아바타 트랙 확인 후 다음 이슈/HANDOFF 작성. v3 아바타 버전 표기 승격(`3.0.0`) 여부는 Jwon님 결정 대기(현재 표기는 `2.5.1` 유지).
+> ✅ **`v2.6.2` 배포 완료 (2026-12-29)** — v2.6.0 똥피하기 2배 아바타(104px)·우산 보호막·그림 외곽 히트박스·좌우 반전·황금똥 제거·도달 불가 동전 제거 · v2.6.1 내 보관함 가로형 한 줄·태그 접기·난이도 `쉬움` · v2.6.2 미니게임 등록부(`minigames/registry.js`) · `scripts/check.py`·`scripts/build_index.py`·`quizzes/catalog.json`·`quizzes/indexes/` 2단 목차. ⏸ **CI 워크플로(`quizkiz-ci-workflow.patch`)는 보류** — GitHub App에 `workflows` 권한이 없어 push 거절(Drive `patches/`에 남김).
+> 📌 **다음 작업** — 실기기에서 v2.6.x(똥피하기 히트박스·머리 💩·보호막·동전, 보관함 가로형) 확인, 똥 크기 `POOP_SCALE` 확정(현재 0.8 = 20% 축소). CI 워크플로는 `workflows` 권한(GitHub App 권한에 Workflows 추가 또는 Jwon님이 직접 push) 후 적용. 남은 패치: 6 교과서·테마 탭 / 7 `quizzes/` 폴더 이관 / 8 몽키패치·모드·아바타 레지스트리·CI 계약 검사. v3 아바타 `3.0.0` 승격 여부는 Jwon님 결정 대기(현재 표기 `2.6.2`).
 > 클로드는 **STATUS.md**를 먼저 읽고 다음 패치는 `Projects/Quizkiz/patches/`에 `quizkiz-<버전>.patch`+`.md`로 올려 주세요.
 
 | 최종 갱신 | 라이브 버전 | 최신 커밋 | 저장소 퀴즈 |
 |---|---|---|---|
-| 2026-12-29 04:15 KST | `v2.5.1` | `ec65108` | 24개 |
+| 2026-12-29 11:50 KST | `v2.6.2` | `d60b4fe` | 24개 |
 
 라이브: https://westgard-en.github.io/quizkiz/
 
@@ -14,6 +14,7 @@
 
 | 이슈 | 제목 | 상태 | 남은 일 |
 |---|---|---|---|
+| **v2.6.0~v2.6.2** | 클로드 패치 — 똥피하기 2배 아바타·보호막·히트박스·좌우 반전·황금똥 제거·도달 불가 동전 제거(v2.6.0) · 내 보관함 가로형·태그 접기·난이도 `쉬움`(v2.6.1) · 미니게임 등록부 `minigames/registry.js`(v2.6.2) · `scripts/check.py` · `scripts/build_index.py` + `quizzes/catalog.json`·`quizzes/indexes/*.json` (CI 워크플로 패치는 `workflows` 권한 없어 보류) | ✅ 배포 | `v2.6.2`(`d60b4fe`) — 클로드 패치 5종 `git am`(16파일 +238/−34, 신규 `scripts/check.py`·`scripts/build_index.py`·`minigames/registry.js`·`quizzes/catalog.json`·`quizzes/indexes/*.json`). 보호 파일(`firebase-config.js`·`assets/avatars/v3/*`·기존 `quizzes/*.json`) 무변경, `scripts/check.py`(QuickJS) JS 27개·퀴즈 23개 오류 0건, `build_index.py` 재실행 결과 커밋본과 동일(수학 5·사회 9·안전교육 9) | 실기기에서 똥피하기 히트박스·머리 💩·보호막·동전, 보관함 가로형 확인. 똥 크기 `POOP_SCALE=0.8`(20% 축소) 적용 — 80% 축소 원하면 `0.2`로 변경. CI 워크플로 적용 후 Actions 첫 실행 확인 |
 | ~~**v2.5.1**~~ | [`HANDOFF_V251.md`](HANDOFF_V251.md) — 「가시를 피해서」 원작 3요소 복원(벽·자동점프 부스터·더블점프 햇살 오브) + **C안** 햇살 링 메달 코인 · 똥피하기 맞음 3단 피드백(1.5초 둔화·머리 💩·바닥 쌓임) · 테스트 창 예고 배너/아바타 수정 | ✅ 배포 | `v2.5.1`(`2ed8570`) — 클로드 패치 `quizkiz-v2.5.1.patch` `git am`(7파일 +265/−65): ① 벽·자동점프 부스터·더블점프 오브 복원, C안 햇살 링 메달 ② 똥피하기 맞음 3단 피드백(1.5초 이동 둔화·머리 💩 최대 3개·바닥 쌓임·비네트/흔들림/효과음) ③ 🧪 테스트 창 예고 배너 숨김·랜덤 아바타 표시 후 원복 ④ 버전 2.5.1. 보호 파일 무변경, QuickJS 구문 오류 0건, 라이브 `2.5.1` HTTP 200 | 실기기에서 벽 위 착지·옆면 충돌·부스터·오브 점프 감각, 똥피하기 둔화·쌓임, 랜덤 맵 통과 가능 여부 확인 |
 | ~~**v3 아바타 25종**~~ | 오일파스텔 동물 달리기 25종(`assets/avatars/v3/` WebP+`manifest.json`) 앱 연동 | ✅ 배포 | `v2.5.1`(`ec65108`) — `quizkiz-v3-avatar.patch` `git am`(3파일 +97, 신규 `js/avatar-v3.js`): manifest 기반 `v3:<id>` 값, 입장 화면 동물 5종 칩(🐶🐱🐻🐰🦖)·꾸미기 켜면 직접 선택, 트랙·대기실·순위·`🧪 아바타 미리보기` 25종, 옛 v1·v2 저장값은 값마다 정해진 동물로 변환, manifest 못 읽으면 v2 폴백. `avatars.js`·에셋·quizzes 무변경. 버전 표기는 2.5.1 유지(3.0.0 승격 여부 Jwon님 결정 대기) | 실기기 트랙 크기·겹침 확인, 버전 승격 여부 결정 |
 | ~~**v2.5.0**~~ | [`HANDOFF_V25.md`](HANDOFF_V25.md) 스펙 7건 — 로봇 속도 고정 · 「가시를 피해서」 원작 이식(네온·랜덤 맵·햇빛 오브·16:9 중앙) · 두더지 제거 · 똥피하기 화살표 제거 · 미니게임 테스트 창구 · 교사 첫 화면 분리 · 아바타 미리보기 창구 | ✅ 배포 | `v2.5.0`(`7e818a6`·`2392859`) — 클로드 패치 `quizkiz-v2.5.0.patch` `git am` 적용(12파일 +266/−101, 신규 `js/neon-spike.js`·`js/home-tools.js`) + 피클 문구 정리 3줄(교사 게임 모드 안내 "로봇은 모든 라운드 같은 속도!", 가시 미니게임 배너 "🌵 가시를 피해서", `chase-v19.js` 주석). ① `chaseRobotAccel()` → `CHASE_ACCEL = 0.86` 고정 ② 「가시를 피해서」 네온: 7색 네모(기본 초록)·테마 6종 랜덤·햇빛 오브·매 판 새 맵·16:9 중앙·여백 터치 점프 ③ 두더지(`startMoleGame`·`MOLE_*`·`.mole-*`·`'mole'` 분기) 제거 → 실전 2종(💩 똥피하기 · 🌵 가시를 피해서) ④ 똥피하기 화살표 버튼 제거(드래그·방향키만) ⑤ 교사 홈 `🧪 미니게임 테스트`(`adapter.set` 차단, 방 열려 있으면 안내) ⑥ 수업 종류+퀴즈 고른 뒤 `시작하기` ⑦ `🧪 아바타 미리보기`(v2 레이어 랜덤 1종, v3 규격은 주석만). 보호 파일(`quizzes/*.json`·`quizzes/index.json`·`assets/avatars/`) 무변경, QuickJS 구문 오류 0건, 라이브 `2.5.0` HTTP 200 확인 | 실기기에서 2라운드 시작 직후 리셋 여부·16:9 여백 터치 점프 확인 |
@@ -26,6 +27,7 @@
 
 | 날짜 | 작성자 | 완료/미완료 | 다음 상대에게 |
 |---|---|---|---|
+| 2026-12-29 | 피클(캔디스) | **v2.6.0~v2.6.2 + check/build-index 5종 자동 검증·배포**(`236ab47`→`d60b4fe`) — Drive 패치 5종+메모 `git am`(check-script→2.6.0→2.6.1→2.6.2→build-index), 16파일 +238/−34. 보호 파일(`firebase-config.js`·`assets/avatars/v3/*`·기존 `quizzes/*.json`) 무변경, `scripts/check.py` QuickJS JS 27개·퀴즈 23개 오류 0건, `build_index.py` 재실행 시 커밋본과 동일, 라이브 HTTP 200. `quizkiz-ci-workflow.patch`는 GitHub App `workflows` 권한 없어 push 거절 → Drive `patches/`에 보류 | 실기기에서 똥피하기 히트박스·머리 💩·보호막·동전과 보관함 가로형 확인, 똥 크기 `POOP_SCALE` 값 확정, CI는 `workflows` 권한 후 적용 |
 | 2026-12-29 | 피클(캔디스) | **`v2.5.1` + v3 아바타 25종 배포**(`2ed8570`·`ec65108`) — Drive `quizkiz-v2.5.1.patch`+`.md`, `quizkiz-v3-avatar.patch`+`.md` 순서대로 `git am`(8파일, 신규 `js/avatar-v3.js`). 보호 파일(`quizzes/*.json`·`quizzes/index.json`·`assets/avatars/`·`avatars.js`) 무변경, QuickJS 구문 오류 0건, 라이브 `2.5.1` HTTP 200 확인. 클로드 메모 미확인: 랜덤 맵 자동 플레이 검증·부스터/오브 감각·벽 옆면 충돌·실기기·실제 Firebase 다인·v3 전자칠판 크기 | 실기기에서 벽·부스터·오브·똥피하기 피드백, v3 아바타 트랙 크기·겹침 확인, v3 버전 승격(3.0.0) 결정 |
 | 2026-12-28 | 피클(캔디스) | v3 강도 6 일체형 동물 달리기 WebP 25종 + manifest.json 푸시 (총 0.80MB) | 클로드 → v2.5.1과 별도로 추후 v3 아바타 연동 가능 |
 | 2026-12-28 | 피클(캔디스) | v2.5.1 설계서(HANDOFF_V251.md) 작성 — C안 코인·벽/부스터/오브·똥피하기 3단 피드백 | 클로드 → STATUS.md와 HANDOFF_V251.md 읽고 v2.5.1 패치 진행 |
