@@ -35,6 +35,7 @@ function loadSettings() {
   s.bgmLevel = clamp(Math.round(Number(s.bgmLevel) || 0), 0, 4);
   s.bgmLastLevel = clamp(Math.round(Number(s.bgmLastLevel) || 2), 1, 4); // v1.7: ON/OFF 토글 복원용
   s.liveTop5 = s.liveTop5 !== false; // v1.1 기본값 ON
+  s.avatarChoose = s.avatarChoose !== false; // v2.6.3 기본값 ON — 학생이 대기실에서 아바타를 직접 골라요
   return s;
 }
 function saveSettings() {
@@ -147,7 +148,14 @@ function settingsCardHTML(opts) {
     '<div class="setting-row">' +
     '<div class="setting-text"><b>배경음악 볼륨</b><span>0(끔)은 배경음악·효과음이 모두 꺼져요 · 1~4는 소리 크기 (상단 🎵에서 랜덤 10곡 · ⏭ 다음 곡)</span></div>' +
     '<div class="volume-control" data-volume-control role="group" aria-label="배경음악 볼륨"></div>' +
-    '</div>';
+    '</div>' +
+    // v2.6.3: 기본 설정 맨 아래 — 학생 대기실에서 아바타 직접 고르기 ON/OFF (localStorage 저장 → 방 열 때 meta.avatarChoose 로 전달)
+    (!o.solo
+      ? '<div class="setting-row" id="avatar-choose-row">' +
+        '<div class="setting-text"><b>아바타 직접 선택하기</b><span>학생이 대기실에서 동물 아바타 25종 중 직접 골라요 · 끄면 랜덤 배정</span></div>' +
+        '<label class="switch"><input type="checkbox" data-toggle="avatarChoose" aria-label="아바타 직접 선택하기"><span class="switch-slider"></span></label>' +
+        '</div>'
+      : '');
 }
 function mountSettings(container, opts) {
   if (!container) return;

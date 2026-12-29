@@ -312,7 +312,7 @@ function renderTeacherModePicker() {
     '<div class="picker-mode-note" id="picker-mode-note">' + esc(teacherPickerModeNote(mode)) + '</div>' +
     '</div>' +
     (cat === 'game' ? rcTimeCardHTML() : '') +
-    '<div class="picker-settings-head"><h3>' + (cat === 'game' ? '③' : '②') + ' 기본 설정</h3><span class="hint">문제 순서 섞기 · 답안지 섞기 · 배경음악 · 하단 1~5등</span></div>' +
+    '<div class="picker-settings-head"><h3>' + (cat === 'game' ? '③' : '②') + ' 기본 설정</h3><span class="hint">문제 순서 섞기 · 답안지 섞기 · 배경음악 · 하단 1~5등 · 아바타</span></div>' +
     '<div id="picker-settings" class="settings-card"></div>' +
     '<div class="picker-actions">' +
     '<button type="button" class="btn ghost" data-go="home">← 교사 홈</button>' +
@@ -350,8 +350,8 @@ async function openTeacherRoom() {
         mode: mode, teamSeed: 0,
         // v1.8.4: 교사가 고른 섞기 설정을 방 meta에 저장 → 접속한 모든 학생에게 똑같이 적용
         shuffleQuestions: !!settings.shuffleQuestions, shuffleOptions: !!settings.shuffleOptions,
-        // v2.4.1: 기본값 ON — 학생이 입장할 때 캐릭터·악세서리·코스튬을 직접 골라 꾸밀 수 있어요(교사가 대기실에서 OFF 가능)
-        avatarChoose: true,
+        // v2.6.3: 기본 설정의 '아바타 직접 선택하기'(localStorage, 기본값 ON)를 방 meta 로 전달 — 학생이 대기실에서 동물 25종 중 골라요
+        avatarChoose: settings.avatarChoose !== false,
         questionStartedAt: 0, questionEndsAt: 0,
         createdAt: Date.now(), updatedAt: Date.now(),
         miniKind: null, miniKey: null, miniQ: null, miniSeed: 0, miniMode: 0,
@@ -581,8 +581,6 @@ function patchTeacherDynamic(room) {
     renderLobbyPlayers(room);
     const slot = $('#lobby-team-preview-slot', root);
     if (slot) slot.innerHTML = (normalizeTeacherMode(meta.mode) === 'team') ? lobbyTeamPreviewHTML(room) : '';
-    const avatarDesc = $('#avatar-choose-desc', root);
-    if (avatarDesc) avatarDesc.textContent = meta.avatarChoose ? '학생이 입장할 때 캐릭터 80종·악세서리 80종·코스튬 80종을 직접 골라 꾸며요' : '입장하면 랜덤 배정 — 입장 화면에서 남자·여자·동물 칩으로 그룹만 고를 수 있어요';
   } else if (meta.state === 'intro' || meta.state === 'distribution' || meta.state === 'explanation') {
     const total = Object.keys(room.players || {}).length;
     $$('[data-total]', root).forEach(function (el) { el.textContent = String(total); });
@@ -643,9 +641,9 @@ function lobbyModeCardHTML(room, info) {
     '<div id="lobby-team-preview-slot">' + (mode === 'team' ? lobbyTeamPreviewHTML(room) : '') + '</div>' +
     '</div>';
 }
-/* ── v1.8: 교사 대기실 설정 카드 — 🤖 로봇 얼굴(로컬) + 🧸 아바타 직접 고르기 ON/OFF ── */
+/* ── v1.8: 교사 대기실 설정 카드 — 🤖 로봇 얼굴(로컬) ── */
+/* v2.6.3: 「아바타 직접 선택하기」 토글은 수업하기 ② 기본 설정 카드(js/library.js settingsCardHTML)로 이동했어요. */
 function lobbyV18SettingsHTML(room) {
-  const avatarChoose = !!(room && room.meta && room.meta.avatarChoose);
   return '<div class="card lobby-v18-settings" id="lobby-v18-settings">' +
     '<div class="lv18-col robot-col">' +
     '<h3>🤖 로봇 얼굴 <small>로봇탈출 레이스</small></h3>' +
@@ -658,23 +656,7 @@ function lobbyV18SettingsHTML(room) {
     '</div></div>' +
     '<p class="helper">🔒 사진은 <b>이 기기 브라우저에만</b> 저장되고 서버(Firebase)로는 전송되지 않아요. 원형으로 잘라 가볍게 저장해요.</p>' +
     '</div>' +
-    '<div class="lv18-col avatar-col">' +
-    '<h3>🧸 캐릭터 아바타 직접 고르기</h3>' +
-    '<div class="avatar-toggle-row">' +
-    '<button type="button" class="switch-btn' + (avatarChoose ? ' on' : '') + '" id="avatar-choose-toggle" role="switch" aria-checked="' + (avatarChoose ? 'true' : 'false') + '" aria-label="아바타 직접 고르기 ON/OFF"><span class="switch-knob" aria-hidden="true"></span><b>' + (avatarChoose ? 'ON' : 'OFF') + '</b></button>' +
-    '<span class="avatar-toggle-desc" id="avatar-choose-desc">' + (avatarChoose ? '학생이 입장할 때 캐릭터 80종·악세서리 80종·코스튬 80종을 직접 골라 꾸며요' : '입장하면 랜덤 배정 — 입장 화면에서 남자·여자·동물 칩으로 그룹만 고를 수 있어요') + '</span>' +
-    '</div>' +
-    '<p class="helper">4배 오일파스텔 스티커 아바타: 캐릭터 80종(남 20·여 20·동물 40) + 악세서리 80종 + 코스튬 80종 = <b>524,880</b>가지! 기본은 기본 옷 착용이고, 대기실·순위표·시상식엔 전체 닉네임, 레이스 트랙에선 이름표와 함께 약 2배 크기로 통통 뛰며 달려요.</p>' +
-    '</div>' +
     '</div>';
-}
-async function toggleAvatarChoose() {
-  const room = T.room;
-  if (!room || !room.meta || room.meta.state !== 'lobby') return;
-  const next = !room.meta.avatarChoose;
-  audio.sfx('pop');
-  try { await adapter.update(T.pin, 'meta', { avatarChoose: next, updatedAt: Date.now() }); }
-  catch (e) { console.error(e); toast('아바타 설정을 바꾸지 못했어요. 다시 눌러 주세요.'); }
 }
 function lobbyTeamPreviewHTML(room) {
   const st = computeTeamState(room);
@@ -762,7 +744,7 @@ function renderTeacherLobby(room) {
     '<button type="button" class="btn primary xl lobby-start-big" id="lobby-start"' + (modeInfo.actual > 0 ? '' : ' disabled') + '>수업 시작!</button>' +
     '</div>' +
     '<details class="lobby-more" id="lobby-more">' +
-    '<summary>⚙️ 추가 설정 — 게임 모드 바꾸기 · 🤖 로봇 얼굴 · 🧸 아바타 직접 고르기</summary>' +
+    '<summary>⚙️ 추가 설정 — 게임 모드 바꾸기 · 🤖 로봇 얼굴</summary>' +
     '<div class="lobby-more-body">' +
     lobbyModeCardHTML(room, modeInfo) +
     lobbyV18SettingsHTML(room) +
@@ -793,8 +775,6 @@ function renderTeacherLobby(room) {
   if (robotUpload) robotUpload.addEventListener('change', onRobotFaceFile);
   const robotReset = $('#robot-face-reset');
   if (robotReset) robotReset.addEventListener('click', clearRobotFace);
-  const avatarToggle = $('#avatar-choose-toggle');
-  if (avatarToggle) avatarToggle.addEventListener('click', toggleAvatarChoose);
   const openBtn = $('#lobby-open-student');
   if (openBtn) openBtn.addEventListener('click', function () { window.open(joinUrl, '_blank'); });
   const startBtn = $('#lobby-start');

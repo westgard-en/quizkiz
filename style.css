@@ -1798,9 +1798,9 @@ body[data-screen="teacher"]:has(#teacher-root.has-team-board) #toast-root { bott
   .av-grid-item { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 }
 
-/* 4) 교사 대기실 v1.8 설정 카드 — 로봇 얼굴 + 아바타 직접 고르기 */
+/* 4) 교사 대기실 v1.8 설정 카드 — 로봇 얼굴 (v2.6.3: 아바타 토글은 기본 설정으로 이동) */
 .lobby-v18-settings {
-  margin-bottom: 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 16px;
+  margin-bottom: 16px; display: grid; grid-template-columns: 1fr; gap: 16px;
   padding: 16px 18px; border-radius: var(--radius); background: var(--card);
   border: 1px solid var(--line); box-shadow: var(--shadow-sm);
 }
@@ -2604,10 +2604,20 @@ body.booting .boot-note { display: block; }
 .av3 b { position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); font-size: 11px; white-space: nowrap; background: #fff; color: #111827; border-radius: 99px; padding: 0 6px; }
 .av3-pick { display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .av3-pick button { min-height: 44px; margin: 2px; }
-.av3-opt { background: none; border: 3px solid transparent; border-radius: 14px; }
+.av3-opt { background: none; border: 3px solid transparent; border-radius: 14px; cursor: pointer; }
 .av3-opt.on { border-color: #2563eb; }
 .av3-all { display: flex; flex-wrap: wrap; justify-content: center; }
 .av3-all figure { margin: 8px; }
+
+/* v2.6.3 학생 대기실(lobby) 아바타 선택 패널 */
+.stu-lobby-avatar { width: 100%; max-width: 440px; margin: 6px auto 2px; }
+.stu-lobby-avatar[data-avatar-choose="off"] { text-align: center; }
+.av3-animal-chips { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; width: 100%; }
+.av3-animal-chips .av-group-chip { flex: 1 1 auto; min-width: 74px; padding: 5px 8px; }
+.av3-options { display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; }
+.av3-options .av3-opt { padding: 2px; }
+.av3-options .av3-opt.on { background: var(--primary-soft); }
+.av3-lobby-off { margin: 0; text-align: center; }
 
 /* v2.6.0 똥피하기 */
 .dd-me.left > :not(.dd-hats) { transform: scaleX(-1); }

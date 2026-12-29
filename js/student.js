@@ -62,25 +62,18 @@ function renderStudentJoin(pinPrefill, namePrefill) {
     '<input class="input pin-input" id="stu-pin" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="4자리 번호" value="' + esc(pinPrefill || '') + '" required></label>' +
     '<label class="field"><span>닉네임 (이름 또는 번호)</span>' +
     '<input class="input" id="stu-name" maxlength="12" placeholder="예: 지우, 12번 민준" value="' + esc(namePrefill || '') + '" required></label>' +
-    '<div id="stu-avatar-panel" class="avatar-panel" hidden></div>' +
+    // v2.6.3: 입장 전 화면은 PIN·닉네임만 — 아바타 선택 패널은 입장 후 대기실(lobby)로 옮겼어요
     '<button class="btn primary xl block" type="submit" id="btn-join">입장하기 →</button>' +
     '</form>' +
     '</div></div>';
   const form = $('#stu-join-form');
   if (form) form.addEventListener('submit', function (e) { e.preventDefault(); joinStudent(); });
-  // v1.8: PIN을 입력하면 방의 '아바타 직접 고르기 ON/OFF'를 미리 확인해서 아바타 선택 화면을 보여 줘요
-  S.joinRoom = null; S.avatarChooseKnown = false; S.joinAvatarChoose = false;
-  if (!S.avatarDraft) S.avatarDraft = loadSavedAvatar() || randomPlayerAvatar();
-  const pinInput = $('#stu-pin');
-  if (pinInput) pinInput.addEventListener('input', scheduleJoinRoomProbe);
-  updateJoinAvatarPanel();
-  if (pinPrefill && /^\d{4,6}$/.test(String(pinPrefill))) scheduleJoinRoomProbe();
   if (pinPrefill && namePrefill) { const b = $('#btn-join'); if (b) b.focus(); }
   else if (pinPrefill) { const n = $('#stu-name'); if (n) n.focus(); }
   else { const p = $('#stu-pin'); if (p) p.focus(); }
 }
 
-/* ── v1.8: 학생 입장 화면 — 조합형 인형 아바타 고르기 ── */
+/* ── v1.8: 저장된 아바타 (localStorage) ── */
 function loadSavedAvatar() {
   const raw = readJson(localStorage.getItem(AVATAR_STORE_KEY));
   if (!raw) return null;
@@ -90,187 +83,42 @@ function loadSavedAvatar() {
 function saveAvatarLocal(av) {
   try { localStorage.setItem(AVATAR_STORE_KEY, JSON.stringify(av)); } catch (e) {}
 }
-let joinPinTimer = null;
-function scheduleJoinRoomProbe() {
-  const pinEl = $('#stu-pin');
-  if (!pinEl) return;
-  const pin = String(pinEl.value || '').replace(/\D/g, '');
-  clearTimeout(joinPinTimer);
-  if (!/^\d{4,6}$/.test(pin)) {
-    S.joinRoom = null; S.avatarChooseKnown = false; S.joinAvatarChoose = false;
-    updateJoinAvatarPanel();
-    return;
-  }
-  joinPinTimer = setTimeout(function () {
-    Promise.resolve(adapterReady).then(function () { return adapter.get(pin); }).then(function (room) {
-      if (S.phase !== 'join') return;
-      const cur = String((($('#stu-pin') || {}).value) || '').replace(/\D/g, '');
-      if (cur !== pin) return;
-      S.joinRoom = room || null;
-      S.avatarChooseKnown = !!(room && room.meta);
-      S.joinAvatarChoose = !!(room && room.meta && room.meta.avatarChoose === true);
-      updateJoinAvatarPanel();
-    }).catch(function () {});
-  }, 220);
-}
-function updateJoinAvatarPanel() {
-  const panel = $('#stu-avatar-panel');
-  if (!panel) return;
-  // v2.4.0: 입장 화면에는 항상 「👦 남자 · 👧 여자 · 🐾 동물」 3칩(그룹 안 랜덤)을 보여 주고,
-  // 교사가 '아바타 직접 고르기 ON' 일 때만 캐릭터·악세서리·코스튬 꾸미기까지 펼쳐요.
-  const show = S.phase === 'join';
-  panel.hidden = !show;
-  panel.dataset.avatarChoose = S.joinAvatarChoose === true ? 'on' : 'off';
-  if (show) renderJoinAvatarPanel();
-  else panel.innerHTML = '';
-}
-/* ── v2.4.0: 학생 입장 화면 — 3칩 그룹 + 랜덤 + 꾸미기(캐릭터 80 · 악세서리 80 · 코스튬 80) ── */
-let joinAccCat = 'all';
-function joinAvatarGroupOf(mod, av) {
-  if (!mod || !mod.isV2(av)) return '';
-  return mod.groupOfChar(mod.v2Parts(av).char);
-}
-function renderJoinAvatarPanel() {
-  const panel = $('#stu-avatar-panel');
-  if (!panel) return;
+
+/* ── v2.6.3: 학생 대기실(lobby) 아바타 — 입장 전 화면(PIN·닉네임)에서는 숨기고, 입장 후 대기실에서 골라요 ──
+   · 입장하면 기본 랜덤 v3 동물 아바타가 자동 배정돼요.
+   · meta.avatarChoose === true  → 대기실에서 동물 5종 칩 + 5종 선택 버튼 + 🎲 다시 뽑기 (바꿀 때마다 Firebase 저장)
+   · meta.avatarChoose === false → 배정된 아바타와 이름만 표시(선택 버튼 숨김)
+   · meta.state !== 'lobby'      → 패널이 사라지고 잠겨요 (퀴즈 시작 후)
+   실제 패널 HTML·클릭·저장은 js/avatar-v3.js 의 stuLobbyAvatarHTML / onAvatarBuilderClick 이 담당해요. */
+function studentLobbyAvatarHTML(room) {
+  const meta = (room && room.meta) || {};
+  const me = (room.players && room.players[S.playerId]) || {};
+  const chooseOn = meta.state === 'lobby' && meta.avatarChoose === true;
+  const av = normalizePlayerAvatar(S.avatar || me.avatar || '') || randomPlayerAvatar();
+  if (av) { S.avatar = av; S.avatarDraft = av; }
+  if (typeof window.stuLobbyAvatarHTML === 'function') return window.stuLobbyAvatarHTML(av, chooseOn);
   const mod = AV();
-  if (!mod) { panel.hidden = true; return; }
-  if (!S.avatarDraft) S.avatarDraft = loadSavedAvatar() || mod.randomAvatar();
-  let av = mod.normalizeAvatar(S.avatarDraft);
-  if (!mod.isV2(av)) av = mod.randomAvatar(); // 옛 v1 저장값은 새 80종 아바타로 새로 시작
-  S.avatarDraft = av;
-  const p = mod.v2Parts(av);
-  const group = mod.groupOfChar(p.char);
-  const decorate = S.joinAvatarChoose === true;
-
-  let groups = '';
-  for (let i = 0; i < mod.groups.length; i++) {
-    const g = mod.groups[i];
-    const on = group === g.id;
-    groups += '<button type="button" class="av-group-chip' + (on ? ' on' : '') + '" data-av-group="' + esc(g.id) + '" aria-pressed="' + (on ? 'true' : 'false') + '" title="' + esc(g.name) + ' 무리에서 랜덤 뽑기">' +
-      '<span class="av-group-ico" aria-hidden="true">' + esc(g.icon) + '</span><span class="av-group-txt"><b>' + esc(g.name) + '</b><small>' + g.chars.length + '종</small></span></button>';
-  }
-
-  let decorateHtml = '';
-  if (decorate) {
-    let chars = '';
-    const list = mod.charsOfGroup(group);
-    for (let i = 0; i < list.length; i++) {
-      const cid = list[i];
-      const c = mod.manifest.char[cid];
-      if (!c) continue;
-      const on = cid === p.char;
-      chars += '<button type="button" class="av-pick av-pick-char' + (on ? ' on' : '') + '" data-av-char="' + esc(cid) + '" aria-pressed="' + (on ? 'true' : 'false') + '" title="' + esc(c.name) + '" aria-label="' + esc(c.name) + '">' +
-        '<span class="av-pick-av">' + mod.html(mod.v2Build(cid, '', ''), { size: 46 }) + '</span></button>';
-    }
-
-    let cats = '<button type="button" class="av-cat' + (joinAccCat === 'all' ? ' on' : '') + '" data-av-acccat="all">전체</button>';
-    for (let i = 0; i < mod.categories.length; i++) {
-      const k = mod.categories[i];
-      cats += '<button type="button" class="av-cat' + (joinAccCat === k.id ? ' on' : '') + '" data-av-acccat="' + esc(k.id) + '">' + esc(k.name) + '</button>';
-    }
-    let accs = '<button type="button" class="av-pick av-pick-none' + (!p.acc ? ' on' : '') + '" data-av-acc="none" aria-pressed="' + (!p.acc ? 'true' : 'false') + '" title="악세서리 없음"><span class="av-pick-none-ico" aria-hidden="true">🚫</span><span class="av-pick-name">없음</span></button>';
-    for (let i = 0; i < mod.allAccs.length; i++) {
-      const aid = mod.allAccs[i];
-      const a = mod.manifest.acc[aid];
-      if (!a) continue;
-      if (joinAccCat !== 'all' && a.category !== joinAccCat) continue;
-      const on = p.acc === aid;
-      accs += '<button type="button" class="av-pick' + (on ? ' on' : '') + '" data-av-acc="' + esc(aid) + '" aria-pressed="' + (on ? 'true' : 'false') + '" title="' + esc(a.name) + '">' +
-        '<img class="av-pick-img" src="' + esc(mod.assetUrl('acc', aid)) + '" alt="" loading="lazy" draggable="false"><span class="av-pick-name">' + esc(a.name) + '</span></button>';
-    }
-
-    let cos = '<button type="button" class="av-pick av-pick-none' + (!p.cos ? ' on' : '') + '" data-av-cos="none" aria-pressed="' + (!p.cos ? 'true' : 'false') + '" title="기본 옷 착용"><span class="av-pick-none-ico" aria-hidden="true">👕</span><span class="av-pick-name">없음</span></button>';
-    for (let i = 0; i < mod.allCostumes.length; i++) {
-      const cid2 = mod.allCostumes[i];
-      const c2 = mod.manifest.costume[cid2];
-      if (!c2) continue;
-      const on = p.cos === cid2;
-      cos += '<button type="button" class="av-pick' + (on ? ' on' : '') + '" data-av-cos="' + esc(cid2) + '" aria-pressed="' + (on ? 'true' : 'false') + '" title="' + esc(c2.name) + '">' +
-        '<img class="av-pick-img" src="' + esc(mod.assetUrl('costume', cid2)) + '" alt="" loading="lazy" draggable="false"><span class="av-pick-name">' + esc(c2.name) + '</span></button>';
-    }
-
-    decorateHtml = '<div class="av-decor">' +
-      '<div class="av-section-label">캐릭터 ' + list.length + '종 <small>(' + ((group === 'boy' ? '남자' : group === 'girl' ? '여자' : '동물')) + ')</small></div>' +
-      '<div class="av-grid av-grid-char" id="av-chars" role="group" aria-label="캐릭터 고르기">' + chars + '</div>' +
-      '<div class="av-section-label">악세서리 80종</div>' +
-      '<div class="av-cats" id="av-acccats" role="group" aria-label="악세서리 분류">' + cats + '</div>' +
-      '<div class="av-grid av-grid-item" id="av-accs" role="group" aria-label="악세서리 고르기">' + accs + '</div>' +
-      '<div class="av-section-label">코스튬 80종 <small>(기본 옷 위에 덧입혀요)</small></div>' +
-      '<div class="av-grid av-grid-item" id="av-coss" role="group" aria-label="코스튬 고르기">' + cos + '</div>' +
-      '</div>';
-  }
-
-  const tf = decorate
-    ? '<p class="helper">캐릭터 80 × 악세서리 81 × 코스튬 81 = <b>524,880</b>가지 조합! 기본은 <b>기본 옷 착용</b>이에요. 안 고르고 그냥 입장해도 고른 그룹 안에서 랜덤으로 정해져요.</p>'
-    : '<p class="helper">칩을 누르면 그 무리(남자·여자·동물) 안에서 랜덤으로 뽑아요. 그냥 입장해도 랜덤으로 정해져요.</p>';
-  panel.innerHTML = '<div class="av-build-head"><b>🧸 내 아바타</b>' +
-    '<button type="button" class="btn primary sm" id="av-random">🎲 다시 뽑기</button></div>' +
-    '<div class="av-build-body">' +
-    '<div class="av-preview" id="av-preview">' + mod.html(av, { size: 84 }) + '<span class="av-preview-name" id="av-preview-name">' + esc(mod.displayName(av)) + '</span></div>' +
-    '<div class="av-parts">' +
-    '<div class="av-group-chips" id="av-groups" role="group" aria-label="아바타 그룹 고르기">' + groups + '</div>' +
-    tf +
-    '</div>' +
-    '</div>' + decorateHtml;
+  return '<div class="av3-pick">' + (mod && av ? mod.html(av, { size: 120 }) : '') +
+    '<b>' + esc(mod && av ? mod.displayName(av) : '') + '</b>' +
+    (chooseOn ? '<p class="helper av3-lobby-off">' + (window.quizkizAvatarV3Failed ? '아바타 선택을 불러오지 못했어요' : '아바타 선택을 불러오는 중…') + '</p>' : '<p class="helper av3-lobby-off">아바타는 랜덤으로 정해졌어요</p>') +
+    '</div>';
 }
+function refreshStudentLobbyAvatar() {
+  const box = $('#stu-lobby-avatar');
+  const room = S.room;
+  if (!box || !room || !room.meta || room.meta.state !== 'lobby') return;
+  box.dataset.avatarChoose = room.meta.avatarChoose === true ? 'on' : 'off';
+  box.innerHTML = studentLobbyAvatarHTML(room);
+}
+// v2.6.3: 입장 전 화면에는 아바타 선택 패널이 없어요 — 클릭 처리는 js/avatar-v3.js 가 대기실 패널에서만 반응해요
 function onAvatarBuilderClick(e) {
-  const root = e.target.closest('#stu-avatar-panel');
-  if (!root) return false;
-  const mod = AV();
-  if (!mod) return true;
-  const cur = mod.normalizeAvatar(S.avatarDraft || mod.randomAvatar());
-  const p = mod.isV2(cur) ? mod.v2Parts(cur) : { char: mod.randomCharId(), cos: '', acc: '' };
-  const group = mod.groupOfChar(p.char);
-  if (e.target.closest('#av-random')) {
-    S.avatarDraft = (S.joinAvatarChoose === true) ? mod.randomFullAvatar(null, group) : mod.randomAvatar(null, group);
-    renderJoinAvatarPanel();
-    audio.sfx('pop');
-    return true;
-  }
-  const gBtn = e.target.closest('[data-av-group]');
-  if (gBtn) {
-    const g = gBtn.dataset.avGroup;
-    S.avatarDraft = mod.v2Build(mod.randomCharId(g), p.cos, p.acc);
-    renderJoinAvatarPanel();
-    audio.sfx('pop');
-    return true;
-  }
-  const cBtn = e.target.closest('[data-av-char]');
-  if (cBtn) {
-    S.avatarDraft = mod.v2Build(cBtn.dataset.avChar, p.cos, p.acc);
-    renderJoinAvatarPanel();
-    audio.sfx('pop');
-    return true;
-  }
-  const aBtn = e.target.closest('[data-av-acc]');
-  if (aBtn) {
-    const v = aBtn.dataset.avAcc;
-    S.avatarDraft = mod.v2Build(p.char, p.cos, v === 'none' ? '' : v);
-    renderJoinAvatarPanel();
-    audio.sfx('pop');
-    return true;
-  }
-  const bBtn = e.target.closest('[data-av-cos]');
-  if (bBtn) {
-    const v = bBtn.dataset.avCos;
-    S.avatarDraft = mod.v2Build(p.char, v === 'none' ? '' : v, p.acc);
-    renderJoinAvatarPanel();
-    audio.sfx('pop');
-    return true;
-  }
-  const catBtn = e.target.closest('[data-av-acccat]');
-  if (catBtn) {
-    joinAccCat = catBtn.dataset.avAcccat || 'all';
-    renderJoinAvatarPanel();
-    audio.sfx('pop');
-    return true;
-  }
-  return true;
+  return false;
 }
 
 async function joinStudent() {
   await adapterReady;
+  // v2.6.3: 입장 시 기본 랜덤 v3 동물 아바타가 배정되도록 manifest 준비를 기다려요 (못 읽으면 v2 폴백)
+  if (window.quizkizAvatarV3) { try { await window.quizkizAvatarV3; } catch (e) {} }
   const pinEl = $('#stu-pin'), nameEl = $('#stu-name');
   if (!pinEl || !nameEl) return;
   const pin = String(pinEl.value || '').replace(/\D/g, '');
@@ -288,19 +136,15 @@ async function joinStudent() {
   let pid = null;
   const saved = readJson(sessionStorage.getItem(STUDENT_SESSION_KEY));
   const players = room.players || {};
-  // v1.8 / v2.4.1: 아바타 — 교사가 '직접 고르기 ON'이면 학생이 입장 화면에서 꾸민 그대로 저장(cos·acc 포함)
-  //   · 같은 방을 다시 들어와도 꾸민 값이 있으면 바로 반영해요(예전엔 저장된 옛 아바타만 보여서 꾸미기가 무시됬어요)
-  //   · 교사가 자동 랜덤(OFF)이면 고른 그룹 안에서 기본 옷 차림으로 랜덤 배정
-  const chooseOn = !!(room.meta && room.meta.avatarChoose === true);
+  // v2.6.3: 입장 전 화면에서는 아바타를 고르지 않아요 — 입장할 때 기본 랜덤 v3 동물 아바타가 자동 배정돼요.
+  //   · 같은 방에 다시 들어온 친구는 저장된 아바타 그대로 유지
+  //   · 대기실에서 바꾸는 것은 js/avatar-v3.js 가 players/<pid>.avatar 로 바로 저장해요
   const avMod = AV();
   let avatar = null;
-  if (chooseOn && S.avatarDraft) {
-    avatar = normalizePlayerAvatar(S.avatarDraft);
-  } else if (saved && saved.pin === pin && saved.playerId && players[saved.playerId] && players[saved.playerId].avatar) {
+  if (saved && saved.pin === pin && saved.playerId && players[saved.playerId] && players[saved.playerId].avatar) {
     avatar = normalizePlayerAvatar(players[saved.playerId].avatar);
   } else {
-    const grp = avMod ? joinAvatarGroupOf(avMod, avMod.normalizeAvatar(S.avatarDraft || avMod.randomAvatar())) : '';
-    avatar = (avMod && avMod.randomAvatar) ? avMod.randomAvatar(null, grp) : randomPlayerAvatar();
+    avatar = (avMod && avMod.randomAvatar) ? avMod.randomAvatar() : randomPlayerAvatar();
   }
   try {
     if (saved && saved.pin === pin && saved.playerId && players[saved.playerId]) {
@@ -313,7 +157,8 @@ async function joinStudent() {
         if (clash) { toast('같은 닉네임이 이미 있어요. 조금 다르게 지어 주세요.'); nameEl.focus(); return; }
         patch.name = name;
       }
-      if (avatar && JSON.stringify(oldAvatar || null) !== JSON.stringify(avatar)) patch.avatar = avatar;
+      // 이미 아바타가 있으면 그대로 유지(대기실에서 고른 값 보존) · 없을 때만 새 랜덤 v3 배정
+      if (!oldAvatar && avatar) patch.avatar = avatar;
       if (Object.keys(patch).length) await adapter.update(pin, 'players/' + pid, patch);
     } else {
       const same = Object.values(players).find(function (p) { return normName(p.name) === normName(name); });
@@ -321,8 +166,8 @@ async function joinStudent() {
       if (same && !resume) { toast('같은 닉네임이 이미 있어요. 뒤에 번호를 붙여 주세요 (예: 지우2).'); nameEl.focus(); return; }
       if (resume) {
         pid = same.id;
-        if (same.avatar && !(chooseOn && S.avatarDraft)) avatar = normalizePlayerAvatar(same.avatar);
-        else if (chooseOn && S.avatarDraft && avatar && JSON.stringify(same.avatar || null) !== JSON.stringify(avatar)) {
+        if (same.avatar) avatar = normalizePlayerAvatar(same.avatar);
+        else if (avatar) {
           try { await adapter.update(pin, 'players/' + pid, { avatar: avatar }); } catch (e) { console.warn(e); }
         }
       } else {
@@ -499,6 +344,7 @@ function onStudentRoom(room) {
   const smode = normalizeTeacherMode(meta.mode);
   const miniKeyNow = meta.miniKey || '';
   const key = st + ':' + qIndex + ':' + (mine ? '1' : '0') + ':' + ansState + ':' + (settings.liveTop5 ? '1' : '0') + ':' + smode
+    + (st === 'lobby' ? (':' + (meta.avatarChoose === true ? '1' : '0')) : '') // v2.6.3: 대기실 아바타 선택 패널 ON/OFF 반영
     + (smode === 'team' ? (':' + (Number(meta.teamSeed) || 0)) : '')
     + (smode === 'race' ? (':' + miniKeyNow + ':' + (meta.miniKind || '') + ':' + (Number(meta.miniSeed) || 0) + ':' + (S.miniDoneKey === miniKeyNow && miniKeyNow ? '1' : '0')) : '');
   if (key !== S.viewKey) {
@@ -635,10 +481,14 @@ function studentWaitingHTML(room) {
   } else if (mode === 'solo') {
     gameNote = '<div class="wait-game" id="stu-wait-game">🔁 반복 모드 — 선생님이 시작하면 각자 자기 속도로 풀고 바로 정답·해설을 확인해요!</div>';
   }
+  // v2.6.3: 대기실 아바타 — meta.avatarChoose ON 이면 동물 25종 선택, OFF 면 배정된 아바타·이름만 표시
+  const lobbyChooseOn = room.meta.state === 'lobby' && room.meta.avatarChoose === true;
+  const avatarPanel = '<div id="stu-lobby-avatar" class="avatar-panel stu-lobby-avatar" data-avatar-choose="' + (lobbyChooseOn ? 'on' : 'off') + '">' + studentLobbyAvatarHTML(room) + '</div>';
   return '<div class="student-wrap"><div class="card waiting-card">' +
     '<div class="wait-emoji" aria-hidden="true">🎉</div>' +
     '<h2>입장 완료!</h2>' +
     '<div class="wait-name">' + esc(S.name) + '</div>' +
+    avatarPanel +
     '<p class="muted" style="font-weight:700">' + esc(quizTitle) + ' · 방 번호 <b>' + esc(room.meta.pin || S.pin) + '</b></p>' +
     gameNote +
     '<div class="waiting-dots" aria-hidden="true"><i></i><i></i><i></i></div>' +
@@ -990,6 +840,9 @@ function patchStudentDynamic(room) {
   if (meta.state === 'lobby') {
     const el = root.querySelector('[data-stu-players]');
     if (el) el.textContent = String(Object.keys(room.players || {}).length);
+    // v2.6.3: 교사가 아바타 선택 ON/OFF 를 바꾸면 대기실 패널을 바로 다시 그려요
+    const box = root.querySelector('#stu-lobby-avatar');
+    if (box && box.dataset.avatarChoose !== (meta.avatarChoose === true ? 'on' : 'off')) refreshStudentLobbyAvatar();
     return;
   }
   // v1.8: 미니게임 중에는 레이스 스트립만 조용히 갱신 (캔버스/레이저 화면은 유지)

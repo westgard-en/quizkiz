@@ -14,7 +14,7 @@
 
 
 /* ───────────────────────── 상수 & 유틸 ───────────────────────── */
-const APP_VERSION = '2.6.2';
+const APP_VERSION = '2.6.3';
 const QUIZ_KEY = 'quizkiz.quiz.v1';
 const LIBRARY_KEY = 'quizkiz.library.v1';
 const LIBRARY_FAV_KEY = 'quizkiz.library.favorites.v1'; // v1.5: ★ 즐겨찾기 (퀴즈 ID 목록)
@@ -56,7 +56,7 @@ const BOTTOM_RATIO = 0.2; // 하위 20% (최소 1명)
 const RACE_V18_ROBOT_SPAN = 62; // 로봇이 0 → 62%까지 추격
 const RACE_V18_SPURT = 14; // 마지막 문제 스퍼트 추가
 
-const DEFAULT_SETTINGS = { shuffleQuestions: false, shuffleOptions: false, bgmLevel: 2, bgmLastLevel: 2, liveTop5: true }; // v1.7: bgmLastLevel = ON/OFF 토글 때 되살릴 볼륨
+const DEFAULT_SETTINGS = { shuffleQuestions: false, shuffleOptions: false, bgmLevel: 2, bgmLastLevel: 2, liveTop5: true, avatarChoose: true }; // v1.7: bgmLastLevel = ON/OFF 토글 때 되살릴 볼륨 · v2.6.3: avatarChoose = 학생 대기실 아바타 직접 선택(기본 ON · localStorage 저장)
 
 // v1.3: 보기 기호를 숫자 1·2·3·4·5로 통일 (색 구분은 유지 → 색약 접근성 + 기기별 크기 균일)
 const CHOICE_STYLES = [
