@@ -33,9 +33,8 @@ const SP_ARROWS = [
    miniSeed % 5 === 0 → 레이저 피하기(4칸) · 나머지 1~4 → 「가시를 피해서」 4가지 모드 중 하나 */
 function raceV19MiniPick(seed) {
   const s = Math.abs(Math.floor(Number(seed) || 0));
-  const r = s % 2; // v2.5.0: 똥피하기 · 가시를 피해서 2종
-  if (r === 0) return { kind: 'laser', mode: 0, duration: LASER_TOTAL_MS };
-  return { kind: 'coin', mode: 1, duration: COIN_RUNNER_MS };
+  const game = QK_GAMES[s % QK_GAMES.length];
+  return { kind: game.kind, mode: game.mode, duration: game.duration() };
 }
 function spikeMiniModeFor(meta) {
   const mm = Number(meta && meta.miniMode);

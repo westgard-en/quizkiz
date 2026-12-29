@@ -841,9 +841,7 @@ function renderStudentMinigame(room) {
     else renderSpikeDone(room, key, S.miniLocal && S.miniLocal.key === key ? S.miniLocal : null);
     return;
   }
-  if (kind === 'laser') { startPoopGame(room, meta, q, qIndex, key); return; }
-  // v1.9: 「가시를 피해서」 4가지 모드 중 하나가 랜덤 등장 · 모든 학생이 바로 플레이 (별도 튜토리얼 없음)
-  startSpikeGame(room, meta, q, qIndex, key);
+  qkGameByKind(kind).start(room, meta, q, qIndex, key);
 }
 // 오답자: 같은 8초 동안 핵심 해설 카드
 function renderStudentMiniExplain(room, meta, q, qIndex, key, remainMs) {

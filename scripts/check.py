@@ -14,7 +14,7 @@ except ImportError:
     if not shutil.which('node'):
         sys.exit('quickjs(pip install quickjs) 또는 node 가 필요해요')
 
-js_files = sorted(glob.glob('*.js') + glob.glob('js/**/*.js', recursive=True))
+js_files = sorted(glob.glob('*.js') + glob.glob('js/**/*.js', recursive=True) + glob.glob('minigames/*.js'))
 for f in js_files:
     if quickjs:
         try:  # 함수로 감싸 실행 없이 구문만 확인
