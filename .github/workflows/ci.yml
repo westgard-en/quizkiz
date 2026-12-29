@@ -1,0 +1,24 @@
+name: check-and-index
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+  pages: write
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install quickjs
+      - run: python3 scripts/check.py
+      - run: python3 scripts/build_index.py
+      - name: 목차가 바뀌면 커밋하고 Pages 다시 빌드
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add -A quizzes/catalog.json quizzes/indexes
+          git diff --cached --quiet && exit 0
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -m "chore: 퀴즈 목차 갱신"
+          git push
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"
