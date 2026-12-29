@@ -56,7 +56,7 @@ function quizQuestionAt(room, qIndex) {
   if (!qs.length) return null;
   const meta = (room && room.meta) || {};
   const i = Number(qIndex) || 0;
-  if (normalizeTeacherMode(meta.mode) === 'race') return qs[((i % qs.length) + qs.length) % qs.length] || null;
+  if (normalizeTeacherMode(meta.mode) === 'race' || normalizeTeacherMode(meta.mode) === 'acorn') return qs[((i % qs.length) + qs.length) % qs.length] || null;
   return qs[i] || null;
 }
 

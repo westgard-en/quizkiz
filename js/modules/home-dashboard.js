@@ -83,7 +83,7 @@
     const cards = order.map(function (id) { return catalogById(id); }).filter(Boolean).map(function (m) { return moduleCardHTML(m); }).join('');
     root.innerHTML =
       '<div class="card dash-quick">' +
-      '<div class="dash-quick-head"><span class="dash-pill">🚀 빠른 시작</span><span class="hint">지금 고른 퀴즈로 수업 형태(수업용 · 퀴즈런 · 혼자 복습)를 고르고 방을 열어요</span></div>' +
+      '<div class="dash-quick-head"><span class="dash-pill">🚀 빠른 시작</span><span class="hint">지금 고른 퀴즈로 수업 형태(수업용 · 퀴즈런 · 숲속 도토리 · 혼자 복습)를 고르고 방을 열어요</span></div>' +
       '<div class="dash-quick-quiz"><b>' + esc2(quiz.title || '제목 없음') + '</b> <span class="muted">· ' + ((quiz.questions || []).length) + '문제</span></div>' +
       '<div class="dash-quick-actions">' +
       '<button type="button" class="btn primary" data-hd-act="start-quiz">▶ 수업 시작 (형태 선택 → 방 열기)</button>' +

@@ -14,7 +14,7 @@
 
 
 /* ───────────────────────── 상수 & 유틸 ───────────────────────── */
-const APP_VERSION = '3.2.3'; // v3.2.3: 🧺 과일가게 주문!(ID-003 · fruit-shop) 추가 — registry.js QK_GAMES 자동 연동(퀴즈런 체크박스 · 오락실 10/30/60초 · 🎮 미니게임 테스트)
+const APP_VERSION = '3.3.0'; // v3.3.0: 🌰 숲속 도토리 대작전(acorn) 신규 모드 · 대기실 이름표 슬림 칩화(퀴즈런 체크박스 · 오락실 10/30/60초 · 🎮 미니게임 테스트)
 const QUIZ_KEY = 'quizkiz.quiz.v1';
 const LIBRARY_KEY = 'quizkiz.library.v1';
 const LIBRARY_FAV_KEY = 'quizkiz.library.favorites.v1'; // v1.5: ★ 즐겨찾기 (퀴즈 ID 목록)
@@ -82,7 +82,7 @@ const SUBJECT_ORDER = ['사회', '과학', '국어', '수학', '영어', '기타
 const SUBJECT_KEYWORDS = ['사회', '과학', '국어', '수학', '영어'];
 
 // v1.5: 게임 모드 (교사 시작 화면에서 선택 · Firebase Spark 안전: 학생 답안당 1 write)
-const TEACHER_MODES = ['class', 'race', 'speed', 'team', 'solo']; // v1.8.4: 스피드 레이스(speed) · 반복 모드(solo) 추가
+const TEACHER_MODES = ['class', 'race', 'acorn', 'speed', 'team', 'solo']; // v3.3.0: 숲속 도토리 대작전(acorn) 추가
 const RACE_FINISH = 100; // 보물섬 도착 지점 (%) · 트랙은 0~100%
 const RACE_BOOSTER_TILES = [30, 60]; // 부스터 타일 위치 (%)
 const RACE_MAX_MOVE = 25; // 한 문제 최대 이동 (%)

@@ -204,7 +204,7 @@ function showScreen(name) {
   document.body.dataset.screen = name;
   // v1.8.4: 학생 화면(실시간 수업 · ?solo= 학생 공유)에서는 상단 BGM·볼륨 컨트롤을 숨겨요 (교사 화면은 그대로)
   document.body.classList.toggle('student-locked', name === 'student' || (name === 'solo' && SO.studentShareMode));
-  if (name !== 'teacher') document.body.classList.remove('rc-board-on');
+  if (name !== 'teacher') { document.body.classList.remove('rc-board-on'); document.body.classList.remove('ac-board-on'); }
   syncEntryChrome();
   window.scrollTo(0, 0);
   if (name !== 'teacher') dismissPresentOverlay();
@@ -417,6 +417,7 @@ function bindGlobalEvents() {
         // v1.8.4: 🔁 반복 모드 방 — 즉시 채점 피드백
         if (isStudentPractice()) { answerPracticeChoice(choice); return; }
         // v2.3.0: 🏃 퀴즈런 개인 자유 속도 — 내 문제에 바로 답하기
+        if (typeof isAcornActive === 'function' && isAcornActive()) { acornSubmitPayload({ choice: choice }); return; }
         if (typeof isRaceFreeActive === 'function' && isRaceFreeActive()) { raceFreeSubmitPayload({ choice: choice }); return; }
         submitStudentAnswer({ choice: choice }); return;
       }

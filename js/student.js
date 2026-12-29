@@ -210,6 +210,7 @@ function leaveStudent(removeFromLobby) {
   stopStudentMiniGames();
   stopStudentPracticeTimer();
   if (typeof stopStudentRaceFree === 'function') stopStudentRaceFree();
+  if (typeof stopStudentAcorn === 'function') stopStudentAcorn();
   S.practice = null;
   if (S.unsub) { try { S.unsub(); } catch (e) {} S.unsub = null; }
   if (removeFromLobby && S.pin && S.playerId) {
@@ -330,6 +331,9 @@ function onStudentRoom(room) {
   }
   S.room = room;
   syncRoomPinBar();
+  // v3.3.0: 🌰 숲속 도토리 대작전(acorn) — 전용 학생 흐름
+  if (typeof isAcornRoom === 'function' && isAcornRoom(room)) { handleStudentAcorn(room); return; }
+  if (S.acorn && typeof acornTeardown === 'function') { acornTeardown(); S.viewKey = ''; }
   // v1.8.4: 🔁 반복 모드 방(mode: 'solo') — 학생마다 자기 속도로 풀고 바로 정답·해설을 보는 전용 흐름
   if (room.meta && room.meta.state === 'practice') { handleStudentPracticeRoom(room); return; }
   // v2.3.0: 🏃 퀴즈런 — 개인 자유 속도(전원 대기 없음) + 개인 미니게임 + 적응형 난이도
@@ -480,6 +484,8 @@ function studentWaitingHTML(room) {
     gameNote = '<div class="wait-game" id="stu-wait-game">🏴‍☠️ 스피드 레이스 모드 — 정답을 맞히면 보물섬 트랙을 앞으로!</div>';
   } else if (mode === 'solo') {
     gameNote = '<div class="wait-game" id="stu-wait-game">🔁 반복 모드 — 선생님이 시작하면 각자 자기 속도로 풀고 바로 정답·해설을 확인해요!</div>';
+  } else if (mode === 'acorn') {
+    gameNote = '<div class="wait-game" id="stu-wait-game">🌰 숲속 도토리 대작전 — 정답마다 도토리 주머니 3개! 바구니를 지키고 비밀 굴에 숨겨요!</div>';
   }
   // v2.6.3: 대기실 아바타 — meta.avatarChoose ON 이면 동물 55종 선택, OFF 면 배정된 아바타·이름만 표시
   const lobbyChooseOn = room.meta.state === 'lobby' && room.meta.avatarChoose === true;
@@ -794,12 +800,15 @@ function studentFinalHTML(room) {
   const scorable = qs.filter(isScorable).length || total;
   const medals = ['🥇', '🥈', '🥉'];
   const emoji = myIdx === 0 ? '🥇' : myIdx === 1 ? '🥈' : myIdx === 2 ? '🥉' : '🏅';
-  const top3 = ranking.slice(0, 3).map(function (r, i) {
-    return '<li class="' + (i === 0 ? 'first' : '') + '"><span aria-hidden="true">' + medals[i] + '</span>' +
-      '<span class="t3-name">' + esc(r.name) + '</span><span class="t3-score">' + fmtNum(r.score) + '점</span></li>';
-  }).join('');
   // v1.5: 게임 모드 개인 최종 화면 (팀 결과 · 레이스 결과)
   const fmode = normalizeTeacherMode(room.meta.mode);
+  const acornMode = fmode === 'acorn';
+  const acMe = acornMode ? acornStateOf(room, S.playerId) : null;
+  const scoreUnit = acornMode ? ' 도토리' : '점';
+  const top3 = ranking.slice(0, 3).map(function (r, i) {
+    return '<li class="' + (i === 0 ? 'first' : '') + '"><span aria-hidden="true">' + medals[i] + '</span>' +
+      '<span class="t3-name">' + esc(r.name) + '</span><span class="t3-score">' + fmtNum(r.score) + scoreUnit + '</span></li>';
+  }).join('');
   let gameResult = '';
   if (fmode === 'team') {
     const st = computeTeamState(room);
@@ -831,13 +840,26 @@ function studentFinalHTML(room) {
       awHtml +
       (meR ? '<div class="stu-team-line">내 거리 <b>' + meR.pos + '%</b> · 점수 <b>' + fmtNum(meR.score || 0) + '점</b> · 정답 <b>' + meR.correct + '</b>개 · 🪙 ' + meR.coins + '개' + (meR.laserDodged ? ' · ⚡ ' + meR.laserDodged + '회피' : '') + '</div>' : '') +
       '</div>';
+  } else if (acornMode) {
+    // v3.3.0: 🌰 숲속 도토리 대작전 — 최종 점수 = 🌰 바구니 + 🔒 비밀 굴
+    const rowsA = acornRankRows(room);
+    const idxA = acornRankIndex(rowsA, S.playerId);
+    const myA = idxA >= 0 ? rowsA[idxA] : { total: 0, basket: 0, safe: 0, correct: 0 };
+    const topA = rowsA.slice(0, 3);
+    gameResult = '<div class="card stu-acorn-result" id="stu-acorn-result">' +
+      '<div class="card-label">🌰 숲속 도토리 대작전 결과</div>' +
+      '<ol class="stu-race-top ac-final-top">' + (topA.map(function (r, i) {
+        return '<li class="' + (i === 0 ? 'first' : '') + '"><span aria-hidden="true">' + medals[i] + '</span> ' + esc(r.name) + ' <b>' + fmtNum(r.total) + '</b> 도토리</li>';
+      }).join('') || '<li>참가자가 없어요</li>') + '</ol>' +
+      '<div class="stu-team-line ac-final-line">🌰 바구니 <b>' + fmtNum(myA.basket) + '</b> · 🔒 비밀 굴 <b>' + fmtNum(myA.safe) + '</b> · 합계 <b data-ac-final-total>' + fmtNum(myA.total) + '</b> 도토리' + (idxA >= 0 ? ' · 정답 <b>' + fmtNum(myA.correct) + '</b>개' : '') + '</div>' +
+      '</div>';
   }
   return '<div class="student-stage">' +
     '<div class="final-hero">' +
     '<div class="final-emoji" aria-hidden="true">' + emoji + '</div>' +
     '<div class="final-title">수고했어요, ' + esc(S.name) + '님!</div>' +
     '<div class="final-rank">' + (myIdx >= 0 ? (myIdx + 1) + '위' : '순위 없음') + ' <span>/ ' + ranking.length + '명</span></div>' +
-    '<div class="final-score">' + fmtNum(me.score || 0) + '점 · ' + (me.correctCount || 0) + '/' + scorable + ' 정답</div>' +
+    '<div class="final-score">' + fmtNum(acornMode ? (acMe.basket + acMe.safe) : (me.score || 0)) + scoreUnit + ' · ' + (acornMode ? acMe.correct : (me.correctCount || 0)) + '/' + scorable + ' 정답</div>' +
     '</div>' +
     gameResult +
     '<div class="card top3-card"><h3>🏆 오늘의 1·2·3등</h3><ol class="top3-list">' + (top3 || '<li>참가자가 없어요</li>') + '</ol></div>' +
@@ -904,6 +926,7 @@ function getStudentDraft(qIndex, q) {
 function refreshStudentAnswerArea() {
   const root = $('#student-root');
   if (!root) return;
+  if (typeof isAcornActive === 'function' && isAcornActive()) { acornRefreshAnswerArea(); return; }
   if (typeof isRaceFreeActive === 'function' && isRaceFreeActive()) { raceFreeRefreshAnswerArea(); return; }
   const room = S.room;
   if (!room || !room.meta || room.meta.state !== 'question') return;
@@ -957,12 +980,14 @@ function buildAnswerPayload(q, d, root) {
 
 // v2.3.0: 지금 답해야 하는 내 문제 번호 (개인 자유 속도면 내 qIdx, 아니면 방의 qIndex)
 function studentActiveQIndex() {
+  if (typeof isAcornActive === 'function' && isAcornActive()) return S.acorn.qn;
   if (typeof isRaceFreeActive === 'function' && isRaceFreeActive()) return S.raceFree.qIdx;
   return (S.room && S.room.meta) ? S.room.meta.qIndex : 0;
 }
 
 function handleAnswerSubmit(scope) {
   if (scope === 'student') {
+    if (typeof isAcornActive === 'function' && isAcornActive()) { acornHandleSubmit(); return; }
     if (typeof isRaceFreeActive === 'function' && isRaceFreeActive()) { raceFreeHandleSubmit(); return; }
     const room = S.room;
     if (!room || !room.meta || room.meta.state !== 'question') return;
@@ -1018,6 +1043,11 @@ function handleAnswerAreaClick(e) {
     const item = leftEl || rightEl;
     if (item.disabled || item.getAttribute('disabled') !== null) return true;
     if (studentRoot) {
+      // v3.3.0: 🌰 도토리 대작전 — 선잇기 선택
+      if (typeof isAcornActive === 'function' && isAcornActive()) {
+        acornMatchClick(leftEl ? Number(leftEl.dataset.leftIndex) : null, rightEl ? Number(rightEl.dataset.rightIndex) : null);
+        return true;
+      }
       // v2.3.0: 🏃 퀴즈런 개인 자유 속도 — 선잇기 선택
       if (typeof isRaceFreeActive === 'function' && isRaceFreeActive()) {
         raceFreeMatchClick(leftEl ? Number(leftEl.dataset.leftIndex) : null, rightEl ? Number(rightEl.dataset.rightIndex) : null);
@@ -1059,6 +1089,8 @@ function handleAnswerAreaClick(e) {
     if (orderEl.disabled || orderEl.getAttribute('disabled') !== null) return true;
     const idx = Number(orderEl.dataset.itemIndex);
     if (studentRoot) {
+      // v3.3.0: 🌰 도토리 대작전 — 순서형 선택
+      if (typeof isAcornActive === 'function' && isAcornActive()) { acornOrderClick(idx); return true; }
       // v2.3.0: 🏃 퀴즈런 개인 자유 속도 — 순서형 선택
       if (typeof isRaceFreeActive === 'function' && isRaceFreeActive()) { raceFreeOrderClick(idx); return true; }
       // v1.8.4: 🔁 반복 모드 방 — 순서형 선택

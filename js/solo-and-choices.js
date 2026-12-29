@@ -342,16 +342,19 @@ function expAnswerCardHTML(q, styles) {
 
 function computeRanking(players) {
   const arr = Object.values(players || {}).map(function (p) {
+    // v3.3.0: 🌰 도토리 모드 — acorn{basket,safe}가 있으면 최종 점수 = 바구니 + 비밀 굴
+    const hasAcorn = !!(p.acorn && typeof p.acorn === 'object');
+    const acornSum = hasAcorn ? ((Number(p.acorn.basket) || 0) + (Number(p.acorn.safe) || 0)) : 0;
     return {
       id: p.id || '',
       name: p.name || '이름 없음',
-      score: Math.max(Number(p.score) || 0, Number(p.bestScore) || 0),
-      correctCount: Number(p.correctCount) || 0,
+      score: hasAcorn ? Math.max(acornSum, Number(p.score) || 0) : Math.max(Number(p.score) || 0, Number(p.bestScore) || 0),
+      correctCount: hasAcorn ? (Number(p.acorn.correct) || 0) : (Number(p.correctCount) || 0),
       joinedAt: Number(p.joinedAt) || 0,
     };
   });
   arr.sort(function (a, b) {
-    return (b.score - a.score) || (b.correctCount - a.correctCount) || a.name.localeCompare(b.name, 'ko');
+    return (b.score - a.score) || (b.correctCount - a.correctCount) || (a.joinedAt - b.joinedAt) || a.name.localeCompare(b.name, 'ko');
   });
   return arr;
 }
@@ -359,11 +362,12 @@ function computeRanking(players) {
 /* ═════════════════════════ v1.5: 게임 모드 공통 도우미 ═════════════════════════ */
 // 교사 시작 화면 모드: 'class'(수업용 · 기본) | 'race'(스피드 레이스) | 'team'(팀 파워업)
 function normalizeTeacherMode(mode) {
-  return (mode === 'race' || mode === 'speed' || mode === 'team' || mode === 'solo') ? mode : 'class';
+  return (mode === 'race' || mode === 'acorn' || mode === 'speed' || mode === 'team' || mode === 'solo') ? mode : 'class';
 }
 function teacherModeLabel(mode) {
   const m = normalizeTeacherMode(mode);
   if (m === 'race') return '🤖 로봇탈출 레이스';
+  if (m === 'acorn') return '🌰 숲속 도토리 대작전';
   if (m === 'speed') return '🏴‍☠️ 스피드 레이스';
   if (m === 'team') return '⚡ 팀 파워업';
   if (m === 'solo') return '🔁 반복 모드';
