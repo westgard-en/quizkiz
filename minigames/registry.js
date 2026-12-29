@@ -1,36 +1,333 @@
 'use strict';
-/* 미니게임 등록부: 본수업과 🧪 테스트 창이 같이 읽어요. 새 게임은 여기에 한 번만 등록해요.
-   kind/mode = 저장·채점 형식('laser' | 'coin'), start(room, meta, q, qIndex, key) */
-const QK_GAMES = [
-  { id: 'poop', kind: 'laser', mode: 0, emoji: '💩', name: '똥피하기', sub: '방향키로 똥을 피해요!', duration: function () { return LASER_TOTAL_MS; },
-    start: function (room, meta, q, qIndex, key) { startPoopGame(room, meta, q, qIndex, key); } },
-  { id: 'dash', kind: 'coin', mode: 1, emoji: '🌵', name: '가시를 피해서', sub: '가시를 점프로 피하세요!', duration: function () { return COIN_RUNNER_MS; },
-    start: function (room, meta, q, qIndex, key) { startSpikeGame(room, meta, q, qIndex, key); } },
-];
-function qkGame(id) { return QK_GAMES.find(function (x) { return x.id === id; }) || QK_GAMES[0]; }
-function qkGameByKind(kind) { return qkGame(kind === 'laser' ? 'poop' : 'dash'); }
+/* ═══════════════════════════════════════════════════════════════════
+   Quizkiz v3.2.0 · minigames/registry.js — 미니게임 등록부 (단일 소스)
+   ───────────────────────────────────────────────────────────────────
+   퀴즈런 · 공유 오락실(?game=arcade) · 🎮 미니게임 테스트 창이 모두 이 목록 하나를 읽어요.
+   새 미니게임은 아래 QK_GAMES 배열에 항목 하나만 추가하면:
+     · 🏃 퀴즈런 ⚙️ 수업 설정의 「포함할 미니게임」 체크박스
+     · 퀴즈런 개인 미니게임 랜덤 로테이션
+     · 공유 오락실 선택 카드(?game=arcade)
+   에 자동으로 반영돼요.
 
-/* 🧪 테스트 창 전용 미니게임 (v3.1.1 — 퀴즈런 랜덤 로테이션 QK_GAMES 에는 넣지 않아요)
-   계약: start(container, { durationMs, onFinish(score, stats) }) → { stop(), destroy(), getState() }
-   window.LinePangGame 은 minigames/line-pang.js (defer 로 이 파일 다음에 로드) — 호출할 때 읽어요.
-   v3.1.2 추가: retro-stopwatch(ID-002) — 계약 start(container, { targetMs, onFinish(result) }) → { stop(), destroy(), getState() } */
-const QK_TEST_GAMES = [
-  { id: 'line-pang', emoji: '🍪', name: '한 줄 팡!', sub: '빈칸에 딱 맞는 조각을 1탭으로!', durationMs: 10000,
-    start: function (container, options) {
-      if (typeof window === 'undefined' || !window.LinePangGame || typeof window.LinePangGame.start !== 'function') {
-        if (typeof console !== 'undefined') console.warn('[registry] window.LinePangGame 이 없어요 — minigames/line-pang.js 로드 확인');
-        return null;
-      }
-      return window.LinePangGame.start(container, options);
-    } },
-  { id: 'retro-stopwatch', emoji: '⏱️', name: '스톱워치 타이밍!', sub: '숫자가 사라진 뒤 감으로 목표 시간을 맞춰요!',
-    start: function (container, options) {
-      if (typeof window === 'undefined' || !window.RetroStopwatchGame || typeof window.RetroStopwatchGame.start !== 'function') {
-        if (typeof console !== 'undefined') console.warn('[registry] window.RetroStopwatchGame 이 없어요 — minigames/retro-stopwatch.js 로드 확인');
-        return null;
-      }
-      return window.RetroStopwatchGame.start(container, options);
-    } },
+   항목 필드
+     id, emoji, name, sub   — 표시 이름
+     miniKind               — 방 meta.miniKind 값. 옛 저장 방 호환을 위해 똥피하기='laser', 가시를 피해서='coin' 유지
+     scoreKind              — mini/{key}/{pid} 저장 문자열의 의미
+                              'laser' = l|회피|맞음|방어막|at|이름 (똥피하기)
+                              'coin'  = c|코인|스턴|2배|at|이름 (가시를 피해서)
+                              'line'  = c|줄|0|0|at|이름 (한 줄 팡! — 기존 c| 문자열 형식 재사용)
+                              'stopwatch' = c|등급(0~2)|실패|0|at|이름 (스톱워치 — 기존 c| 형식 재사용)
+                              ※ 저장 문자열은 모두 기존 Firebase 규칙(c|·l|)을 그대로 통과해요. 규칙 수정 불필요.
+     keyPrefix              — mini/{prefix}{q}/{pid} 키 첫 글자 (l·c·p·t). 옛 기록의 l·c 도 그대로 읽어요.
+     mode                   — 옛 mode 값 (똥피하기 0 · 가시 1) — 메타 호환용
+     quizrunMs / soloMs     — 퀴즈런 개인 미니게임 길이 / 오락실 기본 길이(ms)
+     boostTier(result) → 0|1|2 — 3등급 거리 부스터: 0=+0% · 1=+3% · 2=+6%
+     boostDesc              — 사람이 읽는 등급 기준
+     startRoom(room, meta, q, qIndex, key, opts) — 방(퀴즈런)에서 실행 → mini/{key}/{pid} 저장 → 완료 화면
+     startSolo(container, opts)                   — 테스트 창·컨테이너형 게임 실행(한 줄 팡!·스톱워치)
+   ───────────────────────────────────────────────────────────────────
+   ※ v3.1.x 의 'laser'(4칸 레이저 피하기) 게임은 v3.1.0 에서 없어졌어요. 지금 miniKind 'laser' 는
+     «똥피하기» 를 뜻해요(옛 방 meta 호환). '4칸 레이저' 와 헷갈리지 않게 keyPrefix 'l' 은 똥피하기 전용이고,
+     새 게임은 모두 scoreKind 'coin' 계열(c| 문자열) + 새 keyPrefix(p·t)를 써요.
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* ── 3등급 거리 부스터 (전 미니게임 공통) ───────────────────────────── */
+const QK_BOOST_PCT = [0, 3, 6];    // 0등급 +0% · 1등급 +3% · 2등급 +6%
+const QK_BOOST_M = [0, 30, 60];    // 퀴즈런 거리 환산: 1% = 10m → +0m / +30m / +60m
+const QK_BOOST_MAX_TIER = 2;       // 한 판 최대 +6% 캡
+const QK_QUIZRUN_GAMES_KEY = 'quizkiz.quizrun.games.v1'; // 포함할 미니게임 영구 저장 (disabled 목록)
+
+function qkClampTier(t) {
+  const n = Math.round(Number(t) || 0);
+  return n < 0 ? 0 : (n > QK_BOOST_MAX_TIER ? QK_BOOST_MAX_TIER : n);
+}
+function qkBoostPct(tier) { return QK_BOOST_PCT[qkClampTier(tier)]; }
+function qkBoostM(tier) { return QK_BOOST_M[qkClampTier(tier)]; }
+function qkBoostLabel(tier) {
+  const t = qkClampTier(tier);
+  return '+' + QK_BOOST_PCT[t] + '% (+' + QK_BOOST_M[t] + 'm)';
+}
+function qkBoostText(tier) {
+  const t = qkClampTier(tier);
+  return '+' + QK_BOOST_PCT[t] + '% · +' + QK_BOOST_M[t] + 'm';
+}
+
+/* ── 퀴즈런 개인 미니게임 — 컨테이너형 게임(한 줄 팡! · 스톱워치) 공통 어댑터 ── */
+function qkRoomTiming(meta, fallbackMs) {
+  const startAt = Number(meta && meta.miniStartedAt) || Date.now();
+  const endAt = Number(meta && meta.miniEndsAt) || 0;
+  const dur = Math.max(3000, endAt > startAt ? endAt - startAt : (Number(fallbackMs) || 8000));
+  return { startAt: startAt, durMs: dur };
+}
+function qkDeltaText(deltaMs) {
+  const d = Number(deltaMs) || 0, a = Math.abs(d) / 1000;
+  return a < 0.005 ? '±0.00초' : (d > 0 ? '+' : '-') + a.toFixed(2) + '초';
+}
+function qkPayloadOfResult(gameId, result, key, at) {
+  const r = result || {};
+  const g = qkGameExact(gameId);
+  if (!g) return null;
+  const tierIndex = qkBoostTierOfResult(gameId, r);
+  const base = { key: key, gameId: gameId, tierIndex: tierIndex, tierPct: qkBoostPct(tierIndex), tierM: qkBoostM(tierIndex), at: Math.round(Number(at) || Date.now()), name: (typeof S !== 'undefined' && S.name) || '' };
+  if (gameId === 'line-pang') {
+    return Object.assign(base, { score: Math.round(Number(r.score) || 0), lines: Math.max(0, Math.round(Number(r.lines) || 0)), maxCombo: Math.max(0, Math.round(Number(r.maxCombo) || 0)), hits: Math.max(0, Math.round(Number(r.hits) || 0)), misses: Math.max(0, Math.round(Number(r.misses) || 0)) });
+  }
+  if (gameId === 'retro-stopwatch') {
+    return Object.assign(base, { tier: r.tier || 'fail', tierLabel: r.tierLabel || '', score: Math.round(Number(r.score) || 0), deltaMs: Number(r.deltaMs) || 0, absDeltaMs: Number(r.absDeltaMs) || 0, elapsedMs: Math.max(0, Math.round(Number(r.elapsedMs) || 0)), targetMs: Math.max(0, Math.round(Number(r.targetMs) || 0)) });
+  }
+  return Object.assign(base, r);
+}
+/* 결과 → 기존 Firebase 규칙(c| · l|)을 그대로 통과하는 저장 문자열 */
+function qkRecordStringOf(gameId, result) {
+  const g = qkGameExact(gameId);
+  const r = result || {};
+  if (!g) return null;
+  const at = Math.round(Number(r.at) || Date.now());
+  const name = (r.name != null) ? r.name : ((typeof S !== 'undefined') ? S.name : '');
+  if (g.scoreKind === 'laser') {
+    return laserResultString({ dodged: clamp(Math.round(Number(r.dodged) || 0), 0, 3), hit: clamp(Math.round(Number(r.hit) || 0), 0, 3), shield: !!r.shield, at: at, name: name });
+  }
+  if (g.scoreKind === 'line') {
+    return coinResultString({ coins: clamp(Math.round(Number(r.lines) || 0), 0, 60), stunned: false, doubled: false, at: at, name: name });
+  }
+  if (g.scoreKind === 'stopwatch') {
+    const ti = qkBoostTierOfResult(gameId, r);
+    return coinResultString({ coins: ti, stunned: r.tier === 'fail', doubled: false, at: at, name: name });
+  }
+  return coinResultString({ coins: clamp(Math.round(Number(r.coins) || 0), 0, 60), stunned: !!r.stunned, doubled: !!r.doubled, at: at, name: name });
+}
+function qkFinishContainerRoomGame(gameId, room, meta, key, result) {
+  const g = qkGameExact(gameId);
+  if (!g) return;
+  const at = Date.now();
+  const payload = qkPayloadOfResult(gameId, result, key, at);
+  const cur = (typeof S !== 'undefined') ? S.miniCtl : null;
+  if (typeof S !== 'undefined') {
+    S.miniCtl = null;
+    S.miniDoneKey = key;
+    S.miniLocal = payload;
+    if (S.pin && S.playerId) {
+      try {
+        const rec = qkRecordStringOf(gameId, Object.assign({}, result, { at: at, name: S.name }));
+        if (rec && typeof adapter !== 'undefined' && adapter && adapter.set) {
+          const pr = adapter.set(S.pin, 'mini/' + key + '/' + S.playerId, rec);
+          if (pr && pr.catch) pr.catch(function (e) { console.warn(g.name + ' 결과 저장 실패', e); });
+        }
+      } catch (e) { console.warn(g.name + ' 결과 저장 실패', e); }
+    }
+  }
+  if (cur && cur.ctl) { try { if (typeof cur.ctl.destroy === 'function') cur.ctl.destroy(); } catch (e) {} }
+  qkRenderRoomDone(gameId, room, key, payload);
+}
+function qkStartContainerRoomGame(gameId, room, meta, q, qIndex, key, opts) {
+  const g = qkGameExact(gameId);
+  const root = document.getElementById('student-root');
+  if (!g || !root) return null;
+  meta = meta || {};
+  key = key || (g.keyPrefix + (Number(qIndex) || 0));
+  if (typeof miniBanner === 'function' && !window.__qkNoMiniBanner) miniBanner('다음 게임: ' + g.name + (/!$/.test(g.name) ? '' : '!') + ' ' + g.sub);
+  root.innerHTML = miniShellHTML(room, g.miniKind, '<div class="qk-room-host" id="qk-room-host"></div>');
+  const host = document.getElementById('qk-room-host');
+  if (!host) return null;
+  const timing = qkRoomTiming(meta, g.quizrunMs);
+  const o = opts || {};
+  let ctl = null;
+  if (gameId === 'line-pang') {
+    if (typeof window === 'undefined' || !window.LinePangGame || typeof window.LinePangGame.start !== 'function') {
+      if (typeof console !== 'undefined') console.warn('[registry] window.LinePangGame 이 없어요 — minigames/line-pang.js 로드 확인');
+      return null;
+    }
+    ctl = window.LinePangGame.start(host, { durationMs: timing.durMs, onFinish: function (score, stats) {
+      qkFinishContainerRoomGame(gameId, room, meta, key, Object.assign({}, stats || {}, { score: (score != null ? score : (stats && stats.score) || 0) }));
+    } });
+  } else if (gameId === 'retro-stopwatch') {
+    if (typeof window === 'undefined' || !window.RetroStopwatchGame || typeof window.RetroStopwatchGame.start !== 'function') {
+      if (typeof console !== 'undefined') console.warn('[registry] window.RetroStopwatchGame 이 없어요 — minigames/retro-stopwatch.js 로드 확인');
+      return null;
+    }
+    ctl = window.RetroStopwatchGame.start(host, { targetMs: (o.targetMs != null ? o.targetMs : undefined), onFinish: function (result) {
+      qkFinishContainerRoomGame(gameId, room, meta, key, result);
+    } });
+  } else return null;
+  if (typeof S !== 'undefined') S.miniCtl = { gameId: gameId, key: key, ctl: ctl, host: host };
+  if (typeof startMiniCountdown === 'function') startMiniCountdown(room, key);
+  return ctl;
+}
+function qkRenderRoomDone(gameId, room, key, payload) {
+  const root = document.getElementById('student-root');
+  const g = qkGameExact(gameId);
+  if (!root || !g) return;
+  const p = payload || {};
+  const tierIdx = qkClampTier(p.tierIndex);
+  const pct = qkBoostPct(tierIdx);
+  const bm = qkBoostM(tierIdx);
+  let emoji = g.emoji, title = g.name, detail = '';
+  if (gameId === 'line-pang') {
+    const lines = Math.max(0, Math.round(Number(p.lines) || 0));
+    emoji = lines >= 5 ? '🌟' : (lines >= 2 ? '🍪' : '🥺');
+    title = lines + '줄! · ' + Math.round(Number(p.score) || 0) + '점';
+    detail = (p.maxCombo ? ('최고 ' + p.maxCombo + '콤보 · ') : '') + '부스터 <b>+' + pct + '% (+' + bm + 'm)</b> ' + (pct > 0 ? '적립!' : '— 다음엔 더 잘할 수 있어요!');
+  } else if (gameId === 'retro-stopwatch') {
+    emoji = p.tier === 'perfect' ? '🏆' : (p.tier === 'success' ? '👍' : '🥺');
+    title = (p.tierLabel || '실패') + ' · 오차 ' + qkDeltaText(p.deltaMs);
+    detail = '실제 ' + ((Number(p.elapsedMs) || 0) / 1000).toFixed(2) + '초 (목표 ' + ((Number(p.targetMs) || 0) / 1000).toFixed(2) + '초) · 부스터 <b>+' + pct + '% (+' + bm + 'm)</b> ' + (pct > 0 ? '적립!' : '— 다음엔 더 잘할 수 있어요!');
+  }
+  root.innerHTML = miniShellHTML(room || S.room || {}, g.miniKind,
+    '<div class="mini-done qk-room-done" id="qk-room-done" data-mini-game="' + esc(gameId) + '" data-tier="' + tierIdx + '" data-boost="' + pct + '" data-lines="' + (p.lines != null ? p.lines : '') + '" data-score="' + (p.score != null ? p.score : '') + '">' +
+    '<div class="mini-done-emoji" aria-hidden="true">' + emoji + '</div>' +
+    '<h2>' + esc(title) + '</h2>' +
+    '<p>' + detail + '</p>' +
+    '<p class="mini-wait-note" id="mini-wait-note">다음 문제 준비 중… 곧 이어져요!</p>' +
+    '</div>');
+  if (typeof startMiniCountdown === 'function') startMiniCountdown(room || S.room || {}, key);
+}
+
+/* ── 미니게임 목록 (단일 소스) ──────────────────────────────────────── */
+const QK_GAMES = [
+  {
+    id: 'poop', emoji: '💩', name: '똥피하기', sub: '방향키로 똥을 피해요!',
+    miniKind: 'laser', scoreKind: 'laser', keyPrefix: 'l', mode: 0,
+    quizrunMs: 8000, soloMs: 10000, soloTimes: [10, 30, 60],
+    boostDesc: '한 번도 안 맞으면 +6% · 1번 맞으면 +3% · 2번 이상 맞으면 +0%',
+    boostTier: function (r) {
+      const hit = clamp(Math.round(Number(r && r.hit) || 0), 0, 3);
+      return hit === 0 ? 2 : (hit === 1 ? 1 : 0);
+    },
+    startRoom: function (room, meta, q, qIndex, key, opts) { startPoopGame(room, meta, q, qIndex, key, opts); },
+    startSolo: null,
+  },
+  {
+    id: 'dash', emoji: '🌵', name: '가시를 피해서', sub: '가시를 점프로 피하세요!',
+    miniKind: 'coin', scoreKind: 'coin', keyPrefix: 'c', mode: 1,
+    quizrunMs: 8000, soloMs: 10000, soloTimes: [10, 30, 60],
+    boostDesc: '코인 20개 이상 +6% · 10개 이상 +3% · 그 외 +0%',
+    boostTier: function (r) {
+      let c = clamp(Math.round(Number(r && r.coins) || 0), 0, 60);
+      if (r && r.doubled) c = Math.min(60, c * 2);
+      return c >= 20 ? 2 : (c >= 10 ? 1 : 0);
+    },
+    startRoom: function (room, meta, q, qIndex, key, opts) { startSpikeGame(room, meta, q, qIndex, key, opts); },
+    startSolo: null,
+  },
+  {
+    id: 'line-pang', emoji: '🍪', name: '한 줄 팡!', sub: '빈칸에 딱 맞는 조각을 1탭으로!',
+    miniKind: 'line-pang', scoreKind: 'line', keyPrefix: 'p', mode: 0,
+    quizrunMs: 10000, soloMs: 10000, soloTimes: [10, 30, 60],
+    boostDesc: '5줄 이상 +6% · 2~4줄 +3% · 0~1줄 +0%',
+    boostTier: function (r) {
+      const lines = Math.max(0, Math.round(Number(r && (r.lines != null ? r.lines : r.coins)) || 0));
+      return lines >= 5 ? 2 : (lines >= 2 ? 1 : 0);
+    },
+    startRoom: function (room, meta, q, qIndex, key, opts) { return qkStartContainerRoomGame('line-pang', room, meta, q, qIndex, key, opts); },
+    startSolo: function (container, opts) {
+      if (typeof window === 'undefined' || !window.LinePangGame || typeof window.LinePangGame.start !== 'function') return null;
+      return window.LinePangGame.start(container, opts);
+    },
+  },
+  {
+    id: 'retro-stopwatch', emoji: '⏱️', name: '스톱워치 타이밍!', sub: '숫자가 사라진 뒤 감으로 목표 시간을 맞춰요!',
+    miniKind: 'retro-stopwatch', scoreKind: 'stopwatch', keyPrefix: 't', mode: 0,
+    quizrunMs: 10000, soloMs: 10000, soloTimes: null, soloRounds: [1, 3],
+    boostDesc: '퍼펙트(±0.20초) +6% · 성공(±0.50초) +3% · 실패 +0%',
+    boostTier: function (r) {
+      if (r && typeof r.tier === 'string') return r.tier === 'perfect' ? 2 : (r.tier === 'success' ? 1 : 0);
+      const ti = (r && r.tierIndex != null) ? r.tierIndex : (r && r.coins);
+      return qkClampTier(ti);
+    },
+    startRoom: function (room, meta, q, qIndex, key, opts) { return qkStartContainerRoomGame('retro-stopwatch', room, meta, q, qIndex, key, opts); },
+    startSolo: function (container, opts) {
+      if (typeof window === 'undefined' || !window.RetroStopwatchGame || typeof window.RetroStopwatchGame.start !== 'function') return null;
+      return window.RetroStopwatchGame.start(container, opts);
+    },
+  },
 ];
-function qkTestGame(id) { return QK_TEST_GAMES.find(function (x) { return x.id === id; }) || null; }
-function qkAllGames() { return QK_GAMES.concat(QK_TEST_GAMES); }
+
+function qkGameExact(id) { return QK_GAMES.find(function (g) { return g.id === id; }) || null; }
+function qkGame(id) { return qkGameExact(id) || QK_GAMES[0]; }
+function qkGameByMiniKind(kind) {
+  if (!kind) return null;
+  return QK_GAMES.find(function (g) { return g.miniKind === kind || g.id === kind; }) || null;
+}
+function qkGameByKeyPrefix(prefix) {
+  if (!prefix) return null;
+  const p = String(prefix).charAt(0).toLowerCase();
+  return QK_GAMES.find(function (g) { return g.keyPrefix === p; }) || null;
+}
+function qkGameByKind(kind) { return qkGameByMiniKind(kind) || qkGame(kind === 'laser' ? 'poop' : 'dash'); }
+function qkQuizrunMs(g) { return (g && Number(g.quizrunMs)) || 8000; }
+function qkKeyPrefixOf(g) { return (g && g.keyPrefix) || 'c'; }
+
+/* 결과 → 3등급 (게임 id 또는 keyPrefix 로 판별) */
+function qkBoostTierOfResult(gameId, r) {
+  const g = qkGameExact(gameId);
+  if (!g || typeof g.boostTier !== 'function') return 0;
+  return qkClampTier(g.boostTier(r || {}));
+}
+function qkBoostTierOfKey(prefix, r) {
+  const g = qkGameByKeyPrefix(prefix) || ((r && r.kind === 'laser') ? qkGame('poop') : qkGame('dash'));
+  return qkBoostTierOfResult(g.id, r);
+}
+
+/* 방(퀴즈런) 미니게임 실행 — 모든 게임 공통 진입점. 활성 상태면 S.laserGame·S.spikeGame·S.miniCtl 중 하나가 생겨요 */
+function qkStartRoomGame(gameId, room, meta, q, qIndex, key, opts) {
+  const g = qkGameExact(gameId);
+  if (!g || typeof g.startRoom !== 'function') return null;
+  return g.startRoom(room, meta, q || {}, qIndex || 0, key, opts || {});
+}
+function qkRoomGameActive() {
+  if (typeof S === 'undefined' || !S) return false;
+  return !!(S.laserGame || S.spikeGame || S.coinGame || S.miniCtl);
+}
+function qkStopRoomGame() {
+  if (typeof S === 'undefined' || !S || !S.miniCtl) return;
+  const cur = S.miniCtl; S.miniCtl = null;
+  try { if (cur.ctl && typeof cur.ctl.destroy === 'function') cur.ctl.destroy(); } catch (e) {}
+}
+
+/* ── 🏃 퀴즈런 「포함할 미니게임」 선택 — localStorage(quizkiz.quizrun.games.v1) ──
+   저장은 «꺼 둔 게임(disabled)» 목록. 그래서 나중에 registry.js 에 새 게임을 추가하면
+   저장값에 없던 새 게임은 자동으로 켜짐(포함) 상태가 돼요. 최소 1개는 항상 켜져 있어요. */
+function qkQuizrunDisabledIds() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(QK_QUIZRUN_GAMES_KEY) || 'null');
+    if (raw && Array.isArray(raw.disabled)) return raw.disabled.filter(function (id) { return !!qkGameExact(id); });
+  } catch (e) {}
+  return [];
+}
+function qkQuizrunEnabledIds() {
+  const disabled = qkQuizrunDisabledIds();
+  const ids = QK_GAMES.filter(function (g) { return disabled.indexOf(g.id) < 0; }).map(function (g) { return g.id; });
+  return ids.length ? ids : QK_GAMES.map(function (g) { return g.id; });
+}
+function qkQuizrunGames() {
+  const ids = qkQuizrunEnabledIds();
+  return ids.map(function (id) { return qkGameExact(id); }).filter(Boolean);
+}
+function qkQuizrunIsEnabled(id) { return qkQuizrunEnabledIds().indexOf(id) >= 0; }
+function qkQuizrunSetEnabled(id, on) {
+  if (!qkGameExact(id)) return false;
+  let disabled = qkQuizrunDisabledIds();
+  if (on) disabled = disabled.filter(function (x) { return x !== id; });
+  else {
+    if (disabled.indexOf(id) < 0) disabled.push(id);
+    if (QK_GAMES.length - disabled.length < 1) return false; // 마지막 1개는 해제 불가
+  }
+  try { localStorage.setItem(QK_QUIZRUN_GAMES_KEY, JSON.stringify({ v: 1, disabled: disabled })); } catch (e) {}
+  return true;
+}
+function qkQuizrunPick(seed) {
+  const list = qkQuizrunGames();
+  const s = Math.abs(Math.floor(Number(seed) || 0));
+  const g = list.length ? list[s % list.length] : QK_GAMES[0];
+  return { id: g.id, kind: g.miniKind, mode: g.mode, duration: qkQuizrunMs(g), game: g };
+}
+
+/* ── 🎮 미니게임 테스트 창·오락실 호환 도우미 ───────────────────────── */
+function qkTestGame(id) { return qkGameExact(id); }
+function qkAllGames() { return QK_GAMES.slice(); }
+function qkStartSoloGame(gameId, container, opts) {
+  const g = qkGameExact(gameId);
+  if (!g || typeof g.startSolo !== 'function') return null;
+  const o = Object.assign({ durationMs: g.soloMs || 10000 }, opts || {});
+  return g.startSolo(container, o);
+}

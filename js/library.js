@@ -158,13 +158,47 @@ function settingsCardHTML(opts) {
         '<div class="setting-text"><b>아바타 직접 선택하기</b><span>학생이 대기실에서 동물 아바타 25종 중 직접 골라요 · 끄면 랜덤 배정</span></div>' +
         '<label class="switch"><input type="checkbox" data-toggle="avatarChoose" aria-label="아바타 직접 선택하기"><span class="switch-slider"></span></label>' +
         '</div>'
-      : '');
+      : '') +
+    // v3.2.0: 퀴즈런을 고르면 ⚙️ 수업 설정에 「포함할 미니게임」 체크박스 — registry.js QK_GAMES 에서 자동 생성
+    (o.quizrun ? quizrunGamesSettingHTML() : '');
+}
+/* v3.2.0: 퀴즈런에 포함할 미니게임 체크박스 — minigames/registry.js QK_GAMES 가 단일 소스(한 줄 추가 = 자동 반영) */
+function quizrunGamesSettingHTML() {
+  if (typeof QK_GAMES === 'undefined' || !QK_GAMES.length) return '';
+  const enabled = (typeof qkQuizrunEnabledIds === 'function') ? qkQuizrunEnabledIds() : QK_GAMES.map(function (g) { return g.id; });
+  return '<div class="setting-row setting-quizrun-games" id="quizrun-games-row">' +
+    '<div class="setting-text"><b>포함할 미니게임</b><span>퀴즈런에서 이 게임들이 무작위로 나와요 · 최소 1개 이상 (localStorage 저장)</span></div>' +
+    '<div class="qr-games" role="group" aria-label="포함할 미니게임">' +
+    QK_GAMES.map(function (g) {
+      const on = enabled.indexOf(g.id) >= 0;
+      return '<label class="qr-game-chip' + (on ? ' on' : '') + '" title="' + esc(g.boostDesc || '') + '">' +
+        '<input type="checkbox" data-quizrun-game="' + esc(g.id) + '" aria-label="' + esc(g.name) + ' 포함"' + (on ? ' checked' : '') + '>' +
+        '<span class="qrg-ico" aria-hidden="true">' + g.emoji + '</span><span class="qrg-name">' + esc(g.name) + '</span>' +
+        '<small class="qrg-boost">+0~+6%</small></label>';
+    }).join('') +
+    '</div></div>';
 }
 function mountSettings(container, opts) {
   if (!container) return;
   container.innerHTML = settingsCardHTML(opts);
   renderVolumeControls();
   syncSettingsUI();
+  if (opts && opts.quizrun) {
+    container.onchange = function (e) {
+      const cb = e.target && e.target.closest ? e.target.closest('[data-quizrun-game]') : null;
+      if (!cb) return;
+      const on = !!cb.checked;
+      const ok = (typeof qkQuizrunSetEnabled === 'function') ? qkQuizrunSetEnabled(cb.dataset.quizrunGame, on) : true;
+      if (!ok) {
+        cb.checked = !on;
+        const chip = cb.closest('.qr-game-chip'); if (chip) chip.classList.toggle('on', cb.checked);
+        toast('미니게임은 최소 1개 이상 포함해야 해요.');
+        return;
+      }
+      const chip = cb.closest('.qr-game-chip'); if (chip) chip.classList.toggle('on', on);
+      audio.sfx('pop');
+    };
+  } else container.onchange = null;
 }
 
 /* ───────────────────────── 내 퀴즈 (구 보관함 · 멀티 퀴즈 · v1.1) ───────────────────────── */

@@ -167,7 +167,12 @@ function raceV18LaserAfter(total) {
   for (let k = 5; k <= n; k += 5) { out.push(k); if (out.length >= 3) break; }
   return out;
 }
-function raceV18MiniKey(kind, qIndex) { return (kind === 'laser' ? 'l' : 'c') + (Number(qIndex) || 0); }
+function raceV18MiniKey(kind, qIndex) {
+  // v3.2.0: 미니게임 키 첫 글자 = registry.js keyPrefix (l 똥피하기 · c 가시를 피해서 · p 한 줄 팡! · t 스톱워치)
+  const g = (typeof qkGameByMiniKind === 'function') ? qkGameByMiniKind(kind) : null;
+  const prefix = g ? g.keyPrefix : (kind === 'laser' ? 'l' : 'c');
+  return prefix + (Number(qIndex) || 0);
+}
 // 레이저 계획(발사 3회): 각 발사마다 안전한 레인 하나 — 나머지 두 레인에 빨간 예고선 → 레이저 발사
 function raceV18LaserPlan(seed) {
   const rnd = mulberry32(hashStr('laser|' + (Number(seed) || 0)));
@@ -327,9 +332,16 @@ function raceV18RoundReward(room, qIndex, kind) {
    v3.1.0: 로봇 캐릭터·추격·잡힘 없음 — 1등 기준 카메라 스크롤(무한 트랙) + 레인 분산(위~아래 균등) ── */
 function raceV19MiniName(meta) {
   if (!meta) return '';
+  const g = (typeof qkGameByMiniKind === 'function') ? qkGameByMiniKind(meta.miniKind) : null;
+  if (g) {
+    if (g.id === 'dash') {
+      const m = (typeof spikeMiniModeFor === 'function') ? spikeMiniModeFor(meta) : null;
+      return m ? (m.ico + ' 가시를 피해서 · ' + m.name) : '🌵 가시를 피해서';
+    }
+    return g.emoji + ' ' + g.name;
+  }
   if (meta.miniKind === 'laser') return '💩 똥피하기';
-  const m = (typeof spikeMiniModeFor === 'function') ? spikeMiniModeFor(meta) : null;
-  return m ? (m.ico + ' 가시를 피해서 · ' + m.name) : '🌵 가시를 피해서';
+  return '🌵 가시를 피해서';
 }
 function rcProgressPct(room) {
   const meta = (room && room.meta) || {};
@@ -343,12 +355,13 @@ function rcFmtClock(ms) {
 }
 function rcRunnerLayout(n) {
   // v3.1.0: 레인 분산((idx+0.5)/count) — 레인 간격에 맞춰 아바타 크기를 자동 조절해요
+  // v3.2.0: 아바타 1.1배(chase-v19.js RUN_AVATAR_SCALE · runAvatarSize) — 레인과 겹치지 않게 상한 유지
   const count = Math.max(1, Number(n) || 1);
   const vh = Math.max(420, Number(window.innerHeight) || 768);
   const trackH = Math.max(300, Math.min(820, vh - 84 - 70)) * 0.72; // .rc-track 높이(72%) 어림값
   const laneH = trackH / count;
   const avMax = count > 30 ? 72 : (count > 20 ? 88 : (count > 12 ? 104 : 120));
-  const avSize = clamp(Math.round(Math.min(laneH - 22, avMax)), 30, 128);
+  const avSize = (typeof runAvatarSize === 'function') ? runAvatarSize(laneH, avMax) : clamp(Math.round(Math.min(laneH - 22, avMax) * 1.1), 30, 141);
   return { laneH: laneH, avSize: avSize, count: count };
 }
 function rcRunnersHTML(room, rows) {
@@ -1065,12 +1078,12 @@ function finishLaserGame() {
   g.done = true;
   try { cancelAnimationFrame(g.raf); } catch (e) {}
   if (g.cleanup) { try { g.cleanup(); } catch (e) {} }
-  const payload = { key: g.key, dodged: clamp(g.dodged, 0, 3), hit: clamp(g.hit, 0, 3), shield: !!g.shieldUsed, at: Date.now(), name: S.name };
+  const payload = { key: g.key, dodged: clamp(g.dodged, 0, 3), hit: clamp(g.hit, 0, 3), hits: Math.max(0, Math.round(Number(g.totalHit) || 0)), shield: !!g.shieldUsed, at: Date.now(), name: S.name };
   S.laserGame = null;
   S.miniDoneKey = g.key;
   S.miniLocal = payload;
   if (S.pin && S.playerId) {
-    try { adapter.set(S.pin, 'mini/' + g.key + '/' + S.playerId, laserResultString({ dodged: payload.dodged, hit: payload.hit, shield: payload.shield, at: payload.at, name: S.name })).catch(function (e) { console.warn('레이저 결과 저장 실패', e); }); } catch (e) { console.warn(e); }
+    try { adapter.set(S.pin, 'mini/' + g.key + '/' + S.playerId, laserResultString({ dodged: payload.dodged, hit: payload.hit, shield: payload.shield, at: payload.at, name: S.name })).catch(function (e) { console.warn('똥피하기 결과 저장 실패', e); }); } catch (e) { console.warn(e); }
   }
   renderLaserDone(S.room, g.key, payload);
 }
@@ -1084,12 +1097,15 @@ function renderLaserDone(room, key, payload) {
   }
   const dodged = clamp(Math.round(Number(p.dodged) || 0), 0, 3);
   const hit = clamp(Math.round(Number(p.hit) || 0), 0, 3);
-  const boost = dodged * LASER_BOOST_PER - hit * LASER_BOOST_PER;
+  // v3.2.0: 똥피하기 3등급 거리 부스터 — 한 번도 안 맞으면 +6%(+60m) · 1번 +3%(+30m) · 2번 이상 +0%
+  const tier = (typeof qkBoostTierOfResult === 'function') ? qkBoostTierOfResult('poop', { hit: hit }) : 0;
+  const boost = (typeof qkBoostPct === 'function') ? qkBoostPct(tier) : 0;
+  const boostM = (typeof qkBoostM === 'function') ? qkBoostM(tier) : 0;
   root.innerHTML = miniShellHTML(room || S.room || {}, 'laser',
-    '<div class="mini-done" id="laser-done" data-dodged="' + dodged + '" data-hit="' + hit + '">' +
+    '<div class="mini-done" id="laser-done" data-dodged="' + dodged + '" data-hit="' + hit + '" data-tier="' + tier + '" data-boost="' + boost + '">' +
     '<div class="mini-done-emoji" aria-hidden="true">' + (hit === 0 ? '🌟' : '💩') + '</div>' +
     '<h2>' + (hit === 0 ? ('완벽 회피! ' + dodged + '/3') : (dodged + '/3 회피 · ' + hit + '번 맞음')) + '</h2>' +
-    '<p>부스터 <b>' + (boost >= 0 ? '+' : '') + boost + '%</b> ' + (boost >= 0 ? '적립!' : '(뒤로 밀렸어요)') + '</p>' +
+    '<p>부스터 <b>+' + boost + '% (+' + boostM + 'm)</b> ' + (boost > 0 ? '적립!' : '— 다음엔 더 잘할 수 있어요!') + '</p>' +
     '<p class="mini-wait-note" id="mini-wait-note">다음 문제 준비 중… 선생님이 넘기면 이어져요.</p>' +
     '</div>');
   startMiniCountdown(room || S.room || {}, key);

@@ -75,10 +75,23 @@ async function chaseMaybeReshuffle(room, nextIdx) {
 /* ── v3.1.0: 🏃 퀴즈런 밸런스 상수 — 전체 속도·격차 완화 ── */
 const CHASE_MOVE_MIN = 3;         // 정답 1문제 최소 이동 (%) — v3.0: 4
 const CHASE_MOVE_MAX = 8;         // 정답 1문제 최대 이동 (%) — v3.0: 14 → 8 (뒤처진 친구도 화면 안에 계속 보이게)
-const CHASE_COIN_BOOST_PER = 0.3; // 코인 1개 = +0.3% (v3.0: 0.5)
-const CHASE_COIN_MAX_BOOST = 6;   // 미니게임 1회 코인 최대 +6% (v3.0: 10)
-const CHASE_LASER_BOOST_PER = 1.5; // 레이저 회피/피격 1회 ±1.5% (v3.0: 2)
+/* v3.2.0: 전 미니게임 3등급 거리 부스터(+0% / +3% / +6% = +0m / +30m / +60m)로 통일 —
+   아래 세 상수는 옛 v3.1.x 계산식 호환용으로만 남겨요(새 계산은 minigames/registry.js 의 qkBoostPct 사용). */
+const CHASE_COIN_BOOST_PER = 0.3; // (옛 계산식) 코인 1개 = +0.3%
+const CHASE_COIN_MAX_BOOST = 6;   // (옛 계산식) 미니게임 1회 최대 +6%
+const CHASE_LASER_BOOST_PER = 1.5; // (옛 계산식) 레이저 회피/피격 1회 ±1.5%
 const CHASE_AWARD_MIN_ANSWERED = 5; // 정확도 왕 최소 5문제 이상 풀이 조건
+
+/* ── v3.2.0: 퀴즈런 트랙 아바타 크기 1.1배(+10%) ── */
+const RUN_AVATAR_SCALE = 1.1; // 기존 크기 × 1.1 — 레인 간격 안에서 겹치지 않게 상한을 둬요
+function runAvatarSize(laneH, avMax) {
+  const lane = Math.max(1, Number(laneH) || 1);
+  const cap = Number(avMax) || 120;
+  const base = clamp(Math.round(Math.min(lane - 22, cap)), 30, 128); // v3.1.0 계산 그대로
+  const scaled = Math.round(base * RUN_AVATAR_SCALE);
+  const fitCap = Math.max(22, Math.floor(lane - 8)); // 이웃 레인과 최소 8px 간격
+  return Math.min(scaled, fitCap);
+}
 
 /* ── v3.1.0: 1등 기준 카메라 스크롤(무한 트랙) ──
    · 1등은 화면 오른쪽 RUN_LEADER_X(77%) 기준선에 서 있어요.
@@ -139,7 +152,7 @@ function computeChaseV19(room, opts) {
   const rows = Object.keys(playersObj).map(function (pid) {
     const p = playersObj[pid] || {};
     const ans = p.answers || {};
-    let pos = 0, coins = 0, dodged = 0, hit = 0, correct = 0, miniBonus = 0;
+    let pos = 0, coins = 0, dodged = 0, hit = 0, correct = 0, miniBonus = 0, miniGames = 0;
     Object.keys(ans).forEach(function (k) {
       const qi = Number(k);
       if (!(qi >= baseQ)) return;
@@ -152,27 +165,28 @@ function computeChaseV19(room, opts) {
       }
     });
     Object.keys(mini).forEach(function (mk) {
-      const m = /^([cl])(\d+)$/.exec(mk);
+      // v3.2.0: 미니게임 키 = keyPrefix(한 글자) + 문제 번호 — l 똥피하기 · c 가시를 피해서 · p 한 줄 팡! · t 스톱워치
+      const m = /^([a-z])(\d+)$/.exec(mk);
       if (!m) return;
       const qi = Number(m[2]);
       if (!(qi >= baseQ)) return;
       const r = parseMiniResult((mini[mk] || {})[pid]);
       if (!r) return;
-      if (r.kind === 'coin') {
-        coins += r.coins;
-        const add = Math.min(CHASE_COIN_MAX_BOOST, r.coins * CHASE_COIN_BOOST_PER); // v3.1.0: 코인 보너스 축소
-        pos += add; miniBonus += add;
-      } else if (r.kind === 'laser') {
-        dodged += r.dodged; hit += r.hit;
-        const add = (r.dodged - r.hit) * CHASE_LASER_BOOST_PER; // v3.1.0: ±1.5%
-        pos += add; miniBonus += add;
-      }
+      const game = (typeof qkGameByKeyPrefix === 'function') ? qkGameByKeyPrefix(m[1]) : null;
+      // 옛 기록 호환: 코인/레이저 통계는 원래 게임(가시=c · 똥피하기=l)만 집계해요
+      if (r.kind === 'coin' && (!game || game.id === 'dash')) coins += r.coins;
+      if (r.kind === 'laser' && (!game || game.id === 'poop')) { dodged += r.dodged; hit += r.hit; }
+      miniGames += 1;
+      // v3.2.0: 전 미니게임 3등급 거리 부스터 통일 — 0→+0% · 1→+3%(+30m) · 2→+6%(+60m), 한 판 최대 +6% 캡
+      const tier = (typeof qkBoostTierOfKey === 'function') ? qkBoostTierOfKey(m[1], r) : 0;
+      const add = (typeof qkBoostPct === 'function') ? qkBoostPct(tier) : 0;
+      pos += add; miniBonus += add;
     });
     if (!o.all && p.joinBase === baseQ) pos += Number(p.joinPos) || 0; // 중간 입장한 라운드만
     pos = clamp(Math.round(pos), 0, RACE_FINISH);
     return {
       id: pid, name: p.name || '친구', avatar: p.avatar || null, pos: pos, finished: pos >= RACE_FINISH,
-      coins: coins, laserDodged: dodged, laserHit: hit, correct: correct,
+      coins: coins, laserDodged: dodged, laserHit: hit, correct: correct, miniGames: miniGames,
       miniBonus: Math.round(miniBonus * 10) / 10,
       score: Number(p.score) || 0, correctCount: Number(p.correctCount) || 0
     };
@@ -247,7 +261,7 @@ function computeChaseAwards(room) {
   // 3) 🎮 미니게임 고수 — 미니게임 누적 보너스(miniBonus) 1위 (동률 → 코인 → 레이저 회피)
   add('minigame', '🎮', '미니게임 고수', '게임을 제일 잘한 사람',
     pick(totals.filter(function (r) {
-      return (Number(r.coins) || 0) > 0 || (Number(r.laserDodged) || 0) > 0 || (Number(r.laserHit) || 0) > 0 || (Number(r.miniBonus) || 0) !== 0;
+      return (Number(r.coins) || 0) > 0 || (Number(r.laserDodged) || 0) > 0 || (Number(r.laserHit) || 0) > 0 || (Number(r.miniGames) || 0) > 0 || (Number(r.miniBonus) || 0) !== 0;
     }), function (a, b) {
       return ((Number(b.miniBonus) || 0) - (Number(a.miniBonus) || 0)) || ((Number(b.coins) || 0) - (Number(a.coins) || 0)) || ((Number(b.laserDodged) || 0) - (Number(a.laserDodged) || 0)) || (b.score - a.score) || cmpName(a, b);
     }),

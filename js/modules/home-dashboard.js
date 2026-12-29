@@ -11,11 +11,11 @@
   const MODULES_KEY = 'quizkiz.home.modules.v1';
   const CATALOG = [
     {
-      id: 'minigame', ico: '🧪', title: '미니게임 테스트', sub: '똥피하기 · 가시를 피해서를 미리 해 보기 (기록 저장 안 함)',
+      id: 'minigame', ico: '🎮', title: '미니게임 테스트', sub: '똥피하기 · 가시를 피해서 · 한 줄 팡! · 스톱워치 타이밍!',
       run: function () { if (window.QKHomeTools) window.QKHomeTools.openMiniTest(); },
     },
     {
-      id: 'avatar', ico: '🧪', title: '아바타 미리보기', sub: 'v3 동물 아바타 25종 미리 보기 · 🎲 다시 뽑기',
+      id: 'avatar', ico: '🐾', title: '아바타 미리보기', sub: 'v3 동물 아바타 25종 미리 보기 · 🎲 다시 뽑기',
       run: function () { if (window.QKHomeTools) window.QKHomeTools.openAvatarPreview(); },
     },
     {

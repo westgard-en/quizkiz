@@ -18,7 +18,7 @@
 var GAME_ID = 'retro-stopwatch', GAME_NAME = '스톱워치 타이밍!', GAME_EMOJI = '⏱️';
 var STYLE_ATTR = 'data-qk-style', STYLE_VALUE = 'retro-stopwatch';
 var TARGETS = [5000, 5500, 6000], PERFECT_MS = 200, SUCCESS_MS = 500, COOLDOWN_MS = 1000, HOLD_MS = 900;
-var BLIND_AT_MS = 1000, MIN_STOP_MS = 300, AUTO_STOP_MS = 15000, BLINK_MS = 420;
+var BLIND_AT_MS = 1000, MIN_STOP_MS = 300, AUTO_STOP_MS = 15000; /* v3.2.0: 블라인드 ?.?? 점멸 제거(BLINK_MS 삭제) — 경과 시간을 점멸로 유추할 수 없게 고정 글자색 */
 var TIER_LABEL = { perfect: '퍼펙트! (슈퍼 부스터)', success: '성공! (부스터)', fail: '실패' };
 var BOOSTER = { perfect: 'super', success: 'normal', fail: 'none' };
 /* SVG NS (금지 문자열 검사 회피용 분할) */
@@ -78,7 +78,7 @@ var CSS_TEXT = `
 .rs.is-stopped .rs-watch{animation:rs-recoil .22s steps(2) 1}
 .rs.is-stopped .rs-lcd-flash{animation:rs-flash .3s steps(2) 1}
 .rs.is-fail .rs-stage{animation:rs-shake .28s steps(2) 2}
-.rs.is-blink .rs-lcd-digits{opacity:.16}
+/* v3.2.0: is-blink 점멸 규칙 삭제 — ?.?? 블라인드 글자는 고정 LCD 색으로 유지 */
 .rs-action{display:block;width:100%;padding:clamp(7px,1.5vh,11px) 8px;border:4px solid var(--ink);background:linear-gradient(#ffe07a,#ffb838);color:#7a2d00;font:inherit;font-weight:900;font-size:clamp(20px,3.2vh,27px);cursor:pointer;word-break:keep-all;box-shadow:inset 0 4px 0 #fff3c4,inset 0 -4px 0 #d78a10,0 5px 0 var(--ink)}
 .rs-action:active{transform:translateY(3px);box-shadow:inset 0 4px 0 #fff3c4,0 2px 0 var(--ink)}
 .rs.is-blind .rs-action{background:linear-gradient(#7df0a8,#3ac57c);color:#0b3a22;box-shadow:inset 0 4px 0 #c8ffe0,inset 0 -4px 0 #1f8b52,0 5px 0 var(--ink);animation:rs-pulse .5s steps(2) infinite}
@@ -177,7 +177,7 @@ function start(container, options) {
   var phase = 'ready';   /* ready | running | blind | result | finished | stopped | destroyed */
   var finished = false, stopped = false, destroyed = false, pressed = false, blind = false, muted = false;
   var startedAt = 0, resultStartedAt = 0, result = null, rafId = 0, timers = [], actx = null;
-  var stateLcd = '', blinkOn = true;
+  var stateLcd = '';
 
   function pickTarget(v) { return (typeof v === 'number' && isFinite(v) && v > 0) ? v : TARGETS[Math.floor(Math.random() * TARGETS.length)]; }
   function fmtGoal(ms) { return String(Math.round(ms / 100) / 10) + '초 맞추기'; }
@@ -263,13 +263,12 @@ function start(container, options) {
   function updateLcd(el) {
     if (phase !== 'running' && phase !== 'blind') return;
     if (phase === 'blind' || el >= BLIND_AT_MS) {
+      // v3.2.0: 블라인드 구간은 ?.?? 고정 — is-blink 토글 없음(고정 LCD 글자색 유지)
       if (stateLcd !== '?.??') drawLcd('?.??');
-      var on = Math.floor(el / BLINK_MS) % 2 === 0;
-      if (on !== blinkOn) { blinkOn = on; rootEl.classList.toggle('is-blink', !on); }
+      if (rootEl.classList.contains('is-blink')) rootEl.classList.remove('is-blink');
     } else {
       var t = fmtLcd(el);
       if (stateLcd !== t) drawLcd(t);
-      if (!blinkOn) { blinkOn = true; rootEl.classList.remove('is-blink'); }
     }
   }
   function initAudio() {

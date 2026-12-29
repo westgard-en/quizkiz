@@ -647,17 +647,24 @@ function stopStudentMiniGames() {
     if (S.laserGame.cleanup) { try { S.laserGame.cleanup(); } catch (e) {} }
     S.laserGame = null;
   }
+  // v3.2.0: 컨테이너형 미니게임(한 줄 팡! · 스톱워치 타이밍!) 정리
+  if (S.miniCtl) {
+    const c = S.miniCtl; S.miniCtl = null;
+    try { if (c.ctl && typeof c.ctl.destroy === 'function') c.ctl.destroy(); } catch (e) {}
+  }
   if (S.miniTimer) { clearInterval(S.miniTimer); S.miniTimer = null; }
 }
 function miniShellHTML(room, kind, inner) {
   const meta = room.meta || {};
   const remain = Math.max(0, Math.ceil(((Number(meta.miniEndsAt) || 0) - Date.now()) / 1000));
-  const isLaser = kind === 'laser';
-  const label = isLaser
-    ? '💩 똥피하기'
-    : ((typeof spikeMiniLabel === 'function' && spikeMiniLabel(meta)) || '🌵 가시를 피해서');
-  return '<div class="student-stage student-mini' + (isLaser ? ' mini-laser' : ' mini-coin-screen') + '" id="student-mini" data-mini-kind="' + kind + '">' +
-    '<div class="stu-top"><span class="stage-pill">' + label + '</span>' +
+  // v3.2.0: 미니게임 이름·아이콘은 registry.js 에서 (똥피하기 · 가시를 피해서 · 한 줄 팡! · 스톱워치 타이밍!)
+  const game = (typeof qkGameByMiniKind === 'function') ? qkGameByMiniKind(meta.miniKind || kind) : null;
+  const isLaser = game ? game.id === 'poop' : kind === 'laser';
+  const label = game
+    ? (game.emoji + ' ' + game.name)
+    : (isLaser ? '💩 똥피하기' : ((typeof spikeMiniLabel === 'function' && spikeMiniLabel(meta)) || '🌵 가시를 피해서'));
+  return '<div class="student-stage student-mini' + (isLaser ? ' mini-laser' : ' mini-coin-screen') + '" id="student-mini" data-mini-kind="' + esc(kind) + '" data-mini-game="' + esc(game ? game.id : '') + '">' +
+    '<div class="stu-top"><span class="stage-pill">' + esc(label) + '</span>' +
     '<span class="mini-remain-pill">⏱ <b data-mini-remain>' + remain + '</b>초</span></div>' +
     studentGameBarHTML(room) + inner + '</div>';
 }
@@ -683,15 +690,19 @@ function renderStudentMinigame(room) {
   const meta = room.meta || {};
   const qIndex = Number(meta.miniQ != null ? meta.miniQ : meta.qIndex) || 0;
   const q = quizQuestionAt(room, qIndex) || {};
-  const kind = meta.miniKind === 'laser' ? 'laser' : 'coin';
-  const key = String(meta.miniKey || raceV18MiniKey(kind, qIndex));
+  // v3.2.0: miniKind → registry.js 게임(옛 'laser'=똥피하기 · 'coin'=가시를 피해서 호환, 새 'line-pang' · 'retro-stopwatch')
+  const game = (typeof qkGameByMiniKind === 'function' && qkGameByMiniKind(meta.miniKind)) || qkGame('poop');
+  const key = String(meta.miniKey || raceV18MiniKey(meta.miniKind || game.miniKind, qIndex));
   // v1.9: 퀴즈런 — 완료한 라운드의 미니게임 결과 화면 유지
   if (S.miniDoneKey === key) {
-    if (kind === 'laser') renderLaserDone(room, key, S.miniLocal && S.miniLocal.key === key ? S.miniLocal : null);
+    if (game.id === 'poop') renderLaserDone(room, key, S.miniLocal && S.miniLocal.key === key ? S.miniLocal : null);
+    else if (game.id === 'dash') renderSpikeDone(room, key, S.miniLocal && S.miniLocal.key === key ? S.miniLocal : null);
+    else if (typeof qkRenderRoomDone === 'function') qkRenderRoomDone(game.id, room, key, S.miniLocal && S.miniLocal.key === key ? S.miniLocal : null);
     else renderSpikeDone(room, key, S.miniLocal && S.miniLocal.key === key ? S.miniLocal : null);
     return;
   }
-  qkGameByKind(kind).start(room, meta, q, qIndex, key);
+  if (typeof qkStartRoomGame === 'function') qkStartRoomGame(game.id, room, meta, q, qIndex, key);
+  else renderSpikeDone(room, key, null);
 }
 // 오답자: 같은 8초 동안 핵심 해설 카드
 function renderStudentMiniExplain(room, meta, q, qIndex, key, remainMs) {

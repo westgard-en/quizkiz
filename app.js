@@ -80,7 +80,7 @@ const S = {
   sawPodium: false, draft: null, draftKey: '',
   // v1.8: 아바타 · 미니게임 상태
   avatar: null, avatarDraft: null, avatarChooseKnown: false,
-  miniTimer: null, miniKey: '', miniDoneKey: '', miniLocal: null, coinGame: null, laserGame: null, spikeGame: null,
+  miniTimer: null, miniKey: '', miniDoneKey: '', miniLocal: null, coinGame: null, laserGame: null, spikeGame: null, miniCtl: null,
   leaderNote: '',
   practice: null, // v1.8.4: 🔁 반복 모드 방(mode: 'solo') 학생 풀이 상태
 };
@@ -589,6 +589,9 @@ async function boot() {
   syncSettingsUI();
   window.addEventListener('resize', function () { drawMatchLines(); });
 
+  // v3.2.0: ?game=arcade · ?game={id} — 로그인·교사 화면 없이 아이들 전용 공유 오락실
+  if (window.QKArcade && window.QKArcade.tryBoot && window.QKArcade.tryBoot()) return;
+
   adapterReady = initAdapter();
   await adapterReady;
   loadLibraryUIState(); // v1.5: ★ 즐겨찾기 · 🗂 아카이브 목록 불러오기
@@ -814,6 +817,28 @@ window.Quizkiz = {
   RF_FLASH_MS: (typeof RF_FLASH_MS !== 'undefined') ? RF_FLASH_MS : null,
   RF_WRONG_FLASH_MS: (typeof RF_WRONG_FLASH_MS !== 'undefined') ? RF_WRONG_FLASH_MS : null,
   raceFreeAnswerDelay: (typeof raceFreeAnswerDelay === 'function') ? raceFreeAnswerDelay : null,
+  // v3.2.0: 미니게임 3등급 거리 부스터 · 통일 registry · 공유 오락실 · 아바타 1.1배
+  QK_BOOST_PCT: (typeof QK_BOOST_PCT !== 'undefined') ? QK_BOOST_PCT : null,
+  QK_BOOST_M: (typeof QK_BOOST_M !== 'undefined') ? QK_BOOST_M : null,
+  qkBoostPct: (typeof qkBoostPct === 'function') ? qkBoostPct : null,
+  qkBoostM: (typeof qkBoostM === 'function') ? qkBoostM : null,
+  qkGameExact: (typeof qkGameExact === 'function') ? qkGameExact : null,
+  qkGameByMiniKind: (typeof qkGameByMiniKind === 'function') ? qkGameByMiniKind : null,
+  qkGameByKeyPrefix: (typeof qkGameByKeyPrefix === 'function') ? qkGameByKeyPrefix : null,
+  qkBoostTierOfResult: (typeof qkBoostTierOfResult === 'function') ? qkBoostTierOfResult : null,
+  qkBoostTierOfKey: (typeof qkBoostTierOfKey === 'function') ? qkBoostTierOfKey : null,
+  qkQuizrunGames: (typeof qkQuizrunGames === 'function') ? qkQuizrunGames : null,
+  qkQuizrunEnabledIds: (typeof qkQuizrunEnabledIds === 'function') ? qkQuizrunEnabledIds : null,
+  qkQuizrunSetEnabled: (typeof qkQuizrunSetEnabled === 'function') ? qkQuizrunSetEnabled : null,
+  qkQuizrunPick: (typeof qkQuizrunPick === 'function') ? qkQuizrunPick : null,
+  qkStartRoomGame: (typeof qkStartRoomGame === 'function') ? qkStartRoomGame : null,
+  qkRoomGameActive: (typeof qkRoomGameActive === 'function') ? qkRoomGameActive : null,
+  QK_GAMES: (typeof QK_GAMES !== 'undefined') ? QK_GAMES : null,
+  RUN_AVATAR_SCALE: (typeof RUN_AVATAR_SCALE !== 'undefined') ? RUN_AVATAR_SCALE : null,
+  runAvatarSize: (typeof runAvatarSize === 'function') ? runAvatarSize : null,
+  poopDropEl: (typeof poopDropEl === 'function') ? poopDropEl : null,
+  POOP_SCALE: (typeof POOP_SCALE !== 'undefined') ? POOP_SCALE : null,
+  ARCADE_BEST_KEY: (typeof QKArcade !== 'undefined' && QKArcade.BEST_KEY) || 'quizkiz.arcade.best.v1',
   version: APP_VERSION,
 };
 

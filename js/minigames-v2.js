@@ -47,7 +47,22 @@ function poopTouches(me, drop) {
   const l = a.left + a.width * (flip ? 1 - box.r : box.l), rt = a.left + a.width * (flip ? 1 - box.l : box.r);
   return x + r > l && x - r < rt && y + r > a.top + a.height * box.t && y - r < a.top + a.height * box.b;
 }
-function startPoopGame(room, meta, q, qIndex, key) {
+/* v3.2.0: 똥 한 알 DOM — 무지개(🌈)는 똥(💩) 정중앙에 겹쳐 놓아요(아치/아우라가 뒤·위, 똥은 정중앙).
+   박스 중심 = 시각 중심 = 히트박스 중심이 같아요. */
+function poopDropEl(type) {
+  const el = document.createElement('span');
+  el.className = 'dd-drop ' + type;
+  el.style.fontSize = (34 * POOP_SCALE) + 'px';
+  if (type === 'rainbow') {
+    const rb = document.createElement('span'); rb.className = 'dd-rb dd-rb-rainbow'; rb.setAttribute('aria-hidden', 'true'); rb.textContent = '🌈';
+    const pp = document.createElement('span'); pp.className = 'dd-rb dd-rb-poop'; pp.setAttribute('aria-hidden', 'true'); pp.textContent = '💩';
+    el.appendChild(rb); el.appendChild(pp);
+  } else {
+    el.textContent = type === 'umbrella' ? '☂️' : '💩';
+  }
+  return el;
+}
+function startPoopGame(room, meta, q, qIndex, key, opts) {
   const root = $('#student-root');
   if (!root) return;
   const av = S.avatar || playerAvatarOf(S.room, S.playerId) || (AV() && AV().randomAvatar && AV().randomAvatar()) || null;
@@ -59,8 +74,11 @@ function startPoopGame(room, meta, q, qIndex, key) {
   const diffMult = meta.freePersonal ? clamp(Number(meta.diff) || 1, 1, 1.25) : 1;
   const firstDropAt = meta.freePersonal ? 400 : 1500;
   const stage = $('#dd-stage'), me = $('#dd-me'), info = $('#dd-info'), robot = stage.querySelector('.dd-robot');
-  const startAt = Number(meta.miniStartedAt) || Date.now(), endAt = startAt + LASER_TOTAL_MS;
-  const g = { key: key, x: 50, dir: 0, hit: 0, dodged: 3, done: false, raf: 0,
+  // v3.2.0: 시간 오버라이드(오락실 10/30/60초) — opts.durationMs → meta.miniEndsAt → 기본 8초
+  const startAt = Number(meta.miniStartedAt) || Date.now();
+  const totalMs = (opts && Number(opts.durationMs)) || Math.max(3000, (Number(meta.miniEndsAt) || 0) - startAt) || LASER_TOTAL_MS;
+  const endAt = startAt + totalMs;
+  const g = { key: key, x: 50, dir: 0, hit: 0, totalHit: 0, dodged: 3, done: false, raf: 0,
     shield: meta.freePersonal ? false : !!raceV18RoundReward(room, qIndex, 'shield')[S.playerId], shieldUsed: false, slowMoveUntil: 0, lastHitAt: 0 };
   S.laserGame = g;
   let drops = [], last = performance.now(), next = 0, slowUntil = 0;
@@ -111,7 +129,7 @@ function addPile(x) {
   const loop = function (now) {
     if (g.done) return;
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
-    const t = Date.now() - startAt, p = clamp(t / LASER_TOTAL_MS, 0, 1);
+    const t = Date.now() - startAt, p = clamp(t / totalMs, 0, 1);
     g.x = clamp(g.x + g.dir * 75 * dt * (now < g.slowMoveUntil ? 0.5 : 1), 6, 94);
     me.classList.toggle('slowed', now < g.slowMoveUntil);
     me.style.left = g.x + '%';
@@ -124,10 +142,7 @@ function addPile(x) {
       next = now + (520 - 320 * p) / diffMult;
       const r = Math.random();
       const type = r < 0.05 ? 'rainbow' : (r < 0.09 ? 'umbrella' : 'poop');
-      const el = document.createElement('span');
-      el.className = 'dd-drop ' + type;
-      el.style.fontSize = (34 * POOP_SCALE) + 'px';
-      el.textContent = type === 'umbrella' ? '☂️' : (type === 'rainbow' ? '🌈💩' : '💩');
+      const el = poopDropEl(type);
       stage.appendChild(el);
       drops.push({ el: el, type: type, x: 8 + Math.random() * 84, y: 8 });
     }
@@ -139,7 +154,7 @@ function addPile(x) {
         if (d.type === 'rainbow') slowUntil = now + 3000;
         else if (d.type === 'umbrella') g.shield = true;
         else if (g.shield) { g.shield = false; g.shieldUsed = true; }
-        else { g.hit = Math.min(3, g.hit + 1); onPoopHit(now); }
+        else { g.hit = Math.min(3, g.hit + 1); g.totalHit += 1; onPoopHit(now); }
         d.el.remove(); return false;
       }
       if (d.y >= 90) { d.el.remove(); if (d.type === 'poop') addPile(d.x); return false; }

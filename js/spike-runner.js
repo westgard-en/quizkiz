@@ -30,11 +30,16 @@ const SP_ARROWS = [
 ];
 
 /* ── 라운드 미니게임 선택(교사 클라이언트가 miniSeed로 결정) ──
-   miniSeed % 5 === 0 → 레이저 피하기(4칸) · 나머지 1~4 → 「가시를 피해서」 4가지 모드 중 하나 */
+   v3.2.0: minigames/registry.js 의 「포함할 미니게임」(quizkiz.quizrun.games.v1) 중에서만 무작위 선택.
+   registry.js 에 새 게임을 추가하면 여기 로테이션에도 자동으로 들어와요. */
 function raceV19MiniPick(seed) {
+  if (typeof qkQuizrunPick === 'function') {
+    const p = qkQuizrunPick(seed);
+    return { id: p.id, kind: p.kind, mode: p.mode, duration: p.duration };
+  }
   const s = Math.abs(Math.floor(Number(seed) || 0));
   const game = QK_GAMES[s % QK_GAMES.length];
-  return { kind: game.kind, mode: game.mode, duration: game.duration() };
+  return { id: game.id, kind: game.miniKind || game.kind, mode: game.mode, duration: game.quizrunMs || game.duration() };
 }
 function spikeMiniModeFor(meta) {
   const mm = Number(meta && meta.miniMode);
@@ -994,12 +999,15 @@ function renderSpikeDone(room, key, payload) {
   }
   const coins = clamp(Math.round(Number(p.coins) || 0), 0, SP_MAX_COINS);
   const doubled = !!p.doubled;
-  const boost = Math.min(COIN_MAX_BOOST, coins * (doubled ? 2 : 1) * COIN_BOOST_PER);
+  // v3.2.0: 가시를 피해서 3등급 거리 부스터 — 코인 20개↑ +6%(+60m) · 10개↑ +3%(+30m) · 그 외 +0%
+  const tier = (typeof qkBoostTierOfResult === 'function') ? qkBoostTierOfResult('dash', { coins: coins, doubled: doubled }) : 0;
+  const boost = (typeof qkBoostPct === 'function') ? qkBoostPct(tier) : 0;
+  const boostM = (typeof qkBoostM === 'function') ? qkBoostM(tier) : 0;
   root.innerHTML = miniShellHTML(room || S.room || {}, 'coin',
-    '<div class="mini-done" id="spike-done" data-coins="' + coins + '" data-doubled="' + (doubled ? 'true' : 'false') + '" data-stunned="' + (p.stunned ? 'true' : 'false') + '">' +
+    '<div class="mini-done" id="spike-done" data-coins="' + coins + '" data-doubled="' + (doubled ? 'true' : 'false') + '" data-stunned="' + (p.stunned ? 'true' : 'false') + '" data-tier="' + tier + '" data-boost="' + boost + '">' +
     '<div class="mini-done-emoji" aria-hidden="true">' + (p.stunned ? '💫' : '🪙') + '</div>' +
     '<h2>' + (p.stunned ? '가시에 걸렸지만 ' : '') + '코인 ' + coins + '개 획득!</h2>' +
-    '<p>' + (doubled ? '🪙×2 코인 2배 적용! ' : '') + '부스터 <b>+' + boost + '%</b> 적립!</p>' +
+    '<p>' + (doubled ? '🪙×2 코인 2배 적용! ' : '') + '부스터 <b>+' + boost + '% (+' + boostM + 'm)</b> ' + (boost > 0 ? '적립!' : '— 다음엔 더 잘할 수 있어요!') + '</p>' +
     '<p class="mini-wait-note" id="mini-wait-note">다음 라운드 준비 중… 곧 이어져요!</p>' +
     '</div>');
   startMiniCountdown(room || S.room || {}, key);

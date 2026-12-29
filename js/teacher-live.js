@@ -244,7 +244,7 @@ function rcTimeCardHTML() {
     '<label class="rc-time-num-wrap">직접 지정 <input type="number" id="rc-time-num" class="input rc-time-num" min="3" max="10" step="1" inputmode="numeric" value="' + mins + '" aria-label="게임 제한시간 직접 입력 (3~10분)">분</label>' +
     '</div>' +
     '<div class="rc-time-summary" id="rc-time-summary">' + esc(chaseTimeSummary(mins)) + '</div>' +
-    '<p class="helper">문제를 풀면 앞으로 달리고, 가끔 <b>미니게임</b>(똥피하기 · 가시를 피해서)이 나와요. 라운드마다 새 문제로 이어지고, 제한시간이 끝나면 시상식으로 이어져요!</p>' +
+    '<p class="helper">문제를 풀면 앞으로 달리고, 가끔 <b>미니게임</b>(' + esc((typeof qkQuizrunGames === 'function' ? qkQuizrunGames() : []).map(function (g) { return g.name; }).join(' · ') || '똥피하기 · 가시를 피해서') + ')이 나와요. 라운드마다 새 문제로 이어지고, 제한시간이 끝나면 시상식으로 이어져요!</p>' +
     '</div>';
 }
 function bindRcTimeControls() {
@@ -312,7 +312,7 @@ function renderTeacherModePicker() {
     '</div>' +
     (mode === 'race' ? rcTimeCardHTML() : '') +
     '<details class="card class-settings" id="class-settings"' + (settingsOpen ? ' open' : '') + '>' +
-    '<summary><span class="cs-title">⚙️ 수업 설정</span><span class="hint">문제 순서 섞기 · 답안지 섞기 · 하단 1~5등 랭킹 · 아바타 직접 선택 · 자동 저장</span></summary>' +
+    '<summary><span class="cs-title">⚙️ 수업 설정</span><span class="hint">문제 순서 섞기 · 답안지 섞기 · 하단 1~5등 랭킹 · 아바타 직접 선택' + (mode === 'race' ? ' · 포함할 미니게임' : '') + ' · 자동 저장</span></summary>' +
     '<div id="picker-settings" class="settings-card-body"></div>' +
     '</details>' +
     '<div class="picker-actions">' +
@@ -320,7 +320,7 @@ function renderTeacherModePicker() {
     '<button type="button" class="btn primary xl" id="btn-open-room">방 열기 →</button>' +
     '</div>' +
     '</div>';
-  mountSettings($('#picker-settings'), { classOnly: true });
+  mountSettings($('#picker-settings'), { classOnly: true, quizrun: mode === 'race' });
   const cs = $('#class-settings');
   if (cs) cs.addEventListener('toggle', function () { saveClassSettingsOpen(cs.open); });
   if (mode === 'race') bindRcTimeControls();

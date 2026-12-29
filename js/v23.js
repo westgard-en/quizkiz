@@ -64,7 +64,7 @@ function raceFreeDerive(room) {
   });
   Object.keys(graded).forEach(function (k) { if (graded[k]) noteKey(Number(k)); });
   Object.keys(mini).forEach(function (mk) {
-    const m = /^[cl](\d+)$/.exec(mk);
+    const m = /^[a-z](\d+)$/.exec(mk);
     if (!m) return;
     const n = Number(m[1]);
     if (n < base || !(mini[mk] && mini[mk][pid])) return;
@@ -242,7 +242,7 @@ function raceFreeTickInner() {
   if (rf.phase === 'mini') {
     const remain = Math.max(0, (Number(rf.miniEndsAt) || 0) - now);
     $$('[data-mini-remain]').forEach(function (el) { el.textContent = String(Math.ceil(remain / 1000)); });
-    const active = S.spikeGame || S.laserGame;
+    const active = (typeof qkRoomGameActive === 'function') ? qkRoomGameActive() : !!(S.spikeGame || S.laserGame);
     if (S.miniDoneKey === rf.miniKey && !active) raceFreeMiniFinished();
   }
 }
@@ -410,7 +410,7 @@ function raceFreeWatchdog() {
   if (rf.phase === 'mini') {
     rf.stallAt = 0;
     if (!rf.timerId) { try { rf.timerId = setInterval(raceFreeTick, 100); } catch (e) {} }
-    const active = !!(S.spikeGame || S.laserGame);
+    const active = (typeof qkRoomGameActive === 'function') ? qkRoomGameActive() : !!(S.spikeGame || S.laserGame);
     if (S.miniDoneKey === rf.miniKey && !active) { raceFreeMiniFinished(); return; }
     const end = Number(rf.miniEndsAt) || 0;
     if (end && now > end + RF_MINI_GRACE_MS) raceFreeForceNext(rf, '미니게임이 끝나지 않음');
@@ -420,20 +420,28 @@ if (typeof setInterval === 'function') setInterval(raceFreeWatchdog, 500);
 
 /* ── 개인 미니게임 ── */
 function raceFreePickMini(rf) {
-  // 2종(똥피하기 · 가시를 피해서)을 섞은 보따리에서 하나씩 → 균등 순환 + 랜덤
-  if (!Array.isArray(rf.miniBag) || !rf.miniBag.length) {
-    const bag = QK_GAMES.map(function (g) { return g.id; });
+  // v3.2.0: minigames/registry.js 의 「포함할 미니게임」(quizkiz.quizrun.games.v1) 중에서만 보따리로 → 균등 순환 + 랜덤
+  // 선택이 바뀌면 보따리에서 빠진 게임은 버리고, 새로 켜진 게임이 빠졌으면 다시 섞어요.
+  const enabled = (typeof qkQuizrunGames === 'function') ? qkQuizrunGames() : QK_GAMES;
+  const valid = enabled.map(function (g) { return g.id; });
+  if (!valid.length) valid.push(QK_GAMES[0].id);
+  let bag = Array.isArray(rf.miniBag) ? rf.miniBag.filter(function (id) { return valid.indexOf(id) >= 0; }) : [];
+  const missing = valid.some(function (id) { return bag.indexOf(id) < 0; });
+  if (!bag.length || (missing && rf.lastMiniBagSig !== valid.join(','))) {
+    bag = valid.slice();
     for (let i = bag.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       const t = bag[i]; bag[i] = bag[j]; bag[j] = t;
     }
-    rf.miniBag = bag;
   }
-  const kind = rf.miniBag.shift();
+  rf.lastMiniBagSig = valid.join(',');
+  const kind = bag.shift();
+  rf.miniBag = bag;
   const seed = Math.floor(Math.random() * 1e9);
   const qIdx = rf.qIdx;
   const game = qkGame(kind);
-  return { kind: game.id, miniKind: game.kind, miniMode: game.mode, key: game.kind.charAt(0) + qIdx, seed: seed, emoji: game.emoji, title: '다음 게임: ' + game.name + '!', sub: game.sub };
+  const durMs = (typeof qkQuizrunMs === 'function') ? qkQuizrunMs(game) : RF_MINI_MS;
+  return { kind: game.id, miniKind: game.miniKind, miniMode: game.mode, key: game.keyPrefix + qIdx, seed: seed, emoji: game.emoji, title: '다음 게임: ' + game.name + (/!$/.test(game.name) ? '' : '!'), sub: game.sub, durationMs: durMs };
 }
 
 /* 적응형 난이도 — 현재 실시간 순위(computeChaseV19, 로봇과의 거리) 상위 35%(최대 3위)에게만 1.15~1.25배 */
@@ -459,7 +467,7 @@ function raceFreeShowPreview(pick, mult) {
     '<div class="rf-pv-title">' + esc(pick.title) + '</div>' +
     '<div class="rf-pv-sub">' + esc(pick.sub) + '</div>' +
     (mult > 1 ? '<div class="rf-pv-boost">🔥 상위 랭킹 도전 배율 ×' + mult.toFixed(2) + '</div>' : '') +
-    '<div class="rf-pv-soon">곧 시작! 8초 미니게임</div>';
+    '<div class="rf-pv-soon">곧 시작! ' + Math.max(1, Math.round((Number(pick.durationMs) || RF_MINI_MS) / 1000)) + '초 미니게임</div>';
   document.body.appendChild(el);
   setTimeout(function () { if (el.parentNode) el.remove(); }, RF_PREVIEW_MS + 150);
 }
@@ -488,9 +496,10 @@ function raceFreeStartMini(room, afterQIdx) {
       if (Number(cur.meta && cur.meta.gameEndsAt) && Date.now() >= Number(cur.meta.gameEndsAt)) { rf.phase = 'idle'; return; }
       if (!isRaceFreeRoom(cur)) return;
       const now = Date.now();
+      const durMs = Number(pick.durationMs) || RF_MINI_MS;
       const pmeta = {
         state: 'minigame', miniKind: pick.miniKind, miniMode: pick.miniMode, miniKey: pick.key,
-        miniQ: afterQIdx, miniSeed: pick.seed, miniStartedAt: now, miniEndsAt: now + RF_MINI_MS,
+        miniQ: afterQIdx, miniSeed: pick.seed, miniStartedAt: now, miniEndsAt: now + durMs,
         diff: mult, freePersonal: true,
       };
       rf.phase = 'mini';
@@ -500,9 +509,11 @@ function raceFreeStartMini(room, afterQIdx) {
       const q = quizQuestionAt(cur, afterQIdx) || {};
       window.__qkNoMiniBanner = true;
       try {
-        qkGameByKind(pick.miniKind).start(fakeRoom, pmeta, q, afterQIdx, pick.key);
+        // v3.2.0: registry.js 단일 소스 — 똥피하기 · 가시를 피해서 · 한 줄 팡! · 스톱워치 타이밍! 모두 여기로 실행
+        if (typeof qkStartRoomGame === 'function') qkStartRoomGame(pick.kind, fakeRoom, pmeta, q, afterQIdx, pick.key, { durationMs: durMs });
+        else qkGameByKind(pick.miniKind).start(fakeRoom, pmeta, q, afterQIdx, pick.key);
       } finally { window.__qkNoMiniBanner = false; }
-      if (!(S.laserGame || S.spikeGame)) throw new Error('미니게임 화면이 만들어지지 않았어요');
+      if (!(typeof qkRoomGameActive === 'function' ? qkRoomGameActive() : (S.laserGame || S.spikeGame))) throw new Error('미니게임 화면이 만들어지지 않았어요');
       rf.timerId = setInterval(raceFreeTick, 100);
     } catch (e) { raceFreeAbortMini(rf, e); }
   }, RF_PREVIEW_MS);
@@ -635,7 +646,7 @@ function raceFreeNextBaseQ(room, meta) {
     if (isFinite(n) && n >= base && n + 1 > maxN) maxN = n + 1;
   });
   Object.keys((room && room.mini) || {}).forEach(function (mk) {
-    const m = /^[cl](\d+)$/.exec(mk);
+    const m = /^[a-z](\d+)$/.exec(mk);
     if (!m) return;
     const n = Number(m[1]);
     if (isFinite(n) && n >= base && n + 1 > maxN) maxN = n + 1;

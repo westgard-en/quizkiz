@@ -2397,7 +2397,7 @@ body.rc-board-on #teacher-root.has-rc-v19 { padding-bottom: 0; }
 .rc-lane { position: absolute; left: 0; right: 0; height: 2px; background: rgba(255, 255, 255, .92); }
 .rc-lane.ln1 { top: 20%; } .rc-lane.ln2 { top: 40%; } .rc-lane.ln3 { top: 60%; } .rc-lane.ln4 { top: 80%; }
 .rc-finish { position: absolute; right: 0; top: 0; bottom: 0; width: 44px; background: repeating-conic-gradient(#2c3550 0% 25%, #fff 0% 50%) 50% / 26px 26px; opacity: .9; border-left: 4px solid #fff; }
-.rc-runners { position: absolute; left: 0; right: 0; top: 28%; bottom: 0; }
+.rc-runners { position: absolute; left: 0; right: 0; top: 22%; bottom: 6%; }
 .rc-runner { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 4px; transition: left .7s cubic-bezier(.25, .9, .3, 1); z-index: 2; }
 .rc-name { background: #fff; border-radius: 999px; padding: 2px clamp(8px, .8vw, 14px); font-weight: 900; font-size: clamp(12px, 1.05vw, 19px); color: #334155; box-shadow: 0 3px 8px rgba(51, 65, 85, .16); white-space: nowrap; max-width: 22vw; overflow: hidden; text-overflow: ellipsis; }
 /* v2.4.1: 달리기 모션 — 통통 바운스(-6~-9px) + 살랑 기울기(±4deg), 학생마다 박자(--rc-delay·--rc-dur)가 달라요 */
@@ -2690,10 +2690,14 @@ body.booting .boot-note { display: block; }
   .teacher-shell { grid-template-columns: minmax(0, 1fr); }
   .t-drawer-btn { display: inline-flex; }
   .t-main-top { position: sticky; top: 0; z-index: 30; }
-  .t-side { position: fixed; left: 0; top: 0; bottom: 0; width: min(80vw, 290px); z-index: 70; border-radius: 0 20px 20px 0; transform: translateX(-105%); transition: transform .22s ease; overflow-y: auto; }
+  /* v3.2.0: ☰ 서랍이 상단 바(topbar z-index 40)와 모든 홈 UI 위에 오도록 — main 의 stacking context 도 함께 올려요 */
+  body.t-drawer-open main { z-index: 260; }
+  body.t-drawer-open #toast-root { z-index: 400; }
+  .t-side { position: fixed; left: 0; top: 0; bottom: 0; width: min(80vw, 290px); z-index: 320; border-radius: 0 20px 20px 0; transform: translateX(-105%); transition: transform .22s ease; overflow-y: auto; padding-top: calc(12px + env(safe-area-inset-top, 0px)); }
   .teacher-shell.side-open .t-side { transform: none; }
-  .teacher-shell.side-open .t-side-backdrop { display: block; position: fixed; inset: 0; z-index: 65; background: rgba(15, 23, 42, .45); }
+  .teacher-shell.side-open .t-side-backdrop { display: block; position: fixed; inset: 0; z-index: 310; background: rgba(15, 23, 42, .45); }
   .t-side-backdrop[hidden] { display: none !important; }
+  .t-side-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 4px 10px; margin-bottom: 2px; border-bottom: 1px dashed var(--line); }
 }
 
 /* 2) 홈 대시보드 — 모듈 카드 조립 */
@@ -2795,3 +2799,116 @@ body.booting .boot-note { display: block; }
 .ans-flash.has-detail { padding: 18px; text-align: center; }
 .ans-flash .af-main { display: block; font-size: clamp(40px, 11vw, 92px); font-weight: 900; line-height: 1.1; }
 .ans-flash .af-detail { display: inline-block; margin-top: 14px; max-width: 92vw; font-size: clamp(20px, 4.4vw, 40px); font-weight: 900; line-height: 1.3; word-break: keep-all; color: #111827; background: rgba(255, 255, 255, .94); border-radius: 20px; padding: 10px 22px; box-shadow: 0 10px 26px rgba(15, 23, 42, .2); }
+
+/* ═══════════════════════════════════════════════════════════════
+   v3.2.0 — 사이드바 메뉴 편집 · 서랍 상단 헤더 · 퀴즈런 미니게임 선택 ·
+            똥피하기 무지개 중앙 · 컨테이너 미니게임 호스트 · 공유 오락실
+   ═══════════════════════════════════════════════════════════════ */
+/* 1) 사이드바 서랍 상단 Quizkiz 라벨 + ✕ 닫기 (PC 고정 사이드바에서는 숨김) */
+.t-side-head { display: none; }
+.t-side-logo { display: inline-flex; align-items: center; gap: 6px; font-size: 18px; font-weight: 900; color: var(--ink); letter-spacing: -.4px; }
+.t-side-logo b { color: var(--primary); }
+.t-drawer-close { min-height: 42px; padding: 6px 12px; border-radius: 999px; border: 2px solid var(--line); background: #f7f9ff; font: inherit; font-size: 14px; font-weight: 900; color: var(--ink-2); cursor: pointer; }
+.t-drawer-close:hover { border-color: #c5c9ff; background: #eef2ff; }
+/* 1-b) 사이드바 관리자 편집 패널 */
+.t-side-admin { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; padding: 10px 6px 8px; border-radius: 14px; background: #fff8e8; border: 1.5px dashed #f2cf8a; }
+.sba-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12px; font-weight: 900; color: #92400e; }
+.sba-head small { font-weight: 800; color: #b45309; }
+.sba-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.sba-row { display: flex; align-items: center; gap: 4px; padding: 4px 5px; border-radius: 10px; background: #fff; border: 1.5px solid #f6e3bd; font-size: 12px; font-weight: 800; color: var(--ink-2); }
+.sba-row.on { border-color: #f2c46a; }
+.sba-row.fixed { background: #f3f6ff; border-color: #d5dcf5; }
+.sba-ico { flex: 0 0 auto; font-size: 15px; line-height: 1; }
+.sba-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sba-tools { display: inline-flex; align-items: center; gap: 2px; flex: 0 0 auto; }
+.sba-tools .hm-mini-btn { min-width: 26px; min-height: 28px; font-size: 12px; padding: 0 4px; border-radius: 8px; }
+.sba-tools .sba-add { width: auto; padding: 0 8px; white-space: nowrap; }
+.sba-fixed { font-size: 10.5px; font-weight: 900; color: #4f46e5; background: #e8ecff; border-radius: 999px; padding: 1px 7px; }
+.sba-hint { margin: 0; font-size: 10.5px; font-weight: 700; color: #a16207; line-height: 1.4; word-break: keep-all; }
+
+/* 2) ⚙️ 수업 설정 — 퀴즈런 「포함할 미니게임」 체크박스 */
+.setting-quizrun-games { flex-direction: column; align-items: stretch; gap: 8px; }
+.qr-games { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.qr-game-chip { position: relative; display: flex; align-items: center; gap: 6px; min-height: 46px; padding: 6px 10px; border-radius: 14px; border: 2px solid var(--line); background: #fbfcff; font-size: 14px; font-weight: 900; color: var(--ink-2); cursor: pointer; }
+.qr-game-chip input { position: absolute; opacity: 0; width: 100%; height: 100%; inset: 0; margin: 0; cursor: pointer; }
+.qr-game-chip .qrg-ico { font-size: 18px; line-height: 1; }
+.qr-game-chip .qrg-name { flex: 1 1 auto; min-width: 0; }
+.qr-game-chip .qrg-boost { flex: 0 0 auto; font-size: 10.5px; font-weight: 800; color: #6b76a0; }
+.qr-game-chip.on { border-color: var(--primary); background: var(--primary-soft); color: var(--primary-dark); box-shadow: var(--shadow-sm); }
+.qr-game-chip:not(.on) { opacity: .62; }
+.qr-game-chip:not(.on)::after { content: ''; position: absolute; inset: 0; border-radius: 12px; background: repeating-linear-gradient(135deg, transparent 0 6px, rgba(100,116,139,.09) 6px 12px); pointer-events: none; }
+
+/* 3) 똥피하기 무지개(🌈) + 똥(💩) 정중앙 겹침 — 시각 중심 = 히트박스 중심 */
+.dd-drop.rainbow { width: 1.45em; height: 1.45em; }
+.dd-drop.rainbow .dd-rb { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); line-height: 1; pointer-events: none; }
+.dd-drop.rainbow .dd-rb-rainbow { font-size: 1.32em; z-index: 0; }
+.dd-drop.rainbow .dd-rb-poop { font-size: 1em; z-index: 1; }
+
+/* 4) 컨테이너형 미니게임(한 줄 팡! · 스톱워치 타이밍!) — 퀴즈런 방 호스트 */
+.qk-room-host { width: 100%; height: min(74dvh, 760px); min-height: 430px; text-align: left; }
+.qk-room-done { width: 100%; }
+@media (max-width: 560px) { .qk-room-host { height: min(72dvh, 640px); min-height: 400px; } }
+
+/* 5) 🎮 미니게임 테스트 창 — 링크 복사 / QR */
+.mg-test-head { max-width: 760px; margin: 0 auto 10px; text-align: center; }
+.mg-test-head h2 { margin: 4px 0 4px; font-size: clamp(20px, 3.4vw, 28px); font-weight: 900; }
+.mg-test-arcade { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; margin: 8px 0 4px; }
+.mg-test-list { display: flex; flex-direction: column; gap: 8px; max-width: 760px; margin: 0 auto; }
+.mg-test-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: center; }
+.mg-test-play { min-width: 190px; }
+.mg-test-tools { margin: 10px 0 4px; }
+.tool-qr-box { max-width: 420px; margin: 12px auto 0; padding: 12px; border-radius: 18px; background: #fff; border: 2px solid var(--line); box-shadow: var(--shadow-sm); }
+.tool-qr-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.tool-qr-box .qr-url-row { margin-top: 8px; }
+
+/* 6) 🎮 공유 오락실 (?game=arcade · ?game={id}) */
+body.arcade-mode .topbar { display: none !important; }
+body.arcade-mode main { max-width: 1060px; padding: 14px clamp(10px, 2.4vw, 24px) 40px; }
+.arcade-home { display: flex; flex-direction: column; gap: 14px; }
+.arcade-head { text-align: center; display: flex; flex-direction: column; gap: 4px; padding: 6px 0 2px; }
+.arcade-logo { font-size: clamp(26px, 5vw, 40px); font-weight: 900; letter-spacing: -1px; color: #1f2a44; }
+.arcade-logo b { color: #7c3aed; }
+.arcade-sub { margin: 0; font-size: clamp(13px, 1.8vw, 16px); font-weight: 800; color: var(--muted); word-break: keep-all; }
+.arcade-opts { display: flex; flex-wrap: wrap; gap: 8px 18px; justify-content: center; align-items: center; padding: 10px 12px; border-radius: 20px; background: #fff; border: 2px solid var(--line); box-shadow: var(--shadow-sm); }
+.arc-opt-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.arc-opt-label { font-size: 13px; font-weight: 900; color: var(--ink-2); }
+.arc-opt-label small { font-weight: 700; color: var(--muted); }
+.arc-chips { display: inline-flex; gap: 6px; }
+.arc-chip { min-height: 44px; padding: 6px 14px; border-radius: 999px; border: 2.5px solid var(--line); background: #fbfcff; font: inherit; font-size: 15px; font-weight: 900; color: var(--ink-2); cursor: pointer; }
+.arc-chip:hover { border-color: #c5c9ff; }
+.arc-chip.active { border-color: #7c3aed; background: #ede9fe; color: #5b21b6; box-shadow: var(--shadow-sm); }
+.arcade-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.arc-card { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 18px 14px 14px; border-radius: 24px; background: linear-gradient(#ffffff, #f6f8ff); border: 2.5px solid #e2e8fb; box-shadow: 0 8px 20px rgba(51, 65, 85, .08); text-align: center; }
+.arc-card-emoji { font-size: clamp(48px, 8vw, 64px); line-height: 1.1; }
+.arc-card-name { font-size: clamp(18px, 2.4vw, 22px); font-weight: 900; color: #1f2a44; }
+.arc-card-sub { font-size: 12.5px; font-weight: 700; color: var(--muted); line-height: 1.4; word-break: keep-all; }
+.arc-card-boost { font-size: 11px; font-weight: 800; color: #6d28d9; background: #f3ebff; border-radius: 10px; padding: 3px 8px; line-height: 1.4; word-break: keep-all; }
+.arc-card-best { font-size: 12.5px; font-weight: 900; color: #92400e; background: #fff5d6; border-radius: 999px; padding: 4px 10px; line-height: 1.35; word-break: keep-all; }
+.arc-play-btn { margin-top: 4px; width: 100%; min-height: 52px; border: 0; border-radius: 16px; background: linear-gradient(#8b5cf6, #6d28d9); color: #fff; font: inherit; font-size: clamp(16px, 2vw, 19px); font-weight: 900; cursor: pointer; box-shadow: 0 5px 0 #4c1d95; }
+.arc-play-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 #4c1d95; }
+.arcade-foot { margin: 2px 0 0; text-align: center; font-size: 12px; font-weight: 700; color: var(--muted); line-height: 1.55; word-break: keep-all; }
+.arcade-play-bar { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; padding: 6px 4px 10px; }
+.arc-play-title { font-size: clamp(16px, 2.2vw, 21px); font-weight: 900; color: #1f2a44; }
+.arc-play-best { margin-left: auto; font-size: 13px; font-weight: 900; color: #92400e; background: #fff5d6; border-radius: 999px; padding: 4px 12px; }
+#arcade-stage { max-width: 860px; margin: 0 auto; }
+.arc-result { position: fixed; inset: 0; z-index: 250; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(15, 23, 42, .55); }
+.arc-result[hidden] { display: none !important; }
+.arc-result-card { width: min(100%, 420px); display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 20px 18px 18px; border-radius: 28px; background: linear-gradient(#ffffff, #f3f1ff); border: 3px solid #c4b5fd; box-shadow: 0 16px 40px rgba(30, 27, 75, .35); text-align: center; animation: arcPop .22s ease-out; }
+@keyframes arcPop { from { transform: scale(.9); opacity: .5; } to { transform: scale(1); opacity: 1; } }
+.arc-res-emoji { font-size: 54px; line-height: 1; }
+.arc-res-game { font-size: 13px; font-weight: 900; color: var(--muted); }
+.arc-new-badge { font-size: clamp(19px, 3.4vw, 24px); font-weight: 900; color: #fff; background: linear-gradient(90deg, #f59e0b, #ef4444, #ec4899); border-radius: 999px; padding: 6px 18px; box-shadow: 0 4px 12px rgba(236, 72, 153, .35); animation: arcBadge .6s ease-in-out infinite alternate; }
+@keyframes arcBadge { from { transform: scale(1) rotate(-1.5deg); } to { transform: scale(1.06) rotate(1.5deg); } }
+.arc-res-main { font-size: clamp(20px, 3.6vw, 27px); font-weight: 900; color: #1f2a44; line-height: 1.3; word-break: keep-all; }
+.arc-res-extra { font-size: 13px; font-weight: 800; color: var(--ink-2); line-height: 1.45; word-break: keep-all; }
+.arc-res-boost { font-size: 13.5px; font-weight: 800; color: #0f766e; background: #d5f7ee; border-radius: 999px; padding: 4px 12px; }
+.arc-res-best { font-size: 13px; font-weight: 900; color: #92400e; }
+.arc-res-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 4px; }
+.arc-res-actions .btn { min-height: 48px; min-width: 130px; }
+@media (prefers-reduced-motion: reduce) { .arc-new-badge, .arc-result-card { animation: none; } }
+@media (max-width: 900px) {
+  .t-side-head { display: flex; }
+}
+.arc-play-btn { margin-top: auto; }
+.arc-card { justify-content: flex-start; }
+.t-side-logo .t-side-name { display: inline-flex; align-items: baseline; gap: 0; }
