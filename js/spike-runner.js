@@ -1,11 +1,12 @@
 /* ═══════════════════════════════════════════════════════════════════
-   Quizkiz (퀴즈키즈) · js/spike-runner.js  (v3.2.1)
+   Quizkiz (퀴즈키즈) · js/spike-runner.js  (v3.2.2)
    ───────────────────────────────────────────────────────────────────
    · 「가시를 피해서」 — 점프로 가시를 넘고 코인을 모으는 기본 모드 1종만 실행해요 (v3.2.1)
      (비행기 · 웨이브 · 화살표 서브모드 로테이션은 삭제 — 오락실·퀴즈런·테스트 어디서 들어와도 항상 기본 모드)
    · 가시·코인 패턴은 매번(seed) 랜덤 생성 · 게임 시간(durationMs · endsAt) 끝까지
      스크롤 진행에 따라 가시·코인을 이어서 계속 생성해요(30초·60초도 끊기지 않음)
    · 결과는 기존 코인 기록 형식(c|개수|스턴|2배|at|이름) 그대로 저장 → Firebase 규칙 그대로 통과
+   · v3.2.2: 게임 밑 색깔 선택 팔레트(.neon-colors · data-neon) 삭제 — 색은 기존 기본값(neonColor() 기본 초록) 유지
    · 불러오는 순서 (index.html): utils → audio → quiz-data → firebase-sync → library →
      solo-and-choices → teacher-live → race-mode → coin-runner → spike-runner → student → editor → app
    ═══════════════════════════════════════════════════════════════════ */
@@ -195,7 +196,7 @@ function startSpikeGame(room, meta, q, qIndex, key) {
     '<canvas id="sp-canvas" class="sp-canvas" aria-label="가시를 피해서 게임 화면"></canvas>' +
     '<div class="sp-stun" id="spike-stun" hidden><b>쨍그랑!</b><small>남은 시간 동안 멈춤…</small></div>' +
     '</div>' +
-    '</div><div class="neon-colors">' + NEON_COLORS.map(function (c) { return '<button type="button" data-neon="' + c.id + '" aria-label="' + c.id + '" style="background:' + c.main + '"></button>'; }).join('') + '</div>' +
+    '</div>' +
     '<p class="sp-hint">' + esc(mode.hint) + '</p>' +
     '</div>');
   const cv = $('#sp-canvas');

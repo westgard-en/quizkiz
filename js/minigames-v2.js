@@ -47,19 +47,13 @@ function poopTouches(me, drop) {
   const l = a.left + a.width * (flip ? 1 - box.r : box.l), rt = a.left + a.width * (flip ? 1 - box.l : box.r);
   return x + r > l && x - r < rt && y + r > a.top + a.height * box.t && y - r < a.top + a.height * box.b;
 }
-/* v3.2.0: 똥 한 알 DOM — 무지개(🌈)는 똥(💩) 정중앙에 겹쳐 놓아요(아치/아우라가 뒤·위, 똥은 정중앙).
-   박스 중심 = 시각 중심 = 히트박스 중심이 같아요. */
+/* 똥 한 알 DOM — v3.2.2: 무지개(🌈)는 우산(☂️)처럼 단독 이모지로만 떨어져요(💩 겹침 없음).
+   슬로우 효과(맞으면 3초 동안 떨어지는 속도 0.5배)는 그대로예요. */
 function poopDropEl(type) {
   const el = document.createElement('span');
   el.className = 'dd-drop ' + type;
   el.style.fontSize = (34 * POOP_SCALE) + 'px';
-  if (type === 'rainbow') {
-    const rb = document.createElement('span'); rb.className = 'dd-rb dd-rb-rainbow'; rb.setAttribute('aria-hidden', 'true'); rb.textContent = '🌈';
-    const pp = document.createElement('span'); pp.className = 'dd-rb dd-rb-poop'; pp.setAttribute('aria-hidden', 'true'); pp.textContent = '💩';
-    el.appendChild(rb); el.appendChild(pp);
-  } else {
-    el.textContent = type === 'umbrella' ? '☂️' : '💩';
-  }
+  el.textContent = type === 'rainbow' ? '🌈' : (type === 'umbrella' ? '☂️' : '💩');
   return el;
 }
 function startPoopGame(room, meta, q, qIndex, key, opts) {

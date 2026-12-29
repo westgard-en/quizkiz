@@ -1,9 +1,9 @@
 {
-  "version": "3.1.0",
+  "version": "3.2.0",
   "frameSize": 240,
   "frameCount": 4,
   "frameMs": 120,
-  "animals": ["shiba", "cat", "bear", "rabbit", "dino", "panda", "sloth"],
+  "animals": ["shiba", "cat", "bear", "rabbit", "dino", "panda", "sloth", "capy", "axolotl", "penguin", "fox"],
   "avatars": [
     {"id": "shiba-painter", "animal": "shiba", "name": "화가 시바", "file": "shiba-painter.webp"},
     {"id": "shiba-astro", "animal": "shiba", "name": "우주 시바", "file": "shiba-astro.webp"},
@@ -40,5 +40,26 @@
     {"id": "sloth-coffee", "animal": "sloth", "name": "모닝 나무늘보", "file": "sloth-coffee.webp"},
     {"id": "sloth-flower", "animal": "sloth", "name": "나들이 나무늘보", "file": "sloth-flower.webp"},
     {"id": "sloth-skate", "animal": "sloth", "name": "보더 나무늘보", "file": "sloth-skate.webp"}
+,
+    {"id": "capy-yuzu", "animal": "capy", "name": "온천 카피바라", "file": "capy-yuzu.webp"},
+    {"id": "capy-shades", "animal": "capy", "name": "쿨한 카피바라", "file": "capy-shades.webp"},
+    {"id": "capy-bag", "animal": "capy", "name": "등교 카피바라", "file": "capy-bag.webp"},
+    {"id": "capy-rain", "animal": "capy", "name": "장화 카피바라", "file": "capy-rain.webp"},
+    {"id": "capy-baker", "animal": "capy", "name": "빵집 카피바라", "file": "capy-baker.webp"},
+    {"id": "axolotl-bubble", "animal": "axolotl", "name": "버블 우파루파", "file": "axolotl-bubble.webp"},
+    {"id": "axolotl-wizard", "animal": "axolotl", "name": "별빛 우파루파", "file": "axolotl-wizard.webp"},
+    {"id": "axolotl-sailor", "animal": "axolotl", "name": "세일러 우파루파", "file": "axolotl-sailor.webp"},
+    {"id": "axolotl-strawberry", "animal": "axolotl", "name": "딸기 우파루파", "file": "axolotl-strawberry.webp"},
+    {"id": "axolotl-sport", "animal": "axolotl", "name": "수영선수 우파루파", "file": "axolotl-sport.webp"},
+    {"id": "penguin-scarf", "animal": "penguin", "name": "겨울 펭귄", "file": "penguin-scarf.webp"},
+    {"id": "penguin-captain", "animal": "penguin", "name": "선장 펭귄", "file": "penguin-captain.webp"},
+    {"id": "penguin-music", "animal": "penguin", "name": "DJ 펭귄", "file": "penguin-music.webp"},
+    {"id": "penguin-icecream", "animal": "penguin", "name": "아이스크림 펭귄", "file": "penguin-icecream.webp"},
+    {"id": "penguin-cape", "animal": "penguin", "name": "히어로 펭귄", "file": "penguin-cape.webp"},
+    {"id": "fox-hanbok", "animal": "fox", "name": "도령 여우", "file": "fox-hanbok.webp"},
+    {"id": "fox-post", "animal": "fox", "name": "우체부 여우", "file": "fox-post.webp"},
+    {"id": "fox-flower", "animal": "fox", "name": "가을 여우", "file": "fox-flower.webp"},
+    {"id": "fox-tennis", "animal": "fox", "name": "테니스 여우", "file": "fox-tennis.webp"},
+    {"id": "fox-detective", "animal": "fox", "name": "셜록 여우", "file": "fox-detective.webp"}
   ]
 }

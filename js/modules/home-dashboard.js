@@ -15,7 +15,7 @@
       run: function () { if (window.QKHomeTools) window.QKHomeTools.openMiniTest(); },
     },
     {
-      id: 'avatar', ico: '🐾', title: '아바타 미리보기', sub: 'v3 동물 아바타 35종 미리 보기 · 🎲 다시 뽑기',
+      id: 'avatar', ico: '🐾', title: '아바타 미리보기', sub: 'v3 동물 아바타 55종 미리 보기 · 🎲 다시 뽑기',
       run: function () { if (window.QKHomeTools) window.QKHomeTools.openAvatarPreview(); },
     },
     {

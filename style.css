@@ -2581,8 +2581,6 @@ body.booting .boot-note { display: block; }
 .sp-wrap { display: flex; align-items: center; justify-content: center; min-height: 60dvh; background: #0f172a; border-radius: 16px; touch-action: none; user-select: none; }
 .sp-wrap .sp-stage { aspect-ratio: 16 / 9; width: min(100%, 960px, 70dvh * 16 / 9); max-height: 70dvh; margin: 0 auto; }
 @media (orientation: landscape) { .sp-wrap { min-height: 0; } }
-.neon-colors { display: flex; justify-content: center; gap: 8px; margin: 6px 0; }
-.neon-colors button { width: 30px; height: 30px; border-radius: 8px; border: 2px solid #fff; }
 .tool-back { position: fixed; inset: 0; z-index: 130; overflow: auto; padding: 16px; background: #f8fafc; color: #111827; text-align: center; }
 .tool-back button, .home-tools button, .home-tools select { min-height: 44px; margin: 4px; }
 .home-tools { text-align: center; }
@@ -2838,12 +2836,6 @@ body.booting .boot-note { display: block; }
 .qr-game-chip:not(.on) { opacity: .62; }
 .qr-game-chip:not(.on)::after { content: ''; position: absolute; inset: 0; border-radius: 12px; background: repeating-linear-gradient(135deg, transparent 0 6px, rgba(100,116,139,.09) 6px 12px); pointer-events: none; }
 
-/* 3) 똥피하기 무지개(🌈) + 똥(💩) 정중앙 겹침 — 시각 중심 = 히트박스 중심 */
-.dd-drop.rainbow { width: 1.45em; height: 1.45em; }
-.dd-drop.rainbow .dd-rb { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); line-height: 1; pointer-events: none; }
-.dd-drop.rainbow .dd-rb-rainbow { font-size: 1.32em; z-index: 0; }
-.dd-drop.rainbow .dd-rb-poop { font-size: 1em; z-index: 1; }
-
 /* 4) 컨테이너형 미니게임(한 줄 팡! · 스톱워치 타이밍!) — 퀴즈런 방 호스트 */
 .qk-room-host { width: 100%; height: min(74dvh, 760px); min-height: 430px; text-align: left; }
 .qk-room-done { width: 100%; }
@@ -2915,6 +2907,7 @@ body.arcade-mode main { max-width: 1060px; padding: 14px clamp(10px, 2.4vw, 24px
 
 /* ════════════════════════════════════════════════════════════════════
    v3.2.1 — 🎮 미니게임 테스트 컴팩트 · 🏆 오락실 오늘 랭킹(2단·3글자) · 🐾 아바타 35종 갤러리
+   v3.2.2 — 🐾 아바타 55종 갤러리 · 가시 색깔 팔레트 삭제 · 똥피하기 🌈 단독 이모지(CSS 정리)
    ════════════════════════════════════════════════════════════════════ */
 
 /* 1) 🎮 미니게임 테스트 — 오락실 전체 링크/QR 1줄 · 게임 선택 2×2 · 게임 누르면 자동 스크롤 */
@@ -2981,7 +2974,7 @@ body.arcade-mode main { max-width: 1060px; padding: 14px clamp(10px, 2.4vw, 24px
   .arc-rank-foot { margin-top: 6px; font-size: 10.5px; }
 }
 
-/* 3) 🐾 아바타 미리보기 — 7동물 · 35종 전체 갤러리 */
+/* 3) 🐾 아바타 미리보기 — 11동물 · 55종 전체 갤러리 */
 .av-prev-head { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; margin: 4px 0 6px; }
 .av-prev-head h2 { margin: 0; font-size: clamp(19px, 3vw, 26px); font-weight: 900; }
 .av-prev-all-head { margin: 10px 0 4px; font-size: 15px; font-weight: 900; color: #1f2a44; }

@@ -14,7 +14,7 @@
 
 
 /* ───────────────────────── 상수 & 유틸 ───────────────────────── */
-const APP_VERSION = '3.2.1'; // v3.2.1: 가시를 피해서 기본 모드 1종 고정 + 30/60초 연속 생성(코인·가시) · 미니게임 테스트 2×2 컴팩트 + 자동 스크롤(개별 링크/QR 삭제) · 공유 오락실 오늘 랭킹(3글자 이름 · localStorage) + PC 2단 · 판다·나무늘보 v3 아바타 10종(25→35종)
+const APP_VERSION = '3.2.2'; // v3.2.2: 1차 배치 v3 아바타 20종(35→55종: 카피바라·아홀로틀·펭귄·여우) · 가시를 피해서 색깔 선택 UI 삭제 · 똥피하기 무지개 🌈 단독 표시
 const QUIZ_KEY = 'quizkiz.quiz.v1';
 const LIBRARY_KEY = 'quizkiz.library.v1';
 const LIBRARY_FAV_KEY = 'quizkiz.library.favorites.v1'; // v1.5: ★ 즐겨찾기 (퀴즈 ID 목록)

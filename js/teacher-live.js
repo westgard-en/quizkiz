@@ -361,7 +361,7 @@ async function openTeacherRoom() {
         mode: mode, teamSeed: 0,
         // v1.8.4: 교사가 고른 섞기 설정을 방 meta에 저장 → 접속한 모든 학생에게 똑같이 적용
         shuffleQuestions: !!settings.shuffleQuestions, shuffleOptions: !!settings.shuffleOptions,
-        // v2.6.3: 기본 설정의 '아바타 직접 선택하기'(localStorage, 기본값 ON)를 방 meta 로 전달 — 학생이 대기실에서 동물 35종 중 골라요
+        // v2.6.3: 기본 설정의 '아바타 직접 선택하기'(localStorage, 기본값 ON)를 방 meta 로 전달 — 학생이 대기실에서 동물 55종 중 골라요
         avatarChoose: settings.avatarChoose !== false,
         questionStartedAt: 0, questionEndsAt: 0,
         createdAt: Date.now(), updatedAt: Date.now(),
