@@ -6,9 +6,10 @@
  * · 비DOM container → console.warn + no-op · durationMs 비유효 → 10000 · onFinish 자연 종료 시 1회
  *   (score, { score, baseScore, boosterRate, boosterTier, cuts, perfect, good, misses, maxCombo, durationMs })
  *   · stop()/destroy() 는 onFinish 없음 · destroy() 는 루트 DOM 제거
- * · 가위 마커가 리본 띠(파스텔 4색 랜덤) 위를 0→100%→0% 왕복. 기준 편도 1.15초(왕복 2.3초), 라운드마다 +8% (상한 10초 1.8 · 30초 2.4 · 60초 3.0)
- * · 0.0초 왼쪽 끝(0%) 등장, 0.2초 후 이동 시작(그 전에도 탭 가능·x=0 판정)
- * · 판정: |x−50| ≤ 6%p PERFECT +3점 · 6 < |x−50| ≤ 15%p GOOD +1점(30초+ 라운드 5부터 ±13%p) · 그 밖 MISS 0점+리본 구겨짐+0.3초 대기
+ * · v3.6.0: 가위 마커가 리본 띠(파스텔 4색 랜덤) 위를 0↔100% 왕복. 기준 편도 1.15초(왕복 2.3초), 라운드마다 +8% (상한 10초 1.8 · 30초 2.4 · 60초 3.0)
+ * · v3.6.0: 목표 구역 PERFECT/GOOD 중심이 왼쪽(26%)·가운데(50%)·오른쪽(74%) 중 매 판 랜덤 · 시작 위치(6~94%)와 방향(→/←)도 매 컷 랜덤(구역 근처는 피해 시작) · 0.2초 뒤 이동 시작
+ * · v3.6.0: 리본 띠 높이 약 1.75배(76→132px · 모바일 120px) · 가위 약 1.8배(56→100px · 모바일 92px)
+ * · 판정: |x−zoneX| ≤ 6%p PERFECT +3점 · 6 < |x−zoneX| ≤ 15%p GOOD +1점(30초+ 라운드 5부터 ±13%p) · 그 밖 MISS 0점+리본 구겨짐+0.3초 대기
  * · 컷 연출 200ms(가위 닫힘 + 리본 분리 + 잘린 단면) → 다음 라운드(새 리본 색, 속도 상승) · 입력 잠금: 컷 200ms · MISS 300ms
  * · 콤보는 점수 가산 없음(GOOD 이상 연속 성공 횟수 maxCombo만 stats에 기록) · cuts = 탭한 횟수(perfect+good+misses)
  * · 부스터(10초 기준): 10점↑ +6% / 5~9점 +3% / 4점↓ +0% (30·60초 기준값 ×3·×6) · score = round(baseScore×(1+rate)), 0점→0
@@ -21,6 +22,7 @@ var GID='paper-slice',GNAME='✂️ 딱 맞게 자르기!',GEMO='✂️';
 var SATTR='data-qk-style',SVALUE='paper-slice',SVGNS='http://www.w3.org/2000/svg';
 var DEFMS=10000,READY_MS=200,CUT_MS=200,MISS_MS=300,ONE_WAY_MS=1150;
 var PERFECT_HALF=6,GOOD_HALF=15,GOOD_HALF_LONG=13,LONG_ROUND=5,SPEED_STEP=0.08;
+var ZONE_POS=[26,50,74]; // v3.6.0: 자르기 목표 구역(왼쪽·가운데·오른쪽)을 매 판 랜덤
 var RIBBON_COLORS=['#F7B7C8','#9FE0C8','#C9B8F0','#FFE08A'];
 var TRACK_BG='#FFF6E5';
 function capFor(dur){return dur>=60000?3.0:(dur>=30000?2.4:1.8);}
@@ -92,7 +94,7 @@ return g;
 }
 
 var CSS_TEXT=`.ps,.ps *,.ps *::before,.ps *::after{box-sizing:border-box}
-.ps{--jf:"Jua","Pretendard","Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",sans-serif;--gh:76px;--sc:56px;position:relative;width:100%;height:100%;min-height:0;overflow:hidden;display:flex;align-items:center;justify-content:center;padding:clamp(6px,1.4vw,14px);padding-bottom:calc(clamp(6px,1.4vw,14px) + env(safe-area-inset-bottom,0px));color:#5A4633;font-family:var(--jf);line-height:1.15;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation;background:linear-gradient(180deg,#F9ECDA 0%,#F5E6CF 55%,#EED9BC 100%)}
+.ps{--jf:"Jua","Pretendard","Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",sans-serif;--gh:132px;--sc:100px;position:relative;width:100%;height:100%;min-height:0;overflow:hidden;display:flex;align-items:center;justify-content:center;padding:clamp(6px,1.4vw,14px);padding-bottom:calc(clamp(6px,1.4vw,14px) + env(safe-area-inset-bottom,0px));color:#5A4633;font-family:var(--jf);line-height:1.15;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation;background:linear-gradient(180deg,#F9ECDA 0%,#F5E6CF 55%,#EED9BC 100%)}
 .ps-mat{position:absolute;inset:clamp(3px,1.1vw,11px);z-index:0;border-radius:30px;background-color:#C89B6A;background-image:radial-gradient(rgba(169,123,79,.4) 1.1px,transparent 1.3px),repeating-linear-gradient(90deg,rgba(255,255,255,.06) 0 6px,transparent 6px 16px);background-size:22px 22px,auto;border:5px solid #A97B4F;box-shadow:inset 0 0 0 3px #D9B384,inset 0 8px 22px rgba(90,70,51,.28);pointer-events:none}
 .ps-prop{position:absolute;display:block;height:auto;pointer-events:none;opacity:.96}
 .ps-spool{left:clamp(8px,2.6vw,56px);bottom:clamp(8px,2.6vh,54px);width:clamp(50px,9vw,118px)}
@@ -119,12 +121,12 @@ var CSS_TEXT=`.ps,.ps *,.ps *::before,.ps *::after{box-sizing:border-box}
 .ps-judge.ps-judge-miss .ps-jpts{background:rgba(232,97,90,.22)}
 .ps-judge.ps-pop{animation:ps-pop 180ms ease-out}
 @keyframes ps-pop{0%{transform:scale(.82)}60%{transform:scale(1.1)}100%{transform:scale(1)}}
-.ps-gauge{--x:0%;position:relative;width:100%;max-width:420px;height:var(--gh);margin:0 auto;border-radius:16px;background:#FFF6E5;box-shadow:0 4px 0 #DCC19B,inset 0 2px 6px rgba(90,70,51,.2);cursor:pointer}
+.ps-gauge{--x:0%;position:relative;width:100%;max-width:420px;height:var(--gh);margin:8px auto 0;border-radius:16px;background:#FFF6E5;box-shadow:0 4px 0 #DCC19B,inset 0 2px 6px rgba(90,70,51,.2);cursor:pointer}
 .ps-half{position:absolute;inset:0;border-radius:14px;overflow:hidden;transition:transform 90ms ease-out;will-change:transform}
 .ps-rib{position:absolute;inset:0;background-color:var(--rb,#F7B7C8);background-image:repeating-linear-gradient(45deg,rgba(255,255,255,.42) 0 4px,rgba(255,255,255,0) 4px 13px),repeating-linear-gradient(-45deg,rgba(90,70,51,.08) 0 2px,rgba(90,70,51,0) 2px 15px);transition:background-color .15s}
 .ps-zone{position:absolute;top:0;bottom:0}
-.ps-zgood{left:calc(50% - var(--ghalf,15%));width:calc(var(--ghalf,15%) * 2);background:repeating-linear-gradient(45deg,rgba(255,255,255,.5) 0 2px,transparent 2px 9px),rgba(76,154,94,.86);box-shadow:inset 0 0 0 2px rgba(255,255,255,.72)}
-.ps-zperf{left:44%;width:12%;background:repeating-linear-gradient(45deg,rgba(255,255,255,.85) 0 2px,transparent 2px 7px),repeating-linear-gradient(-45deg,rgba(90,70,51,.36) 0 2px,transparent 2px 7px),rgba(242,183,5,.94);box-shadow:inset 0 0 0 2px rgba(255,255,255,.88)}
+.ps-zgood{left:calc(var(--tx,50%) - var(--ghalf,15%));width:calc(var(--ghalf,15%) * 2);background:repeating-linear-gradient(45deg,rgba(255,255,255,.5) 0 2px,transparent 2px 9px),rgba(76,154,94,.86);box-shadow:inset 0 0 0 2px rgba(255,255,255,.72)}
+.ps-zperf{left:calc(var(--tx,50%) - 6%);width:12%;background:repeating-linear-gradient(45deg,rgba(255,255,255,.85) 0 2px,transparent 2px 7px),repeating-linear-gradient(-45deg,rgba(90,70,51,.36) 0 2px,transparent 2px 7px),rgba(242,183,5,.94);box-shadow:inset 0 0 0 2px rgba(255,255,255,.88)}
 .ps-notch{position:absolute;left:0;width:100%;height:clamp(5px,1vh,8px);display:block;pointer-events:none}
 .ps-notch-t{top:0}
 .ps-notch-b{bottom:0;transform:scaleY(-1)}
@@ -136,7 +138,7 @@ var CSS_TEXT=`.ps,.ps *,.ps *::before,.ps *::after{box-sizing:border-box}
 .ps-zlab{position:absolute;top:74%;transform:translate(-50%,-50%);font-weight:900;white-space:nowrap}
 .ps-zlab-perf{left:50%;top:48%;font-size:clamp(7.5px,2.1vw,9.5px);padding:1px 3px;border-radius:4px;background:rgba(255,255,255,.8);color:#5A4633;letter-spacing:0;text-shadow:none}
 .ps-zlab-good{top:82%;font-size:clamp(7px,1.9vw,9px);color:#FFFFFF;letter-spacing:.01em;text-shadow:0 1px 2px rgba(31,77,46,.9)}
-.ps-marker{position:absolute;left:var(--x);top:50%;width:var(--sc);height:calc(var(--sc) * 1.125);transform:translate(-50%,-97%);z-index:5;pointer-events:none;will-change:left}
+.ps-marker{position:absolute;left:var(--x);top:50%;width:var(--sc);height:calc(var(--sc) * 1.125);transform:translate(-50%,-82%);z-index:5;pointer-events:none;will-change:left}
 .ps-scsv{display:block;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 3px 3px rgba(90,70,51,.35))}
 .ps-bl{transform-box:view-box;transform-origin:32px 42px;transition:transform 70ms ease-out}
 .ps-bl-a{transform:rotate(12deg)}
@@ -172,7 +174,7 @@ var CSS_TEXT=`.ps,.ps *,.ps *::before,.ps *::after{box-sizing:border-box}
 .ps-resbase{font-size:clamp(12px,1.8vh,14px);font-weight:700;color:#5A4633}
 .ps-resetc{font-size:clamp(11px,1.6vh,13px);color:#8A6A48}
 @media (min-width:768px) and (max-width:1180px) and (orientation:landscape){.ps-card{width:min(100%,600px)}.ps-gauge,.ps-cutbtn{max-width:560px}}
-@media (max-width:560px){.ps{--gh:68px;--sc:48px}.ps-cutbtn{height:84px;min-height:80px}.ps-key{display:none}.ps-spool{width:clamp(44px,13vw,72px)}.ps-tape{width:clamp(40px,11vw,64px)}}
+@media (max-width:560px){.ps{--gh:120px;--sc:92px}.ps-cutbtn{height:84px;min-height:80px}.ps-key{display:none}.ps-spool{width:clamp(44px,13vw,72px)}.ps-tape{width:clamp(40px,11vw,64px)}}
 @media (hover:none){.ps-key{display:none}}
 @media (prefers-reduced-motion:reduce){.ps-bl,.ps-half,.ps-rib{transition:none}.ps-gauge.ps-cut .ps-scsv{animation:none}.ps-gauge.ps-crumple .ps-ha{animation:none;transform:scaleY(.9)}.ps-gauge.ps-crumple .ps-hb{animation:none;transform:scaleY(.9)}.ps-spk{display:none}.ps-judge.ps-pop{animation:none}.ps-res{animation:none}}`;
 
@@ -190,6 +192,7 @@ var finCb=typeof opts.onFinish==='function'?opts.onFinish:null;
 var th=boostTh(dur);
 var finished=false,stopped=false,destroyed=false,phase='ready';
 var round=1,roundMult=multFor(1,dur),goodHalf=goodHalfFor(dur,1),ribbonIdx=0,prevRibbon=-1;
+var zoneX=50,posStart=0,moveDir=1; // v3.6.0: 목표 구역 중심 · 매 판 시작 위치·방향 랜덤
 var baseScore=0,finalScore=0,perfect=0,good=0,misses=0,cuts=0,combo=0,maxCombo=0;
 var curX=0,cutX=0,lastVerdict=null;
 var moveStart=0,startedAt=nowT();
@@ -272,9 +275,25 @@ function applyX(x){curX=x;gauge.style.setProperty('--x',x.toFixed(2)+'%');}
 function applyRoundVars(){
 gauge.style.setProperty('--rb',RIBBON_COLORS[ribbonIdx]);
 gauge.style.setProperty('--ghalf',goodHalf+'%');
-var l=(50-(goodHalf+PERFECT_HALF)/2).toFixed(2)+'%',r=(50+(goodHalf+PERFECT_HALF)/2).toFixed(2)+'%';
-labL.style.left=l;labR.style.left=r;
+gauge.style.setProperty('--tx',zoneX+'%');
+var l=(zoneX-(goodHalf+PERFECT_HALF)/2).toFixed(2)+'%',r=(zoneX+(goodHalf+PERFECT_HALF)/2).toFixed(2)+'%';
+labL.style.left=l;labR.style.left=r;labP.style.left=zoneX+'%';
 halfA.style.clipPath='none';halfB.style.clipPath='none';
+}
+function pickZone(){
+var prev=zoneX,i=randInt(ZONE_POS.length),g=0;
+while(ZONE_POS[i]===prev&&g++<6)i=(i+1+randInt(ZONE_POS.length-1))%ZONE_POS.length;
+zoneX=ZONE_POS[i];
+}
+function pickStart(){
+var g=0;
+do{posStart=6+randInt(89);moveDir=Math.random()<0.5?1:-1;g++;}
+while(g<12&&Math.abs(posStart-zoneX)<goodHalf+PERFECT_HALF+4);
+}
+function syncZoneAttrs(){
+rootEl.setAttribute('data-zone',String(zoneX));
+rootEl.setAttribute('data-start-x',String(posStart));
+rootEl.setAttribute('data-dir',String(moveDir));
 }
 function pickRibbon(){
 var i=randInt(RIBBON_COLORS.length);
@@ -285,7 +304,8 @@ function updateHud(){scoreV.textContent=String(baseScore);}
 function posAt(t){
 var el=t-moveStart;if(el<0)el=0;
 var dist=el*(roundMult*100/ONE_WAY_MS);
-var p=dist%200;
+var raw=posStart+moveDir*dist;
+var p=((raw%200)+200)%200;
 return p<=100?p:200-p;
 }
 
@@ -327,7 +347,7 @@ gauge.classList.remove('ps-crumple');
 gauge.classList.add('ps-cut');
 }
 function judge(x,t){
-var dx=Math.abs(x-50);dx=Math.round(dx*1e6)/1e6;
+var dx=Math.abs(x-zoneX);dx=Math.round(dx*1e6)/1e6;
 cutX=x;applyX(x);
 clear(fxEl);
 var res;
@@ -363,8 +383,8 @@ clear(fxEl);
 round++;
 roundMult=multFor(round,dur);
 goodHalf=goodHalfFor(dur,round);
-pickRibbon();applyRoundVars();
-applyX(0);
+pickRibbon();pickZone();pickStart();applyRoundVars();syncZoneAttrs();
+applyX(posStart);
 rootEl.setAttribute('data-round',String(round));
 phase='moving';rootEl.setAttribute('data-phase','moving');
 moveStart=nowT();
@@ -375,7 +395,7 @@ var t=nowT();
 if(t-startedAt>=dur){finish();return;}
 var gr=gauge&&gauge.getBoundingClientRect?gauge.getBoundingClientRect():null;
 if(!gr||!(gr.width>0))return;
-if(phase==='ready'){judge(0,t);return;}
+if(phase==='ready'){judge(posStart,t);return;}
 if(phase!=='moving')return;
 judge(posAt(t),t);
 }
@@ -479,14 +499,14 @@ function getState(){
 var live=runningNow();
 var rate=boosterFor(baseScore,dur);
 var x=(live&&phase==='moving')?posAt(nowT()):curX;
-return{id:GID,phase:phase,running:live,round:round,roundMult:roundMult,goodHalf:goodHalf,x:Math.round(x*100)/100,score:finished?finalScore:baseScore,baseScore:baseScore,perfect:perfect,good:good,misses:misses,cuts:cuts,combo:combo,maxCombo:maxCombo,boosterRate:rate,boosterTier:tierFor(rate),timeLeftMs:live?Math.max(0,Math.round(dur-(nowT()-startedAt))):0,durationMs:dur,muted:muted,finished:finished,stopped:stopped,destroyed:destroyed,locked:!(live&&(phase==='moving'||phase==='ready')),lastVerdict:lastVerdict};
+return{id:GID,phase:phase,running:live,round:round,roundMult:roundMult,goodHalf:goodHalf,zoneX:zoneX,startX:posStart,dir:moveDir,x:Math.round(x*100)/100,score:finished?finalScore:baseScore,baseScore:baseScore,perfect:perfect,good:good,misses:misses,cuts:cuts,combo:combo,maxCombo:maxCombo,boosterRate:rate,boosterTier:tierFor(rate),timeLeftMs:live?Math.max(0,Math.round(dur-(nowT()-startedAt))):0,durationMs:dur,muted:muted,finished:finished,stopped:stopped,destroyed:destroyed,locked:!(live&&(phase==='moving'||phase==='ready')),lastVerdict:lastVerdict};
 }
 
 rootEl.addEventListener('click',onClick,false);
 muteBtn.addEventListener('click',onMute,false);
 document.addEventListener('keydown',onKey,false);
-pickRibbon();applyRoundVars();
-applyX(0);
+pickRibbon();pickZone();pickStart();applyRoundVars();syncZoneAttrs();
+applyX(posStart);
 timeFill.style.width='100%';
 updateHud();
 rafId=raf(tick);

@@ -14,7 +14,7 @@
 
 
 /* ───────────────────────── 상수 & 유틸 ───────────────────────── */
-const APP_VERSION = '3.5.0'; // v3.5.0: 🎮 신규 미니게임 10종 통합 (ID-004 ~ ID-013 · QK_GAMES 20종 · shadow-match .sm→.shm 패치 · relay 힌트/목표 20종)
+const APP_VERSION = '3.6.0'; // v3.6.0: 🎮 미니게임 26종 통합 (ID-014~ID-021 · 연잎 퐁당!·딩동 순서 기억! 삭제 · 2글자 keyPrefix pn·ck · 퀴즈런 단일 레이스 · 릴레이 하트 난이도 상승)
 const QUIZ_KEY = 'quizkiz.quiz.v1';
 const LIBRARY_KEY = 'quizkiz.library.v1';
 const LIBRARY_FAV_KEY = 'quizkiz.library.favorites.v1'; // v1.5: ★ 즐겨찾기 (퀴즈 ID 목록)

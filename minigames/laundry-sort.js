@@ -10,6 +10,7 @@
  * v3.3.3 — 뽀송 코튼 스티커풍 전면 교체 (시안 3번 downloads/laundry-style-3-sticker.png)
  *   · 배경: 민트 파스텔 벽 + 뽀송 크림 패널(점선 스티치 테두리) · 따뜻한 크림/파스텔 팔레트
  *   · 상의 4종: 줄무늬 반팔티(top-stripe-tee) · 민트 후드티(top-mint-hoodie) · 노랑 가디건(top-yellow-cardigan) · 빨강 니트 스웨터(top-red-sweater)
+ *   · v3.6.0: 색상 변주 — CSS filter(hue-rotate·saturate)로 옷마다 3가지 색감(8×3=24 모습)
  *   · 하의 4종: 청바지(bot-jeans) · 카키 반바지(bot-khaki-shorts) · 코랄 플리츠 치마(bot-coral-skirt) · 네이비 트레이닝바지(bot-navy-joggers)
  *   · 바구니 2종: basket-top(민트 리본) · basket-bot(코랄 리본)
  *   · 에셋: assets/minigames/laundry-sort/*.webp (굵은 흰색 다이컷 테두리 코튼 스티커 10종 · 투명 WebP)
@@ -40,6 +41,18 @@
     { id: 'skirt', cat: 'bottom', name: '코랄 플리츠 치마', src: ASSET_BASE + 'bot-coral-skirt.webp' },
     { id: 'pants', cat: 'bottom', name: '네이비 트레이닝바지', src: ASSET_BASE + 'bot-navy-joggers.webp' }
   ];
+  /* v3.6.0: 색상 변주 — 스티커 WebP 는 그대로 두고 CSS filter(hue-rotate·saturate·brightness)로
+     옷마다 3가지 색감 = 8벌 × 3 = 24가지 모습 (흰 스티커 테두리는 무채색이라 hue-rotate 영향 0) */
+  var LOOKS = {
+    tee: ['', 'hue-rotate(210deg) saturate(1.55)', 'hue-rotate(-70deg) saturate(1.65)'],
+    hoodie: ['', 'hue-rotate(135deg) saturate(1.3)', 'hue-rotate(-95deg) saturate(1.4)'],
+    cardigan: ['', 'hue-rotate(145deg) saturate(1.2)', 'hue-rotate(-130deg) saturate(1.4)'],
+    sweater: ['', 'hue-rotate(235deg) saturate(1.25)', 'hue-rotate(-42deg) saturate(1.3)'],
+    jeans: ['', 'hue-rotate(78deg) saturate(1.3)', 'hue-rotate(275deg) saturate(1.3)'],
+    shorts: ['', 'hue-rotate(175deg) saturate(1.4)', 'hue-rotate(-110deg) saturate(1.45)'],
+    skirt: ['', 'hue-rotate(115deg) saturate(1.2)', 'hue-rotate(255deg) saturate(1.3)'],
+    pants: ['', 'hue-rotate(150deg) saturate(1.6) brightness(1.18)', 'hue-rotate(300deg) saturate(1.5) brightness(1.12)']
+  };
   var GARMENT_BY_ID = {};
   for (var gi = 0; gi < GARMENTS.length; gi++) GARMENT_BY_ID[GARMENTS[gi].id] = GARMENTS[gi];
   var BASKETS = {
@@ -143,6 +156,7 @@
     '.ls-fx{position:absolute;inset:0;z-index:5;pointer-events:none;overflow:hidden}\n' +
     '.ls-fly{position:absolute;pointer-events:none;animation:lsFly .46s ease-in forwards}\n' +
     '.ls-fly img{width:100%;height:100%;object-fit:contain;display:block}\n' +
+    '.ls .ls-art{filter:var(--ls-f,drop-shadow(0 5px 0 rgba(150,120,90,.2)))}\n' +
     '@keyframes lsFly{0%{transform:translate(0,0) rotate(0) scale(1);opacity:1}100%{transform:translate(var(--tx,0px),var(--ty,0px)) rotate(var(--rot,0deg)) scale(.62);opacity:.12}}\n' +
     '.ls-spark{position:absolute;width:var(--sz,6px);height:var(--sz,6px);border-radius:50%;background:var(--pc,#ffd36b);animation:lsSpark .6s ease-out forwards}\n' +
     '@keyframes lsSpark{0%{transform:translate(0,0) scale(1);opacity:1}100%{transform:translate(var(--dx,0px),var(--dy,0px)) scale(.4);opacity:0}}\n' +
@@ -196,7 +210,7 @@
     var score = 0, sorted = 0, combo = 0, maxCombo = 0, hits = 0, misses = 0;
     var phase = 'playing', running = true, finished = false, stopped = false, destroyed = false, muted = false;
     var startedAt = nowMs(), rafId = 0, pending = [], actx = null, lockUntil = 0;
-    var seq = [], seqAt = 0;
+    var seq = [], seqLook = [], seqAt = 0;
 
     ensureStyle(doc);
 
@@ -211,13 +225,15 @@
       return parent;
     }
     function clear(el) { while (el.firstChild) el.removeChild(el.firstChild); }
-    function garmentImg(g, cls) {
+    function garmentImg(g, cls, look) {
       var im = doc.createElement('img');
       im.src = g.src;
       im.alt = '';
       im.draggable = false;
       if (cls) im.className = cls;
       im.setAttribute('data-kind', g.id);
+      im.setAttribute('data-look', look || 'base');
+      if (look) im.style.setProperty('--ls-f', look + ' drop-shadow(0 5px 0 rgba(150,120,90,.2))');
       return im;
     }
     function warmAssets() {
@@ -226,9 +242,13 @@
     }
 
     function nextKind() {
-      var k;
-      do { k = GARMENTS[randInt(GARMENTS.length)].id; } while (seq.length && seq[seq.length - 1] === k);
-      seq.push(k);
+      var k, guard = 0;
+      do { k = GARMENTS[randInt(GARMENTS.length)].id; guard++; } while (seq.length && seq[seq.length - 1] === k && guard < 24);
+      var looks = LOOKS[k] || [''];
+      var prevLook = seqLook.length ? seqLook[seqLook.length - 1] : null;
+      var lk = looks[randInt(looks.length)], lg = 0;
+      while (prevLook != null && lk === prevLook && lg++ < 12) lk = looks[randInt(looks.length)];
+      seq.push(k); seqLook.push(lk);
       return k;
     }
     function ensureSeq(n) { while (seq.length < n) nextKind(); }
@@ -306,9 +326,11 @@
 
     function renderCurrent(animate) {
       var g = GARMENT_BY_ID[seq[seqAt]];
+      var look = seqLook[seqAt] || '';
       clear(curEl);
-      curEl.appendChild(garmentImg(g, 'ls-art'));
+      curEl.appendChild(garmentImg(g, 'ls-art', look));
       curEl.setAttribute('data-kind', g.id);
+      curEl.setAttribute('data-look-resolved', look || 'base');
       curEl.setAttribute('data-cat', g.cat);
       curEl.setAttribute('aria-label', '빨래');
       curEl.classList.remove('is-enter', 'is-wrong');
@@ -319,7 +341,7 @@
         var g = GARMENT_BY_ID[seq[seqAt + 1 + i]];
         var el = nextEls[i];
         clear(el);
-        el.appendChild(garmentImg(g, 'ls-art'));
+        el.appendChild(garmentImg(g, 'ls-art', seqLook[seqAt + 1 + i] || ''));
         el.setAttribute('data-kind', g.id);
         el.setAttribute('data-cat', g.cat);
         el.setAttribute('aria-label', '다음 빨래 ' + (i + 1));
@@ -386,7 +408,7 @@
     function removeLater(node, ms) { later(function () { if (node.parentNode) node.parentNode.removeChild(node); }, ms); }
 
     /* ── 스티커 이펙트: 옷 날아가기 · 반짝이 · 점수 팝 ── */
-    function spawnFlight(g, side) {
+    function spawnFlight(g, side, look) {
       var fr = fx.getBoundingClientRect(), sr = curEl.getBoundingClientRect();
       var btn = side === 'top' ? leftBtn : rightBtn, br = btn.getBoundingClientRect();
       var sx = sr.left - fr.left + sr.width / 2, sy = sr.top - fr.top + sr.height / 2;
@@ -399,7 +421,7 @@
       fly.style.setProperty('--tx', (ex - sx).toFixed(1) + 'px');
       fly.style.setProperty('--ty', (ey - sy).toFixed(1) + 'px');
       fly.style.setProperty('--rot', (side === 'top' ? '-18deg' : '18deg'));
-      fly.appendChild(garmentImg(g, 'ls-art'));
+      fly.appendChild(garmentImg(g, 'ls-art', look || ''));
       fx.appendChild(fly);
       removeLater(fly, 470);
     }
@@ -444,7 +466,7 @@
       score += gain;
       updateHud();
       var btn = side === 'top' ? leftBtn : rightBtn;
-      spawnFlight(g, side);
+      spawnFlight(g, side, seqLook[seqAt] || '');
       btn.classList.remove('is-caught'); void btn.offsetWidth; btn.classList.add('is-caught');
       later(function () { btn.classList.remove('is-caught'); }, 430);
       later(function () { burstAt(btn, combo); }, 320);
@@ -562,14 +584,14 @@
     }
     function getState() {
       var cur = GARMENT_BY_ID[seq[seqAt]] || null, q = [], t = nowMs();
-      for (var i = 1; i <= 2; i++) { var g = GARMENT_BY_ID[seq[seqAt + i]]; if (g) q.push({ kind: g.id, cat: g.cat, name: g.name }); }
+      for (var i = 1; i <= 2; i++) { var g = GARMENT_BY_ID[seq[seqAt + i]]; if (g) q.push({ kind: g.id, cat: g.cat, name: g.name, look: seqLook[seqAt + i] || '' }); }
       var active = running && !finished && !stopped && !destroyed;
       return {
         id: GAME_ID, phase: phase, running: running, finished: finished, stopped: stopped, destroyed: destroyed,
         score: score, sorted: sorted, combo: combo, maxCombo: maxCombo, hits: hits, misses: misses, durationMs: dur,
         timeLeftMs: active ? Math.max(0, Math.round(remaining())) : 0, muted: muted,
         locked: active && t < lockUntil, lockLeftMs: (active && t < lockUntil) ? Math.round(lockUntil - t) : 0,
-        current: cur ? { kind: cur.id, cat: cur.cat, name: cur.name } : null, queue: q
+        current: cur ? { kind: cur.id, cat: cur.cat, name: cur.name, look: seqLook[seqAt] || '' } : null, queue: q
       };
     }
 

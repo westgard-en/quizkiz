@@ -356,6 +356,48 @@
       const coins = Math.max(0, Math.round(Number(payload.coins) || 0));
       v = coins; label = '코인 ' + coins + '개'; main = '코인 ' + coins + '개 획득!';
       tierIdx = qkBoostTierOfResult('dash', payload);
+    } else if (g.id === 'pipe-turn') {
+      const solved = Math.max(0, Math.round(Number(payload.solved) || 0));
+      const score = Math.round(Number(payload.score) || 0);
+      v = score; label = score + '점 · 연결 ' + solved + '개'; main = solved + '개 연결! · ' + score + '점';
+      tierIdx = qkBoostTierOfResult('pipe-turn', payload);
+    } else if (g.id === 'wood-chop') {
+      const chopped = Math.max(0, Math.round(Number(payload.chopped) || 0));
+      const score = Math.round(Number(payload.score) || 0);
+      v = score; label = score + '점 · ' + chopped + '개 자름'; main = chopped + '개 자름! · ' + score + '점';
+      tierIdx = qkBoostTierOfResult('wood-chop', payload);
+    } else if (g.id === 'scale-balance') {
+      const correct = Math.max(0, Math.round(Number(payload.correct) || 0));
+      const score = Math.round(Number(payload.score) || 0);
+      v = score; label = score + '점 · 정답 ' + correct + '문제'; main = correct + '문제! · ' + score + '점';
+      tierIdx = qkBoostTierOfResult('scale-balance', payload);
+    } else if (g.id === 'mole-bonk') {
+      const bonks = Math.max(0, Math.round(Number(payload.bonks) || 0));
+      const score = Math.round(Number(payload.score) || 0);
+      v = score; label = score + '점 · 콕 ' + bonks + '번'; main = bonks + '번 콕! · ' + score + '점';
+      tierIdx = qkBoostTierOfResult('mole-bonk', payload);
+    } else if (g.id === 'color-mix') {
+      const correct = Math.max(0, Math.round(Number(payload.correct) || 0));
+      const score = Math.round(Number(payload.score) || 0);
+      v = score; label = score + '점 · 정답 ' + correct + '문제'; main = correct + '문제! · ' + score + '점';
+      tierIdx = qkBoostTierOfResult('color-mix', payload);
+    } else if (g.id === 'clock-read') {
+      const correct = Math.max(0, Math.round(Number(payload.correct) || 0));
+      const score = Math.round(Number(payload.score) || 0);
+      v = score; label = score + '점 · 정답 ' + correct + '문제'; main = correct + '문제! · ' + score + '점';
+      tierIdx = qkBoostTierOfResult('clock-read', payload);
+    } else if (g.id === 'piano-drop') {
+      const pf = Math.max(0, Math.round(Number(payload.perfect) || 0));
+      const gd = Math.max(0, Math.round(Number(payload.good) || 0));
+      const score = Math.round(Number(payload.score) || 0);
+      v = score; label = score + '점 · 성공 ' + (pf + gd) + '번'; main = '성공 ' + (pf + gd) + '번! · ' + score + '점';
+      extra = 'PERFECT ' + pf + ' · GOOD ' + gd;
+      tierIdx = qkBoostTierOfResult('piano-drop', payload);
+    } else if (g.id === 'cake-pin') {
+      const placements = Math.max(0, Math.round(Number(payload.placements) || 0));
+      const score = Math.round(Number(payload.score) || 0);
+      v = score; label = score + '점 · 꽂기 ' + placements + '번'; main = placements + '번 꽂기! · ' + score + '점';
+      tierIdx = qkBoostTierOfResult('cake-pin', payload);
     } else {
       const score = Math.max(0, Math.round(Number(payload.score) || 0));
       v = score; label = score + '점'; main = score + '점';

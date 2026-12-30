@@ -363,9 +363,23 @@ function tickSpikeGame(ts) {
   const rect = g.canvas.getBoundingClientRect();
   g.w = Math.max(280, Math.round(rect.width || g.w));
   g.h = Math.max(180, Math.round(rect.height || g.h));
+  const prevGroundY = g.groundY;
   g.groundY = g.h - Math.max(30, Math.round(g.h * 0.13));
   g.topY = Math.max(10, Math.round(g.h * 0.06));
   g.px = Math.max(42, Math.round(g.w * 0.16));
+  /* v3.6.0: 세로 무대 크기로 바뀌면 바닥선이 움직여요 — 벽·부스터·오브·가시의 y 도 같은 만큼 옮겨 바닥 아래/위로 어긋나지 않게 해요 */
+  if (g.level && prevGroundY !== g.groundY) {
+    const dy = g.groundY - (Number.isFinite(Number(g.level.genFloorY)) ? Number(g.level.genFloorY) : prevGroundY);
+    if (dy) {
+      g.level.walls.forEach(function (w) { w.y += dy; });
+      g.level.pads.forEach(function (p) { p.y += dy; });
+      g.level.orbs.forEach(function (o) { o.y += dy; });
+      g.level.spikes.forEach(function (sp) { if (sp.y != null) sp.y += dy; });
+      g.level.genFloorY = g.groundY;
+      g.py += dy;
+    }
+    g.level.genFloorY = g.groundY;
+  }
   g.dpr = Math.min(2, window.devicePixelRatio || 1);
   if (g.canvas.width !== Math.round(g.w * g.dpr) || g.canvas.height !== Math.round(g.h * g.dpr)) {
     g.canvas.width = Math.round(g.w * g.dpr);

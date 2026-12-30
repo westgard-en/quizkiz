@@ -522,9 +522,27 @@ function syncAcornSoundBtn(root) {
   btn.setAttribute('aria-pressed', on ? 'true' : 'false');
   btn.title = on ? '배경음악 끄기' : '배경음악 켜기';
 }
+/* v3.6.0: 교사 도토리 보드 상단 여백 — sticky 상단 바 높이를 재서 보드가 그 아래에 딱 맞게 시작하게 해요 (1위 가림 방지) */
+function acornSyncTopbarHeight() {
+  try {
+    const tb = document.querySelector('.topbar');
+    const h = (tb && tb.offsetHeight) ? tb.offsetHeight : 66;
+    document.documentElement.style.setProperty('--ac-tb-h', h + 'px');
+    document.body.style.setProperty('--ac-tb-h', h + 'px');
+  } catch (e) {}
+}
+let acornTbBound = false;
+function acornBindTopbarSync() {
+  acornSyncTopbarHeight();
+  if (acornTbBound) return;
+  acornTbBound = true;
+  window.addEventListener('resize', acornSyncTopbarHeight);
+  window.addEventListener('orientationchange', acornSyncTopbarHeight);
+}
 function renderTeacherAcorn(room) {
   const root = $('#teacher-root');
   if (!root) return;
+  acornBindTopbarSync();
   root.innerHTML = '<div class="stage ac-stage-teacher" id="ac-teacher">' + acornBoardHTML(room) + '</div>';
   const endBtn = root.querySelector('#btn-ac-end');
   if (endBtn) endBtn.addEventListener('click', async function () {

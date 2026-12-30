@@ -44,17 +44,24 @@
     'popcorn-pop': '팝콘 톡!',
     'odd-sticker': '다른 거 찾아!',
     'ruler-catch': '자 잡아!',
-    /* v3.5.0: ID-004 ~ ID-013 신규 10종 */
-    'lilypad-hop': '연잎 골라!',
+    /* v3.5.0: ID-004 ~ ID-013 중 8종 (v3.6.0: 연잎 퐁당!·딩동 순서 기억! 삭제) */
     'balloon-order': '번호대로 톡!',
     'marble-count': '구슬 세어!',
     'shadow-match': '그림자 찾아!',
-    'chime-memory': '순서 따라!',
-    'paper-slice': '가운데 자르!',
+    'paper-slice': '딱 맞게 잘라!',
     'mini-pair': '짝 찾아!',
     'magnet-tilt': '같은 색 받아!',
     'shell-shuffle': '별 찾아!',
-    'rps-flash': '지시대로 내!'
+    'rps-flash': '지시대로 내!',
+    /* v3.6.0: ID-014 ~ ID-021 신규 8종 */
+    'pipe-turn': '관 돌려!',
+    'wood-chop': '반대쪽 톡!',
+    'scale-balance': '무게 맞춰!',
+    'mole-bonk': '잎 두더지 콕!',
+    'color-mix': '무슨 색?',
+    'clock-read': '몇 시?',
+    'piano-drop': '박자에 톡!',
+    'cake-pin': '12시에 톡!'
   };
   const DEFAULT_HINT = '목표를 넘겨!';
   const DEFAULT_GOAL = '목표: +3% 부스터 이상';
@@ -73,18 +80,59 @@
     'popcorn-pop': function () { return '목표: 5개 이상 (+3%)'; },
     'odd-sticker': function () { return '목표: 3판 이상 (+3%)'; },
     'ruler-catch': function () { return '목표: 최고 12cm 이내 (+3%)'; },
-    /* v3.5.0: ID-004 ~ ID-013 신규 10종 — 1등급(+3%) 문턱을 제한시간에 비례해 반올림(각 게임 내부 문턱과 동일) */
-    'lilypad-hop': function (sec) { return '목표: 점프 ' + Math.max(1, Math.round(8 * sec / 10)) + '번 이상 (+3%)'; },
+    /* v3.5.0: ID-004 ~ ID-013 중 8종 — 1등급(+3%) 문턱을 제한시간에 비례해 반올림(각 게임 내부 문턱과 동일) */
     'balloon-order': function (sec) { return '목표: 풍선 ' + Math.max(1, Math.round(7 * sec / 10)) + '개 이상 (+3%)'; },
     'marble-count': function (sec) { return '목표: 정답 ' + Math.max(1, Math.round(2 * sec / 10)) + '문제 이상 (+3%)'; },
     'shadow-match': function (sec) { return '목표: 정답 ' + Math.max(1, Math.round(4 * sec / 10)) + '문제 이상 (+3%)'; },
-    'chime-memory': function (sec) { return '목표: ' + Math.max(1, Math.round(2 * sec / 10)) + '판 이상 (+3%)'; },
     'paper-slice': function (sec) { return '목표: ' + Math.max(1, Math.round(5 * sec / 10)) + '점 이상 (+3%)'; },
     'mini-pair': function (sec) { return '목표: ' + Math.max(1, Math.round(3 * sec / 10)) + '쌍 이상 (+3%)'; },
     'magnet-tilt': function (sec) { return '목표: 구슬 ' + Math.max(1, Math.round(5 * sec / 10)) + '개 이상 (+3%)'; },
     'shell-shuffle': function (sec) { return '목표: ' + Math.max(1, Math.round(2 * sec / 10)) + '판 이상 (+3%)'; },
-    'rps-flash': function (sec) { return '목표: 정답 ' + Math.max(1, Math.round(5 * sec / 10)) + '문제 이상 (+3%)'; }
+    'rps-flash': function (sec) { return '목표: 정답 ' + Math.max(1, Math.round(5 * sec / 10)) + '문제 이상 (+3%)'; },
+    /* v3.6.0: ID-014 ~ ID-021 신규 8종 */
+    'pipe-turn': function (sec) { return '목표: ' + Math.max(1, Math.round(2 * sec / 10)) + '개 연결 (+3%)'; },
+    'wood-chop': function (sec) { return '목표: ' + Math.max(1, Math.round(6 * sec / 10)) + '개 자르기 (+3%)'; },
+    'scale-balance': function (sec) { return '목표: 정답 ' + Math.max(1, Math.round(3 * sec / 10)) + '문제 이상 (+3%)'; },
+    'mole-bonk': function (sec) { return '목표: 두더지 ' + Math.max(1, Math.round(5 * sec / 10)) + '번 콕 (+3%)'; },
+    'color-mix': function (sec) { return '목표: 정답 ' + Math.max(1, Math.round(3 * sec / 10)) + '문제 이상 (+3%)'; },
+    'clock-read': function (sec) { return '목표: 정답 ' + Math.max(1, Math.round(2 * sec / 10)) + '문제 이상 (+3%)'; },
+    'piano-drop': function (sec) { return '목표: 건반 ' + Math.max(1, Math.round(7 * sec / 10)) + '번 성공 (+3%)'; },
+    'cake-pin': function (sec) { return '목표: 촛불 ' + Math.max(1, Math.round(3 * sec / 10)) + '번 꽂기 (+3%)'; }
   };
+  /* v3.6.0: 6판+ 도전 구간(2등급 +6%) 목표 문구 — 각 게임 부스터 2등급 문턱과 같은 수치 */
+  const GOALS2 = {
+    'bear-salmon': function (sec) {
+      var t2 = (typeof qkBearSalmonThresholds === 'function') ? qkBearSalmonThresholds(sec * 1000).t2 : Math.ceil(6 * sec / 10);
+      return '목표: 연어 ' + t2 + '마리 이상 (+6%)';
+    },
+    'dash': function () { return '목표: 코인 20개 이상 (+6%)'; },
+    'line-pang': function () { return '목표: 5줄 이상 (+6%)'; },
+    'retro-stopwatch': function () { return '목표: 퍼펙트 ±0.20초 이내'; },
+    'fruit-shop': function () { return '목표: 주문 4개 이상 (+6%)'; },
+    'laundry-sort': function () { return '목표: 12벌 이상 (+6%)'; },
+    'burger-stack': function () { return '목표: 8층 이상 (+6%)'; },
+    'popcorn-pop': function () { return '목표: 10개 이상 (+6%)'; },
+    'odd-sticker': function () { return '목표: 6판 이상 (+6%)'; },
+    'ruler-catch': function () { return '목표: 최고 5cm 이내 (+6%)'; },
+    'balloon-order': function () { return '목표: 풍선 12개 이상 (+6%)'; },
+    'marble-count': function () { return '목표: 정답 4문제 이상 (+6%)'; },
+    'shadow-match': function () { return '목표: 정답 7문제 이상 (+6%)'; },
+    'paper-slice': function () { return '목표: 10점 이상 (+6%)'; },
+    'mini-pair': function () { return '목표: 6쌍 이상 (+6%)'; },
+    'magnet-tilt': function () { return '목표: 구슬 9개 이상 (+6%)'; },
+    'shell-shuffle': function () { return '목표: 3판 이상 (+6%)'; },
+    'rps-flash': function () { return '목표: 정답 8문제 이상 (+6%)'; },
+    'pipe-turn': function (sec) { return '목표: ' + Math.max(1, Math.round(4 * sec / 10)) + '개 연결 (+6%)'; },
+    'wood-chop': function (sec) { return '목표: ' + Math.max(1, Math.round(11 * sec / 10)) + '개 자르기 (+6%)'; },
+    'scale-balance': function (sec) { return '목표: 정답 ' + Math.max(1, Math.round(5 * sec / 10)) + '문제 이상 (+6%)'; },
+    'mole-bonk': function (sec) { return '목표: 두더지 ' + Math.max(1, Math.round(8 * sec / 10)) + '번 콕 (+6%)'; },
+    'color-mix': function (sec) { return '목표: 정답 ' + Math.max(1, Math.round(5 * sec / 10)) + '문제 이상 (+6%)'; },
+    'clock-read': function (sec) { return '목표: 정답 ' + Math.max(1, Math.round(4 * sec / 10)) + '문제 이상 (+6%)'; },
+    'piano-drop': function (sec) { return '목표: 건반 ' + Math.max(1, Math.round(12 * sec / 10)) + '번 성공 (+6%)'; },
+    'cake-pin': function (sec) { return '목표: 촛불 ' + Math.max(1, Math.round(6 * sec / 10)) + '번 꽂기 (+6%)'; }
+  };
+  /* v3.6.0: 하트 난이도 상승 — 1~5판(웜업)은 1등급(+3%) 이상 통과, 6판부터(메인)는 2등급(+6%) 이상이어야 통과 */
+  const WARMUP_ROUNDS = 5;
 
   let root = null, stageEl = null, hostEl = null, roomEl = null, hudEl = null;
   let startEl = null, cardEl = null, flashEl = null, overEl = null;
@@ -153,7 +201,11 @@
     return pickGame(prevId);
   }
   function hintFor(id) { return Object.prototype.hasOwnProperty.call(HINTS, id) ? HINTS[id] : DEFAULT_HINT; }
-  function goalFor(id, sec) { return Object.prototype.hasOwnProperty.call(GOALS, id) ? GOALS[id](sec) : DEFAULT_GOAL; }
+  function needTierForRound(round) { return (Number(round) || 1) > WARMUP_ROUNDS ? 2 : 1; }
+  function goalFor(id, sec, needTier) {
+    if ((Number(needTier) || 1) >= 2 && Object.prototype.hasOwnProperty.call(GOALS2, id)) return GOALS2[id](sec);
+    return Object.prototype.hasOwnProperty.call(GOALS, id) ? GOALS[id](sec) : DEFAULT_GOAL;
+  }
   function durationSec(cleared) { return Math.max(MIN_SEC, BASE_SEC - Math.floor(Math.max(0, Number(cleared) || 0) / STEP_CLEARS)); }
 
   /* ── 판정 어댑터 ──
@@ -177,7 +229,8 @@
     }
     return 0;
   }
-  function judge(gameId, score, stats) { return judgeTier(gameId, score, stats) >= 1; }
+  function judge(gameId, score, stats, round) { return judgeTier(gameId, score, stats) >= needTierForRound(round); }
+  function judgeForRound(round, gameId, score, stats) { var tier = judgeTier(gameId, score, stats); var need = needTierForRound(round); return { ok: tier >= need, tier: tier, need: need }; }
 
   function scoreOf(score, stats) {
     var s = stats || {};
@@ -205,16 +258,23 @@
       return cm != null ? ('최고 ' + cm.toFixed(1) + 'cm') : '놓침';
     }
     /* v3.5.0: ID-004 ~ ID-013 신규 10종 플래시 요약 */
-    if (gameId === 'lilypad-hop') return '점프 ' + Math.max(0, Math.round(Number(s.jumps || 0))) + '번';
     if (gameId === 'balloon-order') return '풍선 ' + Math.max(0, Math.round(Number(s.popped || 0))) + '개';
     if (gameId === 'marble-count') return '정답 ' + Math.max(0, Math.round(Number(s.correct || 0))) + '문제';
     if (gameId === 'shadow-match') return '정답 ' + Math.max(0, Math.round(Number(s.correct || 0))) + '문제';
-    if (gameId === 'chime-memory') return Math.max(0, Math.round(Number(s.roundsCleared || 0))) + '판';
     if (gameId === 'paper-slice') return Math.max(0, Math.round(Number(s.baseScore || 0))) + '점';
     if (gameId === 'mini-pair') return Math.max(0, Math.round(Number(s.pairsFound || 0))) + '쌍';
     if (gameId === 'magnet-tilt') return '구슬 ' + Math.max(0, Math.round(Number(s.received || 0))) + '개';
     if (gameId === 'shell-shuffle') return Math.max(0, Math.round(Number(s.rounds || 0))) + '판';
     if (gameId === 'rps-flash') return '정답 ' + Math.max(0, Math.round(Number(s.correct || 0))) + '문제';
+    /* v3.6.0: ID-014 ~ ID-021 신규 8종 플래시 요약 */
+    if (gameId === 'pipe-turn') return '연결 ' + Math.max(0, Math.round(Number(s.solved || 0))) + '개';
+    if (gameId === 'wood-chop') return Math.max(0, Math.round(Number(s.chopped || 0))) + '개 자름';
+    if (gameId === 'scale-balance') return '정답 ' + Math.max(0, Math.round(Number(s.correct || 0))) + '문제';
+    if (gameId === 'mole-bonk') return '콕 ' + Math.max(0, Math.round(Number(s.bonks || 0))) + '번';
+    if (gameId === 'color-mix') return '정답 ' + Math.max(0, Math.round(Number(s.correct || 0))) + '문제';
+    if (gameId === 'clock-read') return '정답 ' + Math.max(0, Math.round(Number(s.correct || 0))) + '문제';
+    if (gameId === 'piano-drop') return '성공 ' + (Math.max(0, Math.round(Number(s.perfect || 0))) + Math.max(0, Math.round(Number(s.good || 0)))) + '번';
+    if (gameId === 'cake-pin') return '꽂기 ' + Math.max(0, Math.round(Number(s.placements || 0))) + '번';
     return scoreOf(score, s) + '점';
   }
 
@@ -263,6 +323,9 @@
     var r = $('rl-round'); if (r) r.textContent = 'R' + run.round;
     var h = $('rl-hearts'); if (h) { h.textContent = heartsText(run.hearts); h.setAttribute('aria-label', '하트 ' + run.hearts + '개'); }
     var c = $('rl-cleared'); if (c) c.textContent = '클리어 ' + run.cleared;
+    var need = needTierForRound(run.round);
+    if (root) root.dataset.needTier = String(need);
+    var nd = $('rl-need'); if (nd) { nd.textContent = need >= 2 ? '🔥 도전 +6%' : '기본 +3%'; nd.dataset.need = String(need); }
   }
   function renderStart() {
     if (!startEl) return;
@@ -271,7 +334,7 @@
       '<div class="rl-pool-badge" id="rl-pool" data-rl-pool>🎮 <b>' + pool + '종 랜덤</b></div>' +
       '<div class="rl-title">🎲 무한 릴레이</div>' +
       '<div class="rl-hearts-big" aria-label="하트 3개">❤️❤️❤️</div>' +
-      '<p class="rl-desc">목표 넘으면 클리어! 못 넘으면 하트 -1</p>' +
+      '<p class="rl-desc">목표 넘으면 클리어! 못 넘으면 하트 -1<br><small class="rl-desc-level">1~5판은 +3% 이상 · 6판부터는 +6% 이상!</small></p>' +
       '<div class="rl-best-box"><span class="rl-best-label">오늘 최고 기록</span><b class="rl-best-val" id="rl-best" data-rl-best>' + todayBest() + '판</b></div>' +
       '<button type="button" class="rl-start-btn" id="rl-start-btn" data-rl-start>▶ 시작</button>' +
       '<a class="rl-arcade-link" href="' + escHtml(arcadeHref()) + '" data-rl-arcade>← 오락실</a>' +
@@ -281,12 +344,15 @@
     var g = cur.game;
     if (cardEl) {
       cardEl.dataset.game = g.id;
+      var needTier = needTierForRound(run.round);
+      var levelText = needTier >= 2 ? '🔥 도전 구간 (6판~) · +6% 이상' : '기본 구간 (1~5판) · +3% 이상';
       cardEl.innerHTML = '<div class="rl-card-inner" id="rl-card-inner">' +
         '<div class="rl-card-round" id="rl-card-round">R' + run.round + '</div>' +
+        '<div class="rl-card-level" id="rl-card-level" data-rl-level="' + needTier + '">' + escHtml(levelText) + '</div>' +
         '<div class="rl-card-emoji" aria-hidden="true">' + g.emoji + '</div>' +
         '<div class="rl-card-name">' + escHtml(g.name) + '</div>' +
         '<div class="rl-card-hint">' + escHtml(hintFor(g.id)) + '</div>' +
-        '<div class="rl-card-goal">' + escHtml(goalFor(g.id, cur.sec)) + '</div>' +
+        '<div class="rl-card-goal" id="rl-card-goal">' + escHtml(goalFor(g.id, cur.sec, needTier)) + '</div>' +
         '<div class="rl-card-time">' + (cur.isWatch ? '⏱ 1판 승부' : ('⏱ ' + cur.sec + '초')) + '</div>' +
         '<div class="rl-card-bar"><i></i></div>' +
         '</div>';
@@ -299,7 +365,7 @@
       flashEl.dataset.ok = ok ? '1' : '0';
       flashEl.innerHTML = '<div class="rl-flash-box">' +
         '<div class="rl-flash-big">' + (ok ? '✅ 클리어!' : '💔 아쉽! 하트 -1') + '</div>' +
-        '<div class="rl-flash-sub">' + g.emoji + ' ' + escHtml(info.detail) + ' · ' + escHtml(info.boostText) + (ok ? '' : (' · 남은 하트 ' + run.hearts)) + '</div>' +
+        '<div class="rl-flash-sub">' + g.emoji + ' ' + escHtml(info.detail) + ' · ' + escHtml(info.boostText) + (ok ? '' : (' (목표 +' + (needTierForRound(run.round) >= 2 ? 6 : 3) + '%) · 남은 하트 ' + run.hearts)) + '</div>' +
         '</div>';
     }
     setPhase('flash', { gameId: g.id });
@@ -448,7 +514,8 @@
     var g = a.game;
     var cur = run.cur;
     var tier = judgeTier(g.id, score, stats);
-    var ok = tier >= 1;
+    var needTier = needTierForRound(run.round);
+    var ok = tier >= needTier;
     var pct = (typeof qkBoostPct === 'function') ? qkBoostPct(tier) : (tier >= 2 ? 6 : (tier >= 1 ? 3 : 0));
     var sc = scoreOf(score, stats);
     var detail = detailFor(g.id, score, stats);
@@ -559,6 +626,7 @@
       '<span class="rl-hud-round" id="rl-round" data-rl-round>R1</span>' +
       '<span class="rl-hud-hearts" id="rl-hearts" data-rl-hearts aria-label="하트 3개">❤️❤️❤️</span>' +
       '<span class="rl-hud-cleared" id="rl-cleared" data-rl-cleared>클리어 0</span>' +
+      '<span class="rl-hud-need" id="rl-need" data-rl-need data-need="1">기본 +3%</span>' +
       '<button type="button" class="rl-close" id="rl-close" data-rl-close aria-label="릴레이 그만하기" title="그만하기">✕</button>' +
       '</div>' +
       '<div class="rl-stage" id="rl-stage" hidden>' +
@@ -624,6 +692,7 @@
     tryBoot: tryBoot, start: startRun, stop: stopRun, again: startRun,
     todayStr: todayStr, loadBest: loadBest, todayBest: todayBest, saveBest: saveBest,
     pickGame: pickGame, hintFor: hintFor, goalFor: goalFor, durationSec: durationSec,
+    WARMUP_ROUNDS: WARMUP_ROUNDS, needTierForRound: needTierForRound, judgeForRound: judgeForRound,
     judge: judge, judgeTier: judgeTier, detailFor: detailFor, scoreOf: scoreOf,
     _forceNext: function (id) { forcedGameId = (id == null || id === '') ? null : String(id); },
     getState: function () {
@@ -632,7 +701,8 @@
         run: run ? {
           round: run.round, hearts: run.hearts, cleared: run.cleared, streak: run.streak, bestStreak: run.bestStreak,
           score: run.score, records: run.records.map(function (r) { return { round: r.round, id: r.id, ok: r.ok, score: r.score }; }),
-          prevBest: run.prevBest, newRecord: run.newRecord, lastGameId: run.lastGameId
+          prevBest: run.prevBest, newRecord: run.newRecord, lastGameId: run.lastGameId,
+          needTier: needTierForRound(run.round)
         } : null,
         active: active ? { gameId: active.gameId, finished: active.finished, kind: active.kind, key: active.key } : null,
         lastResult: run && run.lastResult ? run.lastResult : null,

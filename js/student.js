@@ -174,11 +174,6 @@ async function joinStudent() {
       pid = 'p_' + uid();
       const player = { id: pid, name: name, joinedAt: Date.now(), score: 0, correctCount: 0 };
       if (avatar) player.avatar = avatar;
-      if (room.meta && room.meta.state !== 'lobby' && room.meta.roundStartedAt) {
-        const others = computeChaseV19(room).map(function (x) { return x.pos; });
-        player.joinBase = Number(room.meta.roundBaseQ) || 0;
-        player.joinPos = others.length ? Math.min.apply(null, others) : 0; // v3.1.0: 퀴즈런 — 중간 입장은 이번 라운드 맨 뒤에서 출발
-      }
       await adapter.set(pin, 'players/' + pid, player);
       }
     }
@@ -601,22 +596,12 @@ function studentRaceQuestionHTML(room, q, qIndex, mine, draft) {
     : '<div class="wait-banner">' + studentAnswerHint(q) + ' <small>(답한 친구 <b data-answered-count>' + answeredCount + '</b>명)</small></div>';
   const startAt = Number(room.meta.questionStartedAt) || 0;
   const launchPending = startAt - Date.now() > 0;
-  // v1.9: 퀴즈런 — 현재 라운드(R x/y) · 이번 라운드 몇 번째 문제(Q n) · 라운드 완료 배너
+  // v3.6.0: 퀴즈런 단일 레이스 — 라운드 표시·완료 배너 없이 문제 번호(Q n)만 보여요
   const rm = room.meta || {};
-  const round = Math.max(1, Number(rm.round) || 1);
-  const roundCount = Math.max(1, Number(rm.roundCount) || 1);
   const qInRound = (typeof chaseQInRound === 'function') ? chaseQInRound(rm, qIndex) : (qIndex + 1);
-  const flashAt = Number(rm.roundFlashAt) || 0;
-  const flashOn = flashAt && (Date.now() - flashAt) < 2600;
-  const flashRound = Number(rm.roundFlashRound) || round;
-  const flashHtml = flashOn
-    ? '<div class="stu-round-flash ' + (rm.roundFlashOk ? 'ok' : 'fail') + '" id="stu-round-flash" role="status">' +
-      ('🏁 R' + flashRound + ' 완료!') + '</div>'
-    : '';
   return '<div class="student-stage student-race-stage">' +
-    flashHtml +
     '<div class="stu-top">' +
-    '<span class="stage-pill">R' + round + '/' + roundCount + ' · Q <b>' + qInRound + '</b></span>' +
+    '<span class="stage-pill">Q <b>' + qInRound + '</b></span>' +
     typePillHTML(q) + chip +
     '<span class="score-pill">⭐ <b data-my-score>' + fmtNum(me.score || 0) + '</b>점</span>' +
     '</div>' +

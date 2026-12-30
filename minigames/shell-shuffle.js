@@ -29,7 +29,7 @@
 var GID='shell-shuffle',GNAME='🐢 거북이 숨바꼭질!',GEMO='🐢';
 var SATTR='data-qk-style',SVALUE='shell-shuffle',SVGNS='http://www.w3.org/2000/svg';
 var DEFMS=10000,REVEAL_MS=600,COVER_MS=300,SETTLE_MS=200,WIN_MS=300,MISS_MS=450,JUDGE_LOCK_MS=150;
-var MOVE10=[420,360,320,300,280];
+var MOVE10=[280,240,213,200,187]; // v3.6.0: 이동 속도 +50% (420→280 · 360→240 · 320→213 · 300→200 · 280→187ms)
 var PAT3=[
 [[19,52],[50,52],[81,52]],
 [[19,42],[50,61],[81,42]],

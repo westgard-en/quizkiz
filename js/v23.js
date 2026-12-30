@@ -64,7 +64,7 @@ function raceFreeDerive(room) {
   });
   Object.keys(graded).forEach(function (k) { if (graded[k]) noteKey(Number(k)); });
   Object.keys(mini).forEach(function (mk) {
-    const m = /^[a-z](\d+)$/.exec(mk);
+    const m = /^[a-z]{1,2}(\d+)$/.exec(mk); // v3.6.0: 2글자 keyPrefix(pn·ck) 지원
     if (!m) return;
     const n = Number(m[1]);
     if (n < base || !(mini[mk] && mini[mk][pid])) return;
@@ -136,25 +136,15 @@ function raceFreeQuestionHTML(room, q, qIdx) {
   const rf = S.raceFree;
   const me = (room.players && room.players[S.playerId]) || {};
   const meta = room.meta || {};
-  const round = Math.max(1, Number(meta.round) || 1);
-  const roundCount = Math.max(1, Number(meta.roundCount) || 1);
-  const qInRound = (typeof chaseQInRound === 'function') ? chaseQInRound(meta, qIdx) : 1;
+  const qInRound = (typeof chaseQInRound === 'function') ? chaseQInRound(meta, qIdx) : (qIdx + 1);
   const chip = settings.liveTop5 ? studentRankChipHTML(room, true) : '';
-  const flashAt = Number(meta.roundFlashAt) || 0;
-  const flashOn = flashAt && (Date.now() - flashAt) < 2600;
-  const flashRound = Number(meta.roundFlashRound) || round;
-  const flashHtml = flashOn
-    ? '<div class="stu-round-flash ' + (meta.roundFlashOk ? 'ok' : 'fail') + '" id="stu-round-flash" role="status">' +
-      ('🏁 R' + flashRound + ' 완료!') + '</div>'
-    : '';
   const d = getStudentDraft(qIdx, q);
   const streak = rf ? rf.streak : 0;
   const sinceMini = rf ? rf.sinceMini : 0;
   const scoreShown = rf ? Math.max(rf.shownScore, Number(me.score) || 0) : (Number(me.score) || 0);
   return '<div class="student-stage student-race-stage race-free-stage" id="race-free-stage">' +
-    flashHtml +
     '<div class="stu-top">' +
-    '<span class="stage-pill">R' + round + '/' + roundCount + ' · Q <b>' + qInRound + '</b></span>' +
+    '<span class="stage-pill">Q <b>' + qInRound + '</b></span>' +
     typePillHTML(q) + chip +
     '<span class="score-pill">⭐ <b data-my-score>' + fmtNum(scoreShown) + '</b>점</span>' +
     '</div>' +
@@ -646,7 +636,7 @@ function raceFreeNextBaseQ(room, meta) {
     if (isFinite(n) && n >= base && n + 1 > maxN) maxN = n + 1;
   });
   Object.keys((room && room.mini) || {}).forEach(function (mk) {
-    const m = /^[a-z](\d+)$/.exec(mk);
+    const m = /^[a-z]{1,2}(\d+)$/.exec(mk); // v3.6.0: 2글자 keyPrefix(pn·ck) 지원
     if (!m) return;
     const n = Number(m[1]);
     if (isFinite(n) && n >= base && n + 1 > maxN) maxN = n + 1;

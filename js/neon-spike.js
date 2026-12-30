@@ -131,7 +131,12 @@ spDrawBasic = function (ctx, g, w, h, U, t) {
   ctx.fillStyle = th.groundTop; ctx.fillRect(0, gy, w, 6);
   ctx.fillStyle = th.groundLine;
   for (let x = -(g.scrollX % (U * 1.6)); x < w; x += U * 1.6) ctx.fillRect(x, gy + 10, U * 0.6, 3);
-  g.level.walls.forEach(function (wl) { const sx = wl.x - g.scrollX; if (sx < w && sx + wl.w > 0) spDrawWall(ctx, th, wl, sx); });
+  g.level.walls.forEach(function (wl) {
+    // v3.6.0: 벽은 항상 바닥선 위에 서게 — y 가 바닥선을 넘으면 바닥선에 맞춰 그려요
+    const wy = Math.min(wl.y, gy - wl.h);
+    const drawW = (wy === wl.y) ? wl : { x: wl.x, y: wy, w: wl.w, h: wl.h };
+    const sx = wl.x - g.scrollX; if (sx < w && sx + wl.w > 0) spDrawWall(ctx, th, drawW, sx);
+  });
   g.level.pads.forEach(function (p) { const sx = p.x - g.scrollX; if (sx < w && sx + p.w > 0) spDrawPad(ctx, p, sx, t); });
   g.level.spikes.forEach(function (s) {
     const by = s.y || gy;

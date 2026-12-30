@@ -375,15 +375,16 @@ function rcRunnersHTML(room, rows) {
   return ids.map(function (pid, i) {
     const p = byId[pid] || { id: pid, name: '친구', pos: 0, avatar: null };
     const pos = clamp(Number(p.pos) || 0, 0, 100);
+    const rawPos = (p.rawPos != null && isFinite(Number(p.rawPos))) ? Number(p.rawPos) : pos; // v3.6.0: 원거리(100% 캡 없음)로 카메라·거리 계산
     const top = runLaneTop(i, n);
-    const x = runScreenX(pos, leaderPos); // v3.1.0: 1등 기준 카메라(77%) + 왼쪽 경계 클램핑
-    const behind = runDistanceM(pos, leaderPos);
+    const x = runScreenX(rawPos, leaderPos); // v3.1.0: 1등 기준 카메라(77%) + 왼쪽 경계 클램핑
+    const behind = runDistanceM(rawPos, leaderPos);
     // v2.4.1: 달리기 모션 — 학생마다 박자가 다르게 (pid 해시로 animation-delay·duration)
     let hv = 0;
     for (let k = 0; k < pid.length; k++) hv = (hv * 31 + pid.charCodeAt(k)) % 997;
     const delay = ((-(hv % 60)) / 100).toFixed(2);
     const dur = (0.46 + (hv % 9) * 0.02).toFixed(2);
-    return '<div class="rc-runner' + (p.finished ? ' finished' : '') + '" data-rc-pid="' + esc(pid) + '" data-rc-pos="' + Math.round(pos) + '" data-rc-lane="' + i + '" style="left:' + x.toFixed(2) + '%;top:' + top.toFixed(1) + '%;--rc-av:' + L.avSize + 'px;--rc-delay:' + delay + 's;--rc-dur:' + dur + 's">' +
+    return '<div class="rc-runner' + (p.finished ? ' finished' : '') + '" data-rc-pid="' + esc(pid) + '" data-rc-pos="' + Math.round(pos) + '" data-rc-raw="' + rawPos + '" data-rc-lane="' + i + '" style="left:' + x.toFixed(2) + '%;top:' + top.toFixed(1) + '%;--rc-av:' + L.avSize + 'px;--rc-delay:' + delay + 's;--rc-dur:' + dur + 's">' +
       '<span class="rc-name">' + esc(p.name || '친구') + (p.finished ? ' 🏁' : '') + '</span>' +
       '<span class="rc-av">' + avatarBadgeHTML(p.avatar, p.avatar ? '' : p.name, L.avSize) + '</span>' +
       '<span class="rc-behind"' + (behind > 0 ? '' : ' hidden') + '>' + behind + 'm</span>' +
@@ -393,9 +394,7 @@ function rcRunnersHTML(room, rows) {
 function teacherRaceBoardInnerHTML(room) {
   const meta = room.meta || {};
   const qIndex = Number(meta.qIndex) || 0;
-  const round = Math.max(1, Number(meta.round) || 1);
-  const roundCount = Math.max(1, Number(meta.roundCount) || 1);
-  const lastRound = round >= roundCount;
+  const lastRound = true; // v3.6.0: 라운드 없이 단일 레이스 — 결승선 깃발은 항상 트랙 끝에 있어요
   const qInRound = chaseQInRound(meta, qIndex);
   const rows = computeChaseV19(room);
   const isMini = meta.state === 'minigame' || meta.state === 'distribution';
@@ -410,8 +409,7 @@ function teacherRaceBoardInnerHTML(room) {
     '<span class="rc-logo">Quiz<b>kiz</b></span>' +
     '<span class="rc-mode">🏃 퀴즈런</span>' +
     '<span class="rc-pin" title="길 잃은 학생 재입장용 입장 번호">입장 번호 <b>' + esc(pin) + '</b></span>' +
-    '<span class="rc-round" id="rc-round">R <b>' + round + '</b> / ' + roundCount + '</span>' +
-    '<span class="rc-qbadge" id="rc-qbadge" title="이번 라운드에서 몇 번째 문제인지">' + (meta.freeSpeed ? '자유 속도' : ('Q <b>' + qInRound + '</b>')) + '</span>' +
+    '<span class="rc-qbadge" id="rc-qbadge" title="몇 번째 문제인지">' + (meta.freeSpeed ? '자유 속도' : ('Q <b>' + qInRound + '</b>')) + '</span>' +
     '<div class="rc-progress" aria-hidden="true"><div class="rc-progress-fill" id="rc-progress-fill" style="width:' + pct + '%"></div>' +
     '<span class="rc-progress-runner" id="rc-progress-runner" style="left:' + pct + '%">🏃</span><span class="rc-progress-flag">🏁</span></div>' +
     '<span class="rc-mini-chip" id="rc-mini-chip"' + (isMini ? '' : ' hidden') + '>' + esc(miniName) + '</span>' +
@@ -422,7 +420,7 @@ function teacherRaceBoardInnerHTML(room) {
     '<div class="rc-sky" aria-hidden="true">' + bunting + confetti +
     '<span class="rc-cloud rc-cloud1"></span><span class="rc-cloud rc-cloud2"></span><span class="rc-cloud rc-cloud3"></span>' +
     '<span class="rc-hill rc-hill1"></span><span class="rc-hill rc-hill2"></span></div>' +
-    '<div class="rc-track" aria-hidden="true"><span class="rc-road" id="rc-road"></span><span class="rc-lane ln1"></span><span class="rc-lane ln2"></span><span class="rc-lane ln3"></span><span class="rc-lane ln4"></span><div class="rc-finish" id="rc-finish"' + (lastRound ? '' : ' hidden') + '><span aria-hidden="true">🏁</span></div></div>' +
+    '<div class="rc-track" aria-hidden="true"><span class="rc-road" id="rc-road"></span><span class="rc-lane ln1"></span><span class="rc-lane ln2"></span><span class="rc-lane ln3"></span><span class="rc-lane ln4"></span><div class="rc-finish" id="rc-finish"><span aria-hidden="true">🏁</span></div></div>' +
     '<div class="rc-leader-line" id="rc-leader-line" style="left:' + RUN_LEADER_X + '%" aria-hidden="true"><span>1등</span></div>' +
     '<div class="rc-runners" id="rc-runners">' + rcRunnersHTML(room, rows) + '</div>' +
     '<div class="rc-flash" id="rc-flash" hidden></div>' +
@@ -442,9 +440,6 @@ function patchTeacherRace(room) {
   const isMini = meta.state === 'minigame' || meta.state === 'distribution';
   const rows = computeChaseV19(room);
   const leaderPos = runLeaderPos(rows);
-  const round = Math.max(1, Number(meta.round) || 1);
-  const roundCount = Math.max(1, Number(meta.roundCount) || 1);
-  const lastRound = round >= roundCount;
   const runners = $('#rc-runners');
   if (runners) {
     // v3.0.0: 답안이 바뀔 때마다 innerHTML을 다시 그리면 전환 애니메이션이 끊겨 순간이동처럼 보여요.
@@ -465,32 +460,33 @@ function patchTeacherRace(room) {
         if (!el) return;
         const p = byId[pid] || { id: pid, name: '친구', pos: 0, avatar: null };
         const pos = clamp(Number(p.pos) || 0, 0, 100);
-        el.style.left = runScreenX(pos, leaderPos).toFixed(2) + '%';
+        const rawPos = (p.rawPos != null && isFinite(Number(p.rawPos))) ? Number(p.rawPos) : pos;
+        el.style.left = runScreenX(rawPos, leaderPos).toFixed(2) + '%';
         el.style.top = runLaneTop(i, ids.length).toFixed(1) + '%';
         el.style.setProperty('--rc-av', L.avSize + 'px');
         el.dataset.rcPos = String(Math.round(pos));
+        el.dataset.rcRaw = String(rawPos);
         el.classList.toggle('finished', !!p.finished);
         const beh = el.querySelector('.rc-behind');
-        if (beh) { const m = runDistanceM(pos, leaderPos); beh.hidden = !(m > 0); beh.textContent = m + 'm'; }
+        if (beh) { const m = runDistanceM(rawPos, leaderPos); beh.hidden = !(m > 0); beh.textContent = m + 'm'; }
         const nm = el.querySelector('.rc-name');
         if (nm) nm.textContent = (p.name || '친구') + (p.finished ? ' 🏁' : '');
       });
     }
   }
-  // v3.1.0: 1등 기준 카메라 — 배경·트랙 줄 스크롤 위치 + 결승선 깃발(마지막 라운드에서만)
+  // v3.1.0: 1등 기준 카메라 — 배경·트랙 줄 스크롤 위치 + 결승선 깃발 (v3.6.0: 라운드 없이 트랙 끝에 항상 표시)
   const scene = $('#rc-scene');
   if (scene) {
     scene.style.setProperty('--rc-scroll', runScrollPx(leaderPos) + 'px');
-    scene.classList.toggle('rc-last-round', lastRound);
-    scene.dataset.lastRound = lastRound ? '1' : '0';
+    scene.classList.add('rc-last-round');
+    scene.dataset.lastRound = '1';
   }
   const fin = $('#rc-finish');
   if (fin) {
-    fin.hidden = !lastRound;
-    if (lastRound) fin.style.left = clamp(runFinishX(leaderPos), 0, 104).toFixed(1) + '%';
+    fin.hidden = false;
+    fin.style.left = clamp(runFinishX(leaderPos), -12, 104).toFixed(1) + '%';
   }
   const qInRound = chaseQInRound(meta, Number(meta.qIndex) || 0);
-  const rb = $('#rc-round'); if (rb) rb.innerHTML = 'R <b>' + round + '</b> / ' + roundCount;
   const qb = $('#rc-qbadge'); if (qb) qb.innerHTML = meta.freeSpeed ? '자유 속도' : ('Q <b>' + qInRound + '</b>');
   const chip = $('#rc-mini-chip');
   if (chip) {
@@ -502,7 +498,7 @@ function patchTeacherRace(room) {
   if (board) { board.classList.toggle('rc-is-mini', isMini); board.classList.toggle('rc-is-question', !isMini); }
   updateChaseClockUI(room, Date.now());
 }
-/* 100ms 틱마다: 남은 시간 · 진행 바 · 라운드 완료 배너 */
+/* 100ms 틱마다: 남은 시간 · 진행 바 (v3.6.0: 라운드 완료 배너 없음 — 단일 레이스) */
 function updateChaseClockUI(room, now) {
   const meta = (room && room.meta) || {};
   const gs = Number(meta.gameStartedAt) || 0, ge = Number(meta.gameEndsAt) || 0;
@@ -512,24 +508,13 @@ function updateChaseClockUI(room, now) {
   const fill = $('#rc-progress-fill'); if (fill) fill.style.width = pct.toFixed(1) + '%';
   const run = $('#rc-progress-runner'); if (run) run.style.left = pct.toFixed(1) + '%';
   const flash = $('#rc-flash');
-  if (flash) {
-    const fa = Number(meta.roundFlashAt) || 0;
-    if (fa && (now - fa) < 2600) {
-      const r = Number(meta.roundFlashRound) || Number(meta.round) || 1;
-      const rc = Math.max(1, Number(meta.roundCount) || 1);
-      const txt = '🏁 R' + r + ' 완료! ' + (r >= rc ? '수고했어요 — 잠시 후 시상식!' : '다음 라운드로!');
-      if (flash.dataset.k !== (fa + ':ok')) { flash.dataset.k = fa + ':ok'; flash.textContent = txt; }
-      flash.hidden = false;
-      flash.className = 'rc-flash ok' + ((now - fa) > 1900 ? ' out' : '');
-    } else if (!flash.hidden) flash.hidden = true;
-  }
+  if (flash && !flash.hidden) flash.hidden = true; // v3.6.0: 라운드 완료 배너 제거 (단일 레이스)
 }
-/* 게임 전체 제한시간 종료 · 라운드 경계 → 자동 전환 (교사 버튼 없음) */
+/* 게임 전체 제한시간 종료 → 시상식 전환 (교사 버튼 없음 · v3.6.0: 라운드 경계 없음) */
 function chaseTimeUpOrRoundEnd(room, now) {
   const meta = (room && room.meta) || {};
   if (meta.state === 'podium') return true;
   if (Number(meta.gameEndsAt) && now >= Number(meta.gameEndsAt)) { finishChaseGame(); return true; }
-  if (Number(meta.roundEndsAt) && now >= Number(meta.roundEndsAt)) { chaseEndRound(now); return true; }
   return false;
 }
 async function finishChaseGame() {
@@ -811,15 +796,14 @@ function myTeamChipHTML(room) {
 function studentRaceStripInnerHTML(room) {
   // v3.1.0: 🏃 퀴즈런 — 1등 기준 카메라 스트립 · 내 거리(%)와 1등과의 거리(m)를 보여 줘요
   const rows = computeChaseV19(room);
-  const me = rows.find(function (r) { return r.id === S.playerId; }) || { pos: 0, finished: false, coins: 0 };
-  const pos = clamp(me.pos || 0, 0, RACE_FINISH);
+  const me = rows.find(function (r) { return r.id === S.playerId; }) || { pos: 0, rawPos: 0, finished: false, coins: 0 };
+  const rawPos = (me.rawPos != null && isFinite(Number(me.rawPos))) ? Number(me.rawPos) : clamp(me.pos || 0, 0, RACE_FINISH);
   const leaderPos = runLeaderPos(rows);
-  const behind = runDistanceM(pos, leaderPos);
-  const meta = (room && room.meta) || {};
-  const x = runScreenX(pos, leaderPos);
-  return '<div class="rs-head"><span class="rs-title">🏃 퀴즈런 · R' + (Number(meta.round) || 1) + '/' + (Number(meta.roundCount) || 1) + '</span>' +
+  const behind = runDistanceM(rawPos, leaderPos);
+  const x = runScreenX(rawPos, leaderPos);
+  return '<div class="rs-head"><span class="rs-title">🏃 퀴즈런</span>' +
     (me.finished ? '<span class="race-badge shield">🏁 완주!</span>' : (behind > 0 ? '<span class="race-badge">1등까지 ' + behind + 'm</span>' : '<span class="race-badge shield">1등! 🏃</span>')) +
-    '<span class="rs-pos">' + pos + '%</span></div>' +
+    '<span class="rs-pos">' + chasePosLabel(me) + '</span></div>' +
     '<div class="rs-track"><div class="rs-fill" style="width:' + x.toFixed(1) + '%"></div>' +
     '<span class="rs-leader-line" style="left:' + RUN_LEADER_X + '%" aria-hidden="true"></span>' +
     '<span class="race-flag" aria-hidden="true">🏁</span>' +

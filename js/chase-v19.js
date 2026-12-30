@@ -35,19 +35,13 @@ function loadGameMinutes() {
 function saveGameMinutes(v) {
   try { localStorage.setItem(CHASE_GAME_MINUTES_KEY, String(clampGameMinutes(v))); } catch (e) {}
 }
-// 3분=1R · 4~5분=2R · 6~7분=3R · 8~10분=4R
+// v3.6.0: 퀴즈런은 라운드 없이 제한시간 동안 하나로 이어지는 단일 레이스예요 (호환용 함수는 1 유지)
 function chaseRoundCountForMinutes(min) {
-  const m = clampGameMinutes(min);
-  if (m <= 3) return 1;
-  if (m <= 5) return 2;
-  if (m <= 7) return 3;
-  return 4;
+  return 1;
 }
 function chaseTimeSummary(min) {
   const m = clampGameMinutes(min);
-  const rc = chaseRoundCountForMinutes(m);
-  const per = Math.round(m * 60 / rc);
-  return m + '분 · ' + rc + '라운드 (라운드마다 ' + Math.floor(per / 60) + '분 ' + (per % 60 ? (per % 60) + '초' : '') + ') · 문제 + 미니게임 달리기!';
+  return m + '분 단일 레이스 (제한시간이 끝나면 시상식) · 문제 + 미니게임 달리기!';
 }
 
 /* 퀴즈런의 문제 찾기 — 문제 바퀴를 넘어가면 처음부터 다시 (무한 출제, quiz/questions는 바퀴마다 재셔플) */
@@ -105,7 +99,7 @@ const RUN_METERS_PER_POS = 10;    // pos 1% = 10m
 const RUN_SCROLL_PX_PER_POS = 14; // 배경·트랙 줄 스크롤 px / pos 1%
 function runLeaderPos(rows) {
   let m = 0;
-  (rows || []).forEach(function (r) { const p = Number(r && r.pos) || 0; if (p > m) m = p; });
+  (rows || []).forEach(function (r) { const p = Number(r && (r.rawPos != null ? r.rawPos : r.pos)) || 0; if (p > m) m = p; });
   return m;
 }
 function runScreenX(pos, leaderPos) {
@@ -126,11 +120,19 @@ function runLaneTop(index, count) {
 }
 /* 배경·트랙 줄 스크롤 위치(px, 음수) — 1등이 달린 만큼 왼쪽으로 흘러요 */
 function runScrollPx(leaderPos) {
-  return -Math.round(clamp(Number(leaderPos) || 0, 0, RACE_FINISH) * RUN_SCROLL_PX_PER_POS);
+  return -Math.round(Math.max(0, Number(leaderPos) || 0) * RUN_SCROLL_PX_PER_POS);
 }
-/* 결승선 깃발의 화면 가로 위치(%) — 마지막 라운드에서만 보여요. 1등이 다가가면 오른쪽에서 들어와요 */
+/* 결승선 깃발의 화면 가로 위치(%) — 1등이 결승선을 지나면 왼쪽으로 흘러가요 */
 function runFinishX(leaderPos) {
-  return RUN_LEADER_X + (RACE_FINISH - clamp(Number(leaderPos) || 0, 0, RACE_FINISH)) * RUN_SCROLL_SCALE;
+  return RUN_LEADER_X + (RACE_FINISH - Math.max(0, Number(leaderPos) || 0)) * RUN_SCROLL_SCALE;
+}
+/* v3.6.0: 거리 표기 — 화면에는 100% 에서 멈추고, 100% 를 넘으면 +거리(m) 를 덧붙여요 */
+function chasePosLabel(r) {
+  if (!r) return '0%';
+  const pos = clamp(Math.round(Number(r.pos) || 0), 0, RACE_FINISH);
+  const raw = (r.rawPos != null) ? Number(r.rawPos) : pos;
+  if (raw > RACE_FINISH + 0.05) return RACE_FINISH + '% (+' + Math.round((raw - RACE_FINISH) * RUN_METERS_PER_POS) + 'm)';
+  return pos + '%';
 }
 
 /* 정답 1문제 이동량 — 비율(gained/points) × 최대 이동 (최소 이동 보장) */
@@ -142,34 +144,33 @@ function chaseBaseMove(gained, points) {
   return clamp(Math.round(ratio * CHASE_MOVE_MAX), CHASE_MOVE_MIN, CHASE_MOVE_MAX);
 }
 
-/* 현재 라운드(또는 all=true면 게임 전체)의 친구별 이동 거리 — 정답 기록 + 미니게임 기록으로 계산 (추가 write 없음) */
-function computeChaseV19(room, opts) {
-  const o = opts || {};
+/* v3.6.0: 퀴즈런 단일 레이스 — 라운드가 없으므로 항상 게임 시작(0번 문제)부터 누적 계산해요.
+   트랙 위치(pos)와 시상식 1·2·3위(raceResultBlockHTML · 마라톤 왕)가 똑같은 이 계산 하나를 써요.
+   원거리(rawPos)는 100% 에서 자르지 않은 실제 누적 거리 — 동률 정렬은 rawPos → score → name 순. */
+function computeChaseV19(room) {
   const playersObj = (room && room.players) || {};
-  const meta = (room && room.meta) || {};
-  const baseQ = o.all ? 0 : (Number(meta.roundBaseQ) || 0);
   const mini = (room && room.mini) || {};
   const rows = Object.keys(playersObj).map(function (pid) {
     const p = playersObj[pid] || {};
     const ans = p.answers || {};
-    let pos = 0, coins = 0, dodged = 0, hit = 0, correct = 0, miniBonus = 0, miniGames = 0;
+    let rawPos = 0, coins = 0, dodged = 0, hit = 0, correct = 0, miniBonus = 0, miniGames = 0;
     Object.keys(ans).forEach(function (k) {
       const qi = Number(k);
-      if (!(qi >= baseQ)) return;
+      if (!(qi >= 0)) return;
       const rec = ans[k];
       if (!rec) return;
       if (rec.correct === true) {
         const qq = quizQuestionAt(room, qi) || {};
         correct += 1;
-        pos += chaseBaseMove(Number(rec.gained) || 0, qq.points); // v3.1.0: 1회 이동량 축소(최대 8%)
+        rawPos += chaseBaseMove(Number(rec.gained) || 0, qq.points); // v3.1.0: 1회 이동량 축소(최대 8%)
       }
     });
     Object.keys(mini).forEach(function (mk) {
-      // v3.2.0: 미니게임 키 = keyPrefix(한 글자) + 문제 번호 — l 폭신곰 연어 캐치!(옛 똥피하기) · c 가시를 피해서 · p 한 줄 팡! · t 스톱워치
-      const m = /^([a-z])(\d+)$/.exec(mk);
+      // v3.6.0: 미니게임 키 = keyPrefix(1~2글자: i·j·v·x·y·z·pn·ck 포함) + 문제 번호
+      const m = /^([a-z]{1,2})(\d+)$/.exec(mk);
       if (!m) return;
       const qi = Number(m[2]);
-      if (!(qi >= baseQ)) return;
+      if (!(qi >= 0)) return;
       const r = parseMiniResult((mini[mk] || {})[pid]);
       if (!r) return;
       const game = (typeof qkGameByKeyPrefix === 'function') ? qkGameByKeyPrefix(m[1]) : null;
@@ -180,26 +181,28 @@ function computeChaseV19(room, opts) {
       // v3.2.0: 전 미니게임 3등급 거리 부스터 통일 — 0→+0% · 1→+3%(+30m) · 2→+6%(+60m), 한 판 최대 +6% 캡
       const tier = (typeof qkBoostTierOfKey === 'function') ? qkBoostTierOfKey(m[1], r) : 0;
       const add = (typeof qkBoostPct === 'function') ? qkBoostPct(tier) : 0;
-      pos += add; miniBonus += add;
+      rawPos += add; miniBonus += add;
     });
-    if (!o.all && p.joinBase === baseQ) pos += Number(p.joinPos) || 0; // 중간 입장한 라운드만
-    pos = clamp(Math.round(pos), 0, RACE_FINISH);
+    const raw = Math.round(rawPos * 10) / 10;
+    const pos = clamp(Math.round(rawPos), 0, RACE_FINISH);
     return {
-      id: pid, name: p.name || '친구', avatar: p.avatar || null, pos: pos, finished: pos >= RACE_FINISH,
+      id: pid, name: p.name || '친구', avatar: p.avatar || null,
+      pos: pos, rawPos: raw, finished: rawPos >= RACE_FINISH,
       coins: coins, laserDodged: dodged, laserHit: hit, correct: correct, miniGames: miniGames,
       miniBonus: Math.round(miniBonus * 10) / 10,
       score: Number(p.score) || 0, correctCount: Number(p.correctCount) || 0
     };
   });
-  rows.sort(function (a, b) { return (b.pos - a.pos) || (b.score - a.score) || String(a.name).localeCompare(String(b.name), 'ko'); });
+  rows.sort(function (a, b) {
+    return (b.rawPos - a.rawPos) || (b.pos - a.pos) || (b.score - a.score) || String(a.name).localeCompare(String(b.name), 'ko');
+  });
   return rows;
 }
 function computeChaseTotals(room) { return computeChaseV19(room, { all: true }); }
 
-// 라운드 안에서 몇 번째 문제인지 (1부터)
+// v3.6.0: 라운드가 없으므로 게임 시작부터 몇 번째 문제인지 (1부터)
 function chaseQInRound(meta, qIndex) {
-  const base = Number(meta && meta.roundBaseQ) || 0;
-  return Math.max(1, (Number(qIndex) || 0) - base + 1);
+  return Math.max(1, (Number(qIndex) || 0) + 1);
 }
 
 /* ── v3.0.0: 🏃 퀴즈런 4개 부문 시상식 (1인 1관왕 · 중복 수상 없음) ──
@@ -239,12 +242,12 @@ function computeChaseAwards(room) {
     if (winner) taken[winner.id] = true;
     awards.push({ key: key, emoji: emoji, title: title, sub: sub, winner: winner || null, record: winner ? record(winner) : '' });
   }
-  // 1) 🏃 마라톤 왕 — 최종 도달 거리(pos) 1위 (동률 → 점수 → 정답 수)
+  // 1) 🏃 마라톤 왕 — 최종 도달 거리(rawPos) 1위 (동률 → 점수 → 정답 수) — 트랙 순위와 같은 계산
   add('marathon', '🏃', '마라톤 왕', '가장 멀리 달린 사람',
     pick(totals, function (a, b) {
-      return (b.pos - a.pos) || (b.score - a.score) || (b.correct - a.correct) || cmpName(a, b);
+      return ((b.rawPos != null ? b.rawPos : b.pos) - (a.rawPos != null ? a.rawPos : a.pos)) || (b.score - a.score) || (b.correct - a.correct) || cmpName(a, b);
     }),
-    function (w) { return w.pos + '%'; });
+    function (w) { return chasePosLabel(w); });
   // 2) 🎯 정확도 왕 — 정답률(correctCount / answeredCount) 1위 · 5문제 이상 푼 학생 우선, 없으면 남은 학생 전체
   add('accuracy', '🎯', '정확도 왕', '정답률 1위',
     (function () {

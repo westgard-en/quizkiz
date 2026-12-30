@@ -234,19 +234,18 @@ function teacherPickerModeNote(mode) {
 function rcTimeCardHTML() {
   const mins = (typeof clampGameMinutes === 'function') ? clampGameMinutes(T.gameMinutes || loadGameMinutes()) : 5;
   const presets = [3, 5, 7, 10].map(function (m) {
-    const rc = chaseRoundCountForMinutes(m);
     const on = m === mins;
-    return '<button type="button" class="rc-time-preset' + (on ? ' active' : '') + '" data-rc-min="' + m + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + m + '분<small>' + rc + '라운드</small></button>';
+    return '<button type="button" class="rc-time-preset' + (on ? ' active' : '') + '" data-rc-min="' + m + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + m + '분</button>';
   }).join('');
   return '<div class="card picker-time-card" id="rc-time-card">' +
-    '<div class="card-head"><h3>② 게임 제한시간</h3><span class="hint">3~10분 · 시간에 따라 라운드 수가 정해져요</span></div>' +
+    '<div class="card-head"><h3>② 게임 제한시간</h3><span class="hint">3~10분 · 제한시간이 끝나면 시상식</span></div>' +
     '<div class="rc-time-presets" role="group" aria-label="게임 제한시간 빠른 선택">' + presets + '</div>' +
     '<div class="rc-time-custom">' +
     '<input type="range" id="rc-time-range" min="3" max="10" step="1" value="' + mins + '" aria-label="게임 제한시간 분 슬라이더">' +
     '<label class="rc-time-num-wrap">직접 지정 <input type="number" id="rc-time-num" class="input rc-time-num" min="3" max="10" step="1" inputmode="numeric" value="' + mins + '" aria-label="게임 제한시간 직접 입력 (3~10분)">분</label>' +
     '</div>' +
     '<div class="rc-time-summary" id="rc-time-summary">' + esc(chaseTimeSummary(mins)) + '</div>' +
-    '<p class="helper">문제를 풀면 앞으로 달리고, 가끔 <b>미니게임</b>(' + esc((typeof qkQuizrunGames === 'function' ? qkQuizrunGames() : []).map(function (g) { return g.name; }).join(' · ') || '똥피하기 · 가시를 피해서') + ')이 나와요. 라운드마다 새 문제로 이어지고, 제한시간이 끝나면 시상식으로 이어져요!</p>' +
+    '<p class="helper">문제를 풀면 앞으로 달리고, 가끔 <b>미니게임</b>(' + esc((typeof qkQuizrunGames === 'function' ? qkQuizrunGames() : []).map(function (g) { return g.name; }).join(' · ') || '폭신곰 연어 캐치! · 가시를 피해서') + ')이 나와요. 제한시간 동안 문제와 미니게임이 끊김 없이 이어지고, 제한시간이 끝나면 시상식으로 이어져요!</p>' +
     '</div>';
 }
 function bindRcTimeControls() {
@@ -374,7 +373,7 @@ async function openTeacherRoom() {
         miniKind: null, miniKey: null, miniQ: null, miniSeed: 0, miniMode: 0,
         // v1.9: 퀴즈런 — 게임 제한시간(분) · 라운드 수 · 무한 출제 / v3.3.0: 도토리도 제한시간 사용
         gameMinutes: (mode === 'race' || mode === 'acorn') ? clampGameMinutes(T.gameMinutes || loadGameMinutes()) : 0,
-        roundCount: mode === 'race' ? chaseRoundCountForMinutes(T.gameMinutes || loadGameMinutes()) : 0,
+        roundCount: mode === 'race' ? 1 : 0, // v3.6.0: 퀴즈런은 라운드 없이 단일 레이스
         infinite: mode === 'race', round: 1, attempt: 1, roundBaseQ: 0, endReason: null, acornStartedAt: 0, acornEndedAt: 0,
         roundStartedAt: 0, roundEndsAt: 0, gameStartedAt: 0, gameEndsAt: 0,
         roundFlashAt: 0, roundFlashOk: false, roundFlashRound: 0,
@@ -724,7 +723,7 @@ function renderTeacherLobby(room) {
   // v1.9: 퀴즈런 — 대기실에서도 제한시간·라운드 수를 바로 보여요
   if (mode === 'race') {
     const gmin = clampGameMinutes((room.meta && room.meta.gameMinutes) || T.gameMinutes || loadGameMinutes());
-    pillText = '🏃 퀴즈런 · ⏱ ' + gmin + '분 · ' + chaseRoundCountForMinutes(gmin) + '라운드 · 교사 화면';
+    pillText = '🏃 퀴즈런 · ⏱ ' + gmin + '분 단일 레이스 · 교사 화면';
   } else if (mode === 'acorn') {
     const gminA = clampGameMinutes((room.meta && room.meta.gameMinutes) || T.gameMinutes || loadGameMinutes());
     pillText = '🌰 숲속 도토리 대작전 · ⏱ ' + gminA + '분 · 교사 화면';
@@ -866,9 +865,9 @@ async function startClass() {
   const isRace = mode === 'race';
   const firstStartAt = isRace ? now : 0;
   const raceMinutes = isRace ? clampGameMinutes((room.meta && room.meta.gameMinutes) || T.gameMinutes || loadGameMinutes()) : 0;
-  const raceRoundCount = isRace ? chaseRoundCountForMinutes(raceMinutes) : 0;
+  const raceRoundCount = isRace ? 1 : 0; // v3.6.0: 라운드 없이 제한시간 동안 단일 레이스
   const raceTotalMs = raceMinutes * 60000;
-  const raceRoundDur = isRace ? Math.round(raceTotalMs / raceRoundCount) : 0;
+  const raceRoundDur = 0;
   const startPatch = {
     quiz: { title: quizView.title || '퀴즈', questions: active },
     answers: {},
@@ -895,7 +894,7 @@ async function startClass() {
       'meta/round': 1, 'meta/attempt': 1, 'meta/roundBaseQ': 0,
       'meta/endReason': null,
       'meta/gameStartedAt': now, 'meta/gameEndsAt': now + raceTotalMs,
-      'meta/roundStartedAt': now, 'meta/roundEndsAt': now + raceRoundDur,
+      'meta/roundStartedAt': now, 'meta/roundEndsAt': 0,
       'meta/roundFlashAt': 0, 'meta/roundFlashOk': false, 'meta/roundFlashRound': 0,
     });
   }
@@ -1465,7 +1464,7 @@ function raceResultBlockHTML(room) {
       '<span class="rr-medal" aria-hidden="true">' + medals[i] + '</span>' +
       avatarNameHTML(r.avatar, r.name, 30) +
       '<span class="race-name">' + esc(r.name) + '</span>' +
-      '<b class="race-pct">' + r.pos + '%</b>' +
+      '<b class="race-pct">' + esc((typeof chasePosLabel === 'function') ? chasePosLabel(r) : (r.pos + '%')) + '</b>' +
       (r.finished ? '<span class="race-badge finish">🏁 탈출!</span>' : '') +
       '</li>';
   }).join('');
@@ -1477,7 +1476,7 @@ function raceResultBlockHTML(room) {
   return '<div class="race-v18-wrap">' + chaseAwardsBlockHTML(room) +
     '<div class="race-v18-results" id="race-result">' +
     '<div class="card race-result rv18-race" id="race-result-rank">' +
-    '<div class="card-head-row"><span class="card-label">🏁 총 이동 거리 1·2·3위</span><span class="pill-soft">🏃 퀴즈런 · ' + (Number(meta.gameMinutes) || 0) + '분 · ' + (Number(meta.roundCount) || 1) + '라운드' + endNote + '</span></div>' +
+    '<div class="card-head-row"><span class="card-label">🏁 총 이동 거리 1·2·3위</span><span class="pill-soft">🏃 퀴즈런 · ' + (Number(meta.gameMinutes) || 0) + '분 · 단일 레이스' + endNote + '</span></div>' +
     '<h3 class="race-result-title">' + title + '</h3>' +
     '<ul class="race-result-list rv18-race-list">' + (items || '<li class="muted">참가자가 없어요</li>') + '</ul>' +
     '</div>' +

@@ -31,7 +31,7 @@
   var LANE_MIN = 8, LANE_MAX = 92;              // 강물 안쪽 이동 범위 (%) — 좌우 강둑 각 5%
   var SPAWN_MIN = 11, SPAWN_MAX = 89;           // 등장 x 범위 (%)
   var SPEED = 95;                               // 키보드·터치/드래그·마우스 공통 최대 이동 %/s (8→92% ≈ 0.88초)
-  var ROCK_RATIO = 0.5;                         // 연어 : 돌멩이 = 50 : 50
+  var ROCK_RATIO = 0.6;                         // v3.6.0: 연어 : 돌멩이 = 40 : 60
   var ROCK_W = 0.65, SALMON_W = 0.95;           // 히트박스 폭 배율 (돌멩이 타이트 · 연어 손맛)
   var SILHOUETTE_TOP_FRAC = 0.009;              // bear-idle.webp 알파 실루엣 윗선 (2/220 px)
   var SILHOUETTE_HALF_FRAC = 0.357;             // 얼굴·상체 행(5~62%) 실루엣 반폭 중앙값 (/161px)
