@@ -165,7 +165,7 @@ function computeChaseV19(room, opts) {
       }
     });
     Object.keys(mini).forEach(function (mk) {
-      // v3.2.0: 미니게임 키 = keyPrefix(한 글자) + 문제 번호 — l 똥피하기 · c 가시를 피해서 · p 한 줄 팡! · t 스톱워치
+      // v3.2.0: 미니게임 키 = keyPrefix(한 글자) + 문제 번호 — l 폭신곰 연어 캐치!(옛 똥피하기) · c 가시를 피해서 · p 한 줄 팡! · t 스톱워치
       const m = /^([a-z])(\d+)$/.exec(mk);
       if (!m) return;
       const qi = Number(m[2]);
@@ -173,9 +173,9 @@ function computeChaseV19(room, opts) {
       const r = parseMiniResult((mini[mk] || {})[pid]);
       if (!r) return;
       const game = (typeof qkGameByKeyPrefix === 'function') ? qkGameByKeyPrefix(m[1]) : null;
-      // 옛 기록 호환: 코인/레이저 통계는 원래 게임(가시=c · 똥피하기=l)만 집계해요
+      // 옛 기록 호환: 코인/레이저 통계는 원래 게임(가시=c · 옛 똥피하기=l)만 집계해요
       if (r.kind === 'coin' && (!game || game.id === 'dash')) coins += r.coins;
-      if (r.kind === 'laser' && (!game || game.id === 'poop')) { dodged += r.dodged; hit += r.hit; }
+      if (r.kind === 'laser' && (!game || game.id === 'bear-salmon')) { dodged += r.dodged; hit += r.hit; }
       miniGames += 1;
       // v3.2.0: 전 미니게임 3등급 거리 부스터 통일 — 0→+0% · 1→+3%(+30m) · 2→+6%(+60m), 한 판 최대 +6% 캡
       const tier = (typeof qkBoostTierOfKey === 'function') ? qkBoostTierOfKey(m[1], r) : 0;

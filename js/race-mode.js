@@ -340,7 +340,7 @@ function raceV19MiniName(meta) {
     }
     return g.emoji + ' ' + g.name;
   }
-  if (meta.miniKind === 'laser') return '💩 똥피하기';
+  if (meta.miniKind === 'laser') return '🐻 폭신곰 연어 캐치!';
   return '🌵 가시를 피해서';
 }
 function rcProgressPct(room) {

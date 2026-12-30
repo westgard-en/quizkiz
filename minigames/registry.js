@@ -1,6 +1,6 @@
 'use strict';
 /* ═══════════════════════════════════════════════════════════════════
-   Quizkiz v3.3.1 · minigames/registry.js — 미니게임 등록부 (단일 소스)
+   Quizkiz v3.3.2 · minigames/registry.js — 미니게임 등록부 (단일 소스)
    ───────────────────────────────────────────────────────────────────
    퀴즈런 · 공유 오락실(?game=arcade) · 🎮 미니게임 테스트 창이 모두 이 목록 하나를 읽어요.
    새 미니게임은 아래 QK_GAMES 배열에 항목 하나만 추가하면:
@@ -11,9 +11,9 @@
 
    항목 필드
      id, emoji, name, sub   — 표시 이름
-     miniKind               — 방 meta.miniKind 값. 옛 저장 방 호환을 위해 똥피하기='laser', 가시를 피해서='coin' 유지
+     miniKind               — 방 meta.miniKind 값 (v3.3.2: 똥피하기 → 폭신곰 연어 캐치! 'bear-salmon', 옛 방의 'laser' 도 legacyMiniKinds 로 호환 · 가시를 피해서='coin' 유지)
      scoreKind              — mini/{key}/{pid} 저장 문자열의 의미
-                              'laser' = l|회피|맞음|방어막|at|이름 (똥피하기)
+                              'laser' = l|회피|맞음|방어막|at|이름 (옛 똥피하기 기록 — 읽기 호환 전용)
                               'coin'  = c|코인|스턴|2배|at|이름 (가시를 피해서)
                               'line'  = c|줄|0|0|at|이름 (한 줄 팡! — 기존 c| 문자열 형식 재사용)
                               'stopwatch' = c|등급(0~2)|실패|0|at|이름 (스톱워치 — 기존 c| 형식 재사용)
@@ -28,9 +28,10 @@
      startRoom(room, meta, q, qIndex, key, opts) — 방(퀴즈런)에서 실행 → mini/{key}/{pid} 저장 → 완료 화면
      startSolo(container, opts)                   — 테스트 창·컨테이너형 게임 실행(한 줄 팡!·스톱워치)
    ───────────────────────────────────────────────────────────────────
-   ※ v3.1.x 의 'laser'(4칸 레이저 피하기) 게임은 v3.1.0 에서 없어졌어요. 지금 miniKind 'laser' 는
-     «똥피하기» 를 뜻해요(옛 방 meta 호환). '4칸 레이저' 와 헷갈리지 않게 keyPrefix 'l' 은 똥피하기 전용이고,
-     새 게임은 모두 scoreKind 'coin' 계열(c| 문자열) + 새 keyPrefix(p·t)를 써요.
+   ※ v3.3.2: «똥피하기»(poop)를 오리지널 크래프트 디오라마 미니게임 «폭신곰 연어 캐치!»(bear-salmon)로
+     전면 교체했어요. 옛 방 meta.miniKind 'laser' · 옛 기록 l|회피|맞음|방어막 · 옛 id 'poop' 은
+     legacyMiniKinds/aliases 로 그대로 읽혀요. 새 기록은 scoreKind 'boost' 계열(c|등급0~2|0|0|at|이름)이고
+     keyPrefix 'l' 은 옛 퀴즈런 키(l{q}) 호환을 위해 폭신곰 연어 캐치!가 이어서 써요.
    ═══════════════════════════════════════════════════════════════════ */
 
 /* ── 3등급 거리 부스터 (전 미니게임 공통) ───────────────────────────── */
@@ -44,6 +45,11 @@ function qkClampTier(t) {
   return n < 0 ? 0 : (n > QK_BOOST_MAX_TIER ? QK_BOOST_MAX_TIER : n);
 }
 function qkBoostPct(tier) { return QK_BOOST_PCT[qkClampTier(tier)]; }
+/* v3.3.2: 폭신곰 연어 캐치! 부스터 문턱 — 10초 기준 6점↑ +6% · 3점↑ +3% (시간 비례 스케일) */
+function qkBearSalmonThresholds(durationMs) {
+  const scale = Math.max(0.1, (Number(durationMs) || 10000) / 10000);
+  return { t2: Math.ceil(6 * scale), t1: Math.ceil(3 * scale) };
+}
 function qkBoostM(tier) { return QK_BOOST_M[qkClampTier(tier)]; }
 function qkBoostLabel(tier) {
   const t = qkClampTier(tier);
@@ -64,6 +70,7 @@ const QK_SOLO_GLOBALS = {
   'popcorn-pop': 'PopcornPopGame',
   'odd-sticker': 'OddStickerGame',
   'ruler-catch': 'RulerCatchGame',
+  'bear-salmon': 'BearSalmonGame',
 };
 function qkRoomTiming(meta, fallbackMs) {
   const startAt = Number(meta && meta.miniStartedAt) || Date.now();
@@ -106,6 +113,9 @@ function qkPayloadOfResult(gameId, result, key, at) {
   if (gameId === 'ruler-catch') {
     const bestCm = (r.bestCm != null && isFinite(Number(r.bestCm))) ? Math.round(Number(r.bestCm) * 10) / 10 : null;
     return Object.assign(base, { score: Math.round(Number(r.score) || 0), bestCm: bestCm, catches: Math.max(0, Math.round(Number(r.catches) || 0)), misses: Math.max(0, Math.round(Number(r.misses) || 0)), falseStarts: Math.max(0, Math.round(Number(r.falseStarts) || 0)), rounds: Math.max(0, Math.round(Number(r.rounds) || 0)), roundsDone: Math.max(0, Math.round(Number(r.roundsDone) || 0)), durationMs: Math.max(0, Math.round(Number(r.durationMs) || 0)) });
+  }
+  if (gameId === 'bear-salmon') {
+    return Object.assign(base, { score: Math.max(0, Math.round(Number(r.score) || 0)), caught: Math.max(0, Math.round(Number(r.caught) || 0)), pebbles: Math.max(0, Math.round(Number(r.pebbles) || 0)), misses: Math.max(0, Math.round(Number(r.misses) || 0)), bestStreak: Math.max(0, Math.round(Number(r.bestStreak) || 0)), durationMs: Math.max(0, Math.round(Number(r.durationMs) || 10000)) });
   }
   return Object.assign(base, r);
 }
@@ -196,7 +206,8 @@ function qkRenderRoomDone(gameId, room, key, payload) {
   const g = qkGameExact(gameId);
   if (!root || !g) return;
   const p = payload || {};
-  const tierIdx = qkClampTier(p.tierIndex);
+  // v3.3.2: payload 에 tierIndex 가 없으면(옛 저장 방 · 옛 기록 등) 게임 규칙으로 다시 계산
+  const tierIdx = qkClampTier(p.tierIndex != null ? p.tierIndex : qkBoostTierOfResult(gameId, p));
   const pct = qkBoostPct(tierIdx);
   const bm = qkBoostM(tierIdx);
   let emoji = g.emoji, title = g.name, detail = '';
@@ -239,6 +250,12 @@ function qkRenderRoomDone(gameId, room, key, payload) {
     emoji = (cm != null && cm <= 5) ? '🌟' : ((cm != null && cm <= 12) ? '📏' : '🥺');
     title = (cm != null ? ('최고 ' + cm.toFixed(1) + 'cm! · ') : '아쉬워요! · ') + Math.round(Number(p.score) || 0) + '점';
     detail = '잡은 횟수 ' + Math.max(0, Math.round(Number(p.catches) || 0)) + '번 · 부스터 <b>+' + pct + '% (+' + bm + 'm)</b> ' + (pct > 0 ? '적립!' : '— 다음엔 더 잘할 수 있어요!');
+  } else if (gameId === 'bear-salmon') {
+    const caught = Math.max(0, Math.round(Number(p.caught) || 0));
+    const sc = Math.max(0, Math.round(Number(p.score) || 0));
+    emoji = tierIdx >= 2 ? '🌟' : (tierIdx >= 1 ? '🐻' : '🥺');
+    title = caught + '마리! · ' + sc + '점';
+    detail = (p.pebbles ? ('돌멩이 ' + p.pebbles + '번 · ') : '') + (p.bestStreak ? ('최고 ' + p.bestStreak + '콤보 · ') : '') + '부스터 <b>+' + pct + '% (+' + bm + 'm)</b> ' + (pct > 0 ? '적립!' : '— 다음엔 더 잘할 수 있어요!');
   }
   root.innerHTML = miniShellHTML(room || S.room || {}, g.miniKind,
     '<div class="mini-done qk-room-done" id="qk-room-done" data-mini-game="' + esc(gameId) + '" data-tier="' + tierIdx + '" data-boost="' + pct + '" data-lines="' + (p.lines != null ? p.lines : '') + '" data-score="' + (p.score != null ? p.score : '') + '">' +
@@ -252,17 +269,31 @@ function qkRenderRoomDone(gameId, room, key, payload) {
 
 /* ── 미니게임 목록 (단일 소스) ──────────────────────────────────────── */
 const QK_GAMES = [
+  /* ── v3.3.2: 똥피하기를 전면 교체한 오리지널 크래프트 디오라마 미니게임 ── */
   {
-    id: 'poop', emoji: '💩', name: '똥피하기', sub: '방향키로 똥을 피해요!',
-    miniKind: 'laser', scoreKind: 'laser', keyPrefix: 'l', mode: 0,
-    quizrunMs: 8000, soloMs: 10000, soloTimes: [10, 30, 60],
-    boostDesc: '한 번도 안 맞으면 +6% · 1번 맞으면 +3% · 2번 이상 맞으면 +0%',
+    id: 'bear-salmon', aliases: ['poop'], emoji: '🐻', name: '폭신곰 연어 캐치!', sub: '연어는 잡고 돌멩이는 피해요!',
+    miniKind: 'bear-salmon', legacyMiniKinds: ['laser'], scoreKind: 'boost', keyPrefix: 'l', mode: 0,
+    quizrunMs: 10000, soloMs: 10000, soloTimes: [10, 30, 60],
+    boostDesc: '10초 기준 연어 6마리↑ +6% · 3~5마리 +3% · 2마리↓ +0% (시간 비례: 30초 18/9 · 60초 36/18)',
     boostTier: function (r) {
-      const hit = clamp(Math.round(Number(r && r.hit) || 0), 0, 3);
-      return hit === 0 ? 2 : (hit === 1 ? 1 : 0);
+      r = r || {};
+      if (r.hit != null && r.caught == null && r.score == null) { // 옛 똥피하기 l| 기록 호환
+        const hit = clamp(Math.round(Number(r.hit) || 0), 0, 3);
+        return hit === 0 ? 2 : (hit === 1 ? 1 : 0);
+      }
+      if (r.score != null || r.caught != null) {
+        const th = qkBearSalmonThresholds(r.durationMs);
+        const v = Math.max(0, Math.round(Number(r.score != null ? r.score : r.caught) || 0));
+        return v >= th.t2 ? 2 : (v >= th.t1 ? 1 : 0);
+      }
+      const ti = (r.tierIndex != null) ? r.tierIndex : r.coins;
+      return qkClampTier(ti);
     },
-    startRoom: function (room, meta, q, qIndex, key, opts) { startPoopGame(room, meta, q, qIndex, key, opts); },
-    startSolo: null,
+    startRoom: function (room, meta, q, qIndex, key, opts) { return qkStartContainerRoomGame('bear-salmon', room, meta, q, qIndex, key, opts); },
+    startSolo: function (container, opts) {
+      if (typeof window === 'undefined' || !window.BearSalmonGame || typeof window.BearSalmonGame.start !== 'function') return null;
+      return window.BearSalmonGame.start(container, opts);
+    },
   },
   {
     id: 'dash', emoji: '🌵', name: '가시를 피해서', sub: '가시를 점프로 피하세요!',
@@ -309,7 +340,7 @@ const QK_GAMES = [
     },
   },
   {
-    id: 'fruit-shop', emoji: '🧺', name: '과일가게 주문!', sub: '상하좌우로 붙은 묶음을 주문 수만큼 통째로 탭!',
+    id: 'fruit-shop', emoji: '🍓', name: '과일가게 주문!', sub: '상하좌우로 붙은 묶음을 주문 수만큼 통째로 탭!',
     miniKind: 'fruit-shop', scoreKind: 'fruit', keyPrefix: 'f', mode: 0,
     quizrunMs: 10000, soloMs: 10000, soloTimes: [10, 30, 60],
     boostDesc: '주문 4개 이상 +6% · 2개 이상 +3% · 그 외 +0%',
@@ -426,18 +457,23 @@ const QK_GAMES = [
   },
 ];
 
-function qkGameExact(id) { return QK_GAMES.find(function (g) { return g.id === id; }) || null; }
+function qkGameExact(id) {
+  if (!id) return null;
+  return QK_GAMES.find(function (g) { return g.id === id || (Array.isArray(g.aliases) && g.aliases.indexOf(id) >= 0); }) || null;
+}
 function qkGame(id) { return qkGameExact(id) || QK_GAMES[0]; }
 function qkGameByMiniKind(kind) {
   if (!kind) return null;
-  return QK_GAMES.find(function (g) { return g.miniKind === kind || g.id === kind; }) || null;
+  return QK_GAMES.find(function (g) {
+    return g.miniKind === kind || g.id === kind || (Array.isArray(g.legacyMiniKinds) && g.legacyMiniKinds.indexOf(kind) >= 0);
+  }) || null;
 }
 function qkGameByKeyPrefix(prefix) {
   if (!prefix) return null;
   const p = String(prefix).charAt(0).toLowerCase();
   return QK_GAMES.find(function (g) { return g.keyPrefix === p; }) || null;
 }
-function qkGameByKind(kind) { return qkGameByMiniKind(kind) || qkGame(kind === 'laser' ? 'poop' : 'dash'); }
+function qkGameByKind(kind) { return qkGameByMiniKind(kind) || qkGame(kind === 'laser' ? 'bear-salmon' : 'dash'); }
 function qkQuizrunMs(g) { return (g && Number(g.quizrunMs)) || 8000; }
 function qkKeyPrefixOf(g) { return (g && g.keyPrefix) || 'c'; }
 
@@ -448,7 +484,7 @@ function qkBoostTierOfResult(gameId, r) {
   return qkClampTier(g.boostTier(r || {}));
 }
 function qkBoostTierOfKey(prefix, r) {
-  const g = qkGameByKeyPrefix(prefix) || ((r && r.kind === 'laser') ? qkGame('poop') : qkGame('dash'));
+  const g = qkGameByKeyPrefix(prefix) || ((r && r.kind === 'laser') ? qkGame('bear-salmon') : qkGame('dash'));
   return qkBoostTierOfResult(g.id, r);
 }
 

@@ -11,13 +11,16 @@
    v3.2.2: 🐾 아바타 미리보기 — 11동물 · 55종 전체 갤러리(카피바라·아홀로틀·펭귄·여우 20종 추가).
    v3.2.3: 🎮 미니게임 테스트 — 🧺 과일가게 주문!(fruit-shop) 추가(registry.js 자동 목록 · onFinish → window.__qkFruitShopLast).
    v3.3.1: 🎮 미니게임 테스트 — 신규 5종(쓱싹 빨래 분류! · 아슬아슬 버거 쌓기! · 팝콘 팡팡! · 하나만 다른 그림! · 떨어지는 자 잡기!) 자동 추가
-            (registry.js QK_GAMES 10종 · onFinish(score, stats) → window.__qkSoloLast + 게임별 __qk<Name>Last). */
+            (registry.js QK_GAMES 10종 · onFinish(score, stats) → window.__qkSoloLast + 게임별 __qk<Name>Last).
+   v3.3.2: 🎮 미니게임 테스트 상단 바 3버튼(🕹️ 오락실 바로가기 · 🔗 링크 복사 · 📲 QR) — 모바일 390px 한 줄
+            (짧은 라벨 · ?game=arcade 새 탭). 똥피하기 → 🐻 폭신곰 연어 캐치!(bear-salmon) 자동 반영. */
 (function () {
   /* v3.3.1: 컨테이너형 게임 onFinish 결과를 남기는 전역 이름 (게임별 1개 + 공통 __qkSoloLast) */
   const SOLO_LAST_KEYS = {
     'line-pang': '__qkLinePangLast', 'fruit-shop': '__qkFruitShopLast',
     'laundry-sort': '__qkLaundrySortLast', 'burger-stack': '__qkBurgerStackLast', 'popcorn-pop': '__qkPopcornPopLast',
     'odd-sticker': '__qkOddStickerLast', 'ruler-catch': '__qkRulerCatchLast',
+    'bear-salmon': '__qkBearSalmonLast',
   };
   function overlay(html) {
     const el = document.createElement('div');
@@ -51,9 +54,10 @@
     el.innerHTML =
       '<div class="mg-test-head">' +
         '<h2>🎮 미니게임 테스트</h2>' +
-        '<div class="mg-test-arcade">' +
-          '<button type="button" class="btn primary sm" data-t-link="arcade">🔗 오락실 전체 링크 복사</button>' +
-          '<button type="button" class="btn soft sm" data-t-qr="arcade">📲 오락실 전체 QR</button>' +
+        '<div class="mg-test-arcade" role="group" aria-label="공유 오락실">' +
+          '<button type="button" class="btn primary sm" data-t-open-arcade title="공유 오락실(?game=arcade) 새 탭으로 열기">🕹️ 오락실</button>' +
+          '<button type="button" class="btn soft sm" data-t-link="arcade" title="공유 오락실 전체 링크 복사">🔗 링크 복사</button>' +
+          '<button type="button" class="btn soft sm" data-t-qr="arcade" title="공유 오락실 전체 QR">📲 QR</button>' +
         '</div>' +
       '</div>' +
       '<div class="mg-test-grid" role="group" aria-label="미니게임 선택">' +
@@ -152,6 +156,8 @@
       focusStage();
     };
     el.addEventListener('click', function (e) {
+      const goArcade = e.target.closest('[data-t-open-arcade]');
+      if (goArcade) { audio.sfx('pop'); const u = arcadeUrlFor('arcade'); const w = window.open(u, '_blank'); if (!w) location.href = u; return; }
       const link = e.target.closest('[data-t-link]');
       if (link) { copyText(arcadeUrlFor('arcade'), '🔗 오락실 링크를 복사했어요!'); return; }
       const qr = e.target.closest('[data-t-qr]');

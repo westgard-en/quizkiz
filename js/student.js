@@ -663,13 +663,13 @@ function stopStudentMiniGames() {
 function miniShellHTML(room, kind, inner) {
   const meta = room.meta || {};
   const remain = Math.max(0, Math.ceil(((Number(meta.miniEndsAt) || 0) - Date.now()) / 1000));
-  // v3.2.0: 미니게임 이름·아이콘은 registry.js 에서 (똥피하기 · 가시를 피해서 · 한 줄 팡! · 스톱워치 타이밍!)
+  // v3.2.0: 미니게임 이름·아이콘은 registry.js 에서 (v3.3.2: 똥피하기 → 🐻 폭신곰 연어 캐치!)
   const game = (typeof qkGameByMiniKind === 'function') ? qkGameByMiniKind(meta.miniKind || kind) : null;
-  const isLaser = game ? game.id === 'poop' : kind === 'laser';
+  const isBear = game ? game.id === 'bear-salmon' : kind === 'laser';
   const label = game
     ? (game.emoji + ' ' + game.name)
-    : (isLaser ? '💩 똥피하기' : ((typeof spikeMiniLabel === 'function' && spikeMiniLabel(meta)) || '🌵 가시를 피해서'));
-  return '<div class="student-stage student-mini' + (isLaser ? ' mini-laser' : ' mini-coin-screen') + '" id="student-mini" data-mini-kind="' + esc(kind) + '" data-mini-game="' + esc(game ? game.id : '') + '">' +
+    : (isBear ? '🐻 폭신곰 연어 캐치!' : ((typeof spikeMiniLabel === 'function' && spikeMiniLabel(meta)) || '🌵 가시를 피해서'));
+  return '<div class="student-stage student-mini' + (isBear ? ' mini-laser' : ' mini-coin-screen') + '" id="student-mini" data-mini-kind="' + esc(kind) + '" data-mini-game="' + esc(game ? game.id : '') + '">' +
     '<div class="stu-top"><span class="stage-pill">' + esc(label) + '</span>' +
     '<span class="mini-remain-pill">⏱ <b data-mini-remain>' + remain + '</b>초</span></div>' +
     studentGameBarHTML(room) + inner + '</div>';
@@ -696,13 +696,12 @@ function renderStudentMinigame(room) {
   const meta = room.meta || {};
   const qIndex = Number(meta.miniQ != null ? meta.miniQ : meta.qIndex) || 0;
   const q = quizQuestionAt(room, qIndex) || {};
-  // v3.2.0: miniKind → registry.js 게임(옛 'laser'=똥피하기 · 'coin'=가시를 피해서 호환, 새 'line-pang' · 'retro-stopwatch')
-  const game = (typeof qkGameByMiniKind === 'function' && qkGameByMiniKind(meta.miniKind)) || qkGame('poop');
+  // v3.2.0: miniKind → registry.js 게임(옛 'laser'·'poop' → 폭신곰 연어 캐치! 호환 · 'coin'=가시를 피해서 · 새 'line-pang' · 'retro-stopwatch')
+  const game = (typeof qkGameByMiniKind === 'function' && qkGameByMiniKind(meta.miniKind)) || qkGame('bear-salmon');
   const key = String(meta.miniKey || raceV18MiniKey(meta.miniKind || game.miniKind, qIndex));
   // v1.9: 퀴즈런 — 완료한 라운드의 미니게임 결과 화면 유지
   if (S.miniDoneKey === key) {
-    if (game.id === 'poop') renderLaserDone(room, key, S.miniLocal && S.miniLocal.key === key ? S.miniLocal : null);
-    else if (game.id === 'dash') renderSpikeDone(room, key, S.miniLocal && S.miniLocal.key === key ? S.miniLocal : null);
+    if (game.id === 'dash') renderSpikeDone(room, key, S.miniLocal && S.miniLocal.key === key ? S.miniLocal : null);
     else if (typeof qkRenderRoomDone === 'function') qkRenderRoomDone(game.id, room, key, S.miniLocal && S.miniLocal.key === key ? S.miniLocal : null);
     else renderSpikeDone(room, key, S.miniLocal && S.miniLocal.key === key ? S.miniLocal : null);
     return;

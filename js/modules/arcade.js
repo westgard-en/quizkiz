@@ -1,9 +1,9 @@
 'use strict';
 /* ═══════════════════════════════════════════════════════════════════
-   Quizkiz v3.2.1 · js/modules/arcade.js — 공유 오락실 (?game=arcade · ?game={id})
+   Quizkiz v3.3.2 · js/modules/arcade.js — 공유 오락실 (?game=arcade · ?game={id})
    ───────────────────────────────────────────────────────────────────
    · ?game=arcade       → 로그인·교사 화면 없이 아이들 전용 오락실 선택창 (registry.js QK_GAMES 자동 연동)
-   · ?game={id}         → 해당 게임만 바로 전체화면 실행 (poop · dash · line-pang · retro-stopwatch · fruit-shop · v3.3.1 신규 5종)
+   · ?game={id}         → 해당 게임만 바로 전체화면 실행 (bear-salmon · dash · line-pang · retro-stopwatch · fruit-shop · v3.3.2 신규 5종 · 옛 ?game=poop 도 bear-salmon 으로)
    · 공유 오락실 전용 시간/판수 (수업 퀴즈런은 그대로 8초/10초):
        line-pang · poop · dash · fruit-shop · 신규 5종 → 10초 / 30초 / 60초  (선택값 localStorage 저장)
        retro-stopwatch         → 1판 / 3판 합산
@@ -240,7 +240,7 @@
     const prevBanner = window.__qkNoMiniBanner;
     window.__qkNoMiniBanner = true;
     try {
-      qkStartRoomGame(g.id, S.room, meta, {}, 0, key, g.id === 'poop' ? { durationMs: durMs } : {});
+      qkStartRoomGame(g.id, S.room, meta, {}, 0, key, {});
     } finally { window.__qkNoMiniBanner = prevBanner; }
     pollId = setInterval(pollDone, 120);
   }
@@ -301,7 +301,7 @@
   }
   function finishTimed(r, payload) {
     const g = r.game;
-    let v = 0, label = '', main = '', tierIdx = 0;
+    let v = 0, label = '', main = '', extra = '', tierIdx = 0;
     if (g.id === 'line-pang') {
       const lines = Math.max(0, Math.round(Number(payload.lines) || 0));
       const score = Math.round(Number(payload.score) || 0);
@@ -339,18 +339,24 @@
       label = score + '점 · ' + (cm != null ? ('최고 ' + cm.toFixed(1) + 'cm') : '놓침');
       main = cm != null ? ('최고 ' + cm.toFixed(1) + 'cm! · ' + score + '점') : ('아쉬워요! · ' + score + '점');
       tierIdx = qkBoostTierOfResult('ruler-catch', payload);
+    } else if (g.id === 'bear-salmon') {
+      const caught = Math.max(0, Math.round(Number(payload.caught) || 0));
+      const pebbles = Math.max(0, Math.round(Number(payload.pebbles) || 0));
+      const score = Math.max(0, Math.round(Number(payload.score) || 0));
+      v = score; label = score + '점 · 연어 ' + caught + '마리'; main = caught + '마리! · ' + score + '점';
+      extra = pebbles ? ('돌멩이 ' + pebbles + '번 · 최고 ' + Math.max(0, Math.round(Number(payload.bestStreak) || 0)) + '콤보') : (Number(payload.bestStreak) ? ('최고 ' + Math.round(Number(payload.bestStreak)) + '콤보') : '');
+      tierIdx = qkBoostTierOfResult('bear-salmon', payload);
     } else if (g.id === 'dash') {
       const coins = Math.max(0, Math.round(Number(payload.coins) || 0));
       v = coins; label = '코인 ' + coins + '개'; main = '코인 ' + coins + '개 획득!';
       tierIdx = qkBoostTierOfResult('dash', payload);
-    } else { // poop
-      const hits = (payload.hits != null) ? Math.max(0, Math.round(Number(payload.hits) || 0)) : Math.max(0, Math.round(Number(payload.hit) || 0));
-      const hit = Math.max(0, Math.round(Number(payload.hit) || 0));
-      v = -hits; label = hits === 0 ? '한 번도 안 맞음!' : ('맞은 ' + hits + '번'); main = hits === 0 ? '완벽 회피! 맞은 0번' : ('맞은 ' + hits + '번');
-      tierIdx = qkBoostTierOfResult('poop', { hit: hit });
+    } else {
+      const score = Math.max(0, Math.round(Number(payload.score) || 0));
+      v = score; label = score + '점'; main = score + '점';
+      tierIdx = qkBoostTierOfResult(g.id, payload);
     }
     const sub = submitBest(g.id, r.setting, v, label);
-    showResult({ game: g, setting: r.setting, settingText: settingLabel(g.id), main: main, extra: '', tierIdx: tierIdx, sub: sub, v: v, label: label });
+    showResult({ game: g, setting: r.setting, settingText: settingLabel(g.id), main: main, extra: extra, tierIdx: tierIdx, sub: sub, v: v, label: label });
   }
   function finishStopwatch() {
     const r = run;
