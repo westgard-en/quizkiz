@@ -14,7 +14,7 @@
 
 
 /* ───────────────────────── 상수 & 유틸 ───────────────────────── */
-const APP_VERSION = '3.6.0'; // v3.6.0: 🎮 미니게임 26종 통합 (ID-014~ID-021 · 연잎 퐁당!·딩동 순서 기억! 삭제 · 2글자 keyPrefix pn·ck · 퀴즈런 단일 레이스 · 릴레이 하트 난이도 상승)
+const APP_VERSION = '3.7.0'; // v3.7.0: 🎮 미니게임 22종 (폭신곰·시계·도레미·시소 삭제) · 🐸 사막비개구리 런 네온 벡터 리스킨 · 🃏 신호등 가위바위보 스티커 손 v2 WebP · 🧠 메모리 게임 3×3 · 🔋 릴레이 배터리 게이지 · 학생별 셔플 문제 순서 · 아바타 얼굴 줌 · 퀴즈런 트랙 폴리시
 const QUIZ_KEY = 'quizkiz.quiz.v1';
 const LIBRARY_KEY = 'quizkiz.library.v1';
 const LIBRARY_FAV_KEY = 'quizkiz.library.favorites.v1'; // v1.5: ★ 즐겨찾기 (퀴즈 ID 목록)
@@ -400,12 +400,14 @@ function avatarBadgeHTML(avatar, name, size) {
   return '<span class="avatar-fallback" style="width:' + sz + 'px;height:' + sz + 'px;background:' + avatarColor(name) + '">' + esc(avatarShort(name)) + '</span>';
 }
 // 아바타 + 전체 닉네임 (대기실·순위표·시상식용)
-function avatarNameHTML(avatar, name, size) {
+function avatarNameHTML(avatar, name, size, extraCls) {
   const mod = AV();
   const sz = Number(size) || 26;
-  if (mod && avatar) return mod.html(avatar, { size: sz, cls: 'qa-inline' });
-  return '<i class="avatar sm" style="background:' + avatarColor(name) + '" aria-hidden="true">' + esc(initialOf(name)) + '</i>';
+  if (mod && avatar) return mod.html(avatar, { size: sz, cls: 'qa-inline' + (extraCls ? ' ' + extraCls : '') });
+  return '<i class="avatar sm' + (extraCls ? ' ' + extraCls : '') + '" style="background:' + avatarColor(name) + '" aria-hidden="true">' + esc(initialOf(name)) + '</i>';
 }
+/* v3.7.0: 얼굴 줌 아바타 — 대기실·도토리 대작전처럼 작은 원 안에서 얼굴을 크게 보여 줄 때 */
+function avatarFaceHTML(avatar, name, size) { return avatarNameHTML(avatar, name, size, 'av-face'); }
 function playerAvatarOf(room, pid) {
   const p = room && room.players && room.players[pid];
   return p && p.avatar ? p.avatar : null;

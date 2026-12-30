@@ -632,7 +632,7 @@ function renderLobbyPlayers(room) {
   }
   box.innerHTML = players.map(function (p) {
     // v1.8.4: 대기실 오른쪽 열 — v3.3.0: 6글자 닉네임도 잘리지 않는 슬림 칩(아바타 32px)
-    return '<span class="player-chip player-chip-big">' + avatarNameHTML(p.avatar, p.name, 32) + '<span class="player-name-big">' + esc(p.name) + '</span></span>';
+    return '<span class="player-chip player-chip-big">' + avatarNameHTML(p.avatar, p.name, 32, 'av-face') + '<span class="player-name-big">' + esc(p.name) + '</span></span>';
   }).join('');
 }
 
@@ -1040,13 +1040,12 @@ function processNewAnswers(room) {
   // v2.3.0: 🏃 퀴즈런 개인 자유 속도 — 학생마다 다른 문제 번호를 모두 채점
   if (meta.freeSpeed === true && normalizeTeacherMode(meta.mode) === 'race' && typeof processRaceFreeAnswers === 'function') { processRaceFreeAnswers(room); return; }
   const qIndex = meta.qIndex;
-  const q = quizQuestionAt(room, qIndex);
-  if (!q) return;
-  if (q.type === 'present') return; // 발표형은 채점·점수 없음
+  const baseQ = quizQuestionAt(room, qIndex);
+  if (!baseQ) return;
+  if (baseQ.type === 'present') return; // 발표형은 채점·점수 없음
   if (!T.processed[qIndex]) T.processed[qIndex] = {};
   const processed = T.processed[qIndex];
   const answers = (room.answers && room.answers[qIndex]) || {};
-  const limitMs = Math.max(1, q.timeLimit * 1000);
 
   Object.keys(answers).forEach(function (pid) {
     const ans = answers[pid];
@@ -1057,6 +1056,9 @@ function processNewAnswers(room) {
     const flightKey = qIndex + ':' + pid;
     if (T.inFlight.has(flightKey)) return;
 
+    /* v3.7.0: 퀴즈런은 학생마다 셔플된 문제 순서 — 이 학생이 실제로 본 문제로 채점 */
+    const q = quizQuestionAt(room, qIndex, pid) || baseQ;
+    const limitMs = Math.max(1, q.timeLimit * 1000);
     const detail = gradeDetail(q, ans);
     const correct = detail.correct;
     const at = Number(ans.at) || Date.now();

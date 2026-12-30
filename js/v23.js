@@ -168,7 +168,7 @@ function raceFreeStartQuestion(room) {
   stopStudentTimer();
   const meta = (room && room.meta) || {};
   if (Number(meta.gameEndsAt) && Date.now() >= Number(meta.gameEndsAt)) { rf.phase = 'idle'; return; }
-  const q = quizQuestionAt(room, rf.qIdx);
+  const q = quizQuestionAt(room, rf.qIdx, S.playerId); // v3.7.0: 학생별 셔플 문제 순서
   if (!q) { rf.phase = 'idle'; return; }
   rf.phase = 'question';
   rf.q = q;
@@ -496,7 +496,7 @@ function raceFreeStartMini(room, afterQIdx) {
       rf.miniEndsAt = pmeta.miniEndsAt;
       S.miniDoneKey = null; S.miniLocal = null;
       const fakeRoom = { meta: pmeta, players: cur.players, quiz: cur.quiz, mini: cur.mini };
-      const q = quizQuestionAt(cur, afterQIdx) || {};
+      const q = quizQuestionAt(cur, afterQIdx, S.playerId) || {};
       window.__qkNoMiniBanner = true;
       try {
         // v3.2.0: registry.js 단일 소스 — 똥피하기 · 가시를 피해서 · 한 줄 팡! · 스톱워치 타이밍! 모두 여기로 실행
@@ -569,9 +569,8 @@ function processRaceFreeAnswers(room) {
   Object.keys(answersRoot).forEach(function (qiKey) {
     const qIndex = Number(qiKey);
     if (!isFinite(qIndex)) return;
-    const q = quizQuestionAt(room, qIndex);
-    if (!q || q.type === 'present') return;
-    const limitMs = Math.max(1, (q.timeLimit || 30) * 1000);
+    const baseQ = quizQuestionAt(room, qIndex);
+    if (!baseQ || baseQ.type === 'present') return;
     if (!T.processed[qIndex]) T.processed[qIndex] = {};
     const processed = T.processed[qIndex];
     const answers = answersRoot[qiKey] || {};
@@ -583,6 +582,9 @@ function processRaceFreeAnswers(room) {
       if (!player) { processed[pid] = true; return; }
       const flightKey = 'rf:' + qIndex + ':' + pid;
       if (T.inFlight.has(flightKey)) return;
+      /* v3.7.0: 학생마다 셔플된 문제 순서 — 이 학생이 실제로 본 문제로 채점해야 점수가 100% 맞아요 */
+      const q = quizQuestionAt(room, qIndex, pid) || baseQ;
+      const limitMs = Math.max(1, (q.timeLimit || 30) * 1000);
       const detail = gradeDetail(q, ans);
       const correct = detail.correct;
       let ms = Number(ans.elapsed);

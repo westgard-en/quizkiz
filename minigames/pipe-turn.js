@@ -63,10 +63,48 @@ function boostTh(dur){return{hi:Math.max(1,Math.round(4*dur/10000)),mid:Math.max
 function boosterFor(solved,dur){var t=boostTh(dur);return solved>=t.hi?0.06:(solved>=t.mid?0.03:0);}
 function tierFor(r){return r===0.06?'high':(r===0.03?'mid':'none');}
 function tierKo(r){return r===0.06?'상':(r===0.03?'중':'없음');}
+/* v3.7.0: 8개 프리셋 × 회전(0/90/180/270) × 좌우 뒤집기 변형을 미리 만들어 두고
+   Fisher-Yates 셔플 덱에서 뽑아요 — 매 판(덱 다 쓰면 다시 섞음) 순서가 랜덤하고 보드 모양도 달라져요 */
+function transformPreset(pr,rot,flip){
+function mapCell(c){
+  var r=Math.floor(c/3),col=c%3,i,nc;
+  if(flip)col=2-col;
+  for(i=0;i<rot;i++){nc=2-r;r=col;col=nc;}
+  return r*3+col;
+}
+function mapMask(m){
+  if(flip)m=((m&(N|S))|((m&E)?W:0)|((m&W)?E:0));
+  return rotMask(m,rot);
+}
+var path=pr.path.map(mapCell);
+var pipes=pr.pipes.map(function(p){var t=mapMask(p.target);return{cell:mapCell(p.cell),target:t,bend:!(t===STRAIGHT_NS||t===STRAIGHT_EW)};});
+return{path:path,len:pr.len,faucetCell:mapCell(pr.faucetCell),faucetOut:mapMask(pr.faucetOut),sproutCell:mapCell(pr.sproutCell),sproutIn:mapMask(pr.sproutIn),pipes:pipes};
+}
+var PRESET_VARIANTS=[],VARIANT_META=[];
+(function(){
+var seen={},p,r,f,v,sig;
+for(p=0;p<PRESETS.length;p++){
+  for(r=0;r<4;r++){
+    for(f=0;f<2;f++){
+      v=transformPreset(PRESETS[p],r,!!f);sig=JSON.stringify(v);
+      if(seen[sig])continue;
+      seen[sig]=1;PRESET_VARIANTS.push(v);VARIANT_META.push({base:p,rot:r,flip:!!f});
+    }
+  }
+}
+})();
+var VARIANT_DECK=[],lastVariantIdx=-1;
+function refillVariantDeck(){
+var idxs=[],i,j,t,k;
+for(i=0;i<PRESET_VARIANTS.length;i++)idxs.push(i);
+for(i=idxs.length-1;i>0;i--){j=randInt(i+1);t=idxs[i];idxs[i]=idxs[j];idxs[j]=t;}
+if(idxs.length>1&&idxs[0]===lastVariantIdx){k=idxs[0];idxs[0]=idxs[1];idxs[1]=k;}
+VARIANT_DECK=idxs;
+}
 function pickPresetIndex(n,dur){
-if(n===1)return 0;
-if(dur>=30000&&dur<60000)return [2,5,7][(n-2)%3];
-return 1+((n-2)%7);
+if(!VARIANT_DECK.length)refillVariantDeck();
+lastVariantIdx=VARIANT_DECK.shift();
+return lastVariantIdx;
 }
 function rotMask(m,r){for(var i=0;i<r;i++)m=((m<<1)|(m>>3))&15;return m;}
 
@@ -361,7 +399,7 @@ return rots;
 function buildPuzzle(n){
 clear(board);clear(fxEl);
 badge.classList.remove('pip-show');badgeMain.textContent='';badgePts.textContent='';
-var pi=pickPresetIndex(n,dur),pr=PRESETS[pi],rots=scrambleFor(n,pr);
+var pi=pickPresetIndex(n,dur),pr=PRESET_VARIANTS[pi],rots=scrambleFor(n,pr);
 tiles=[];faucetEl=null;sproutEl=null;
 var pipeAt={},tileMap={},i;
 for(i=0;i<pr.pipes.length;i++)pipeAt[pr.pipes[i].cell]=i;
@@ -400,6 +438,7 @@ board.appendChild(soil);
 }
 }
 board.setAttribute('data-preset',String(pi));
+board.setAttribute('data-variant-base',String(VARIANT_META[pi].base));board.setAttribute('data-variant-rot',String(VARIANT_META[pi].rot));board.setAttribute('data-variant-flip',VARIANT_META[pi].flip?'1':'0');
 rootEl.setAttribute('data-puzzle',String(n));
 for(i=0;i<pr.pipes.length;i++)tiles.push(tileMap[pr.pipes[i].cell]);
 puzzle=n;puzzlesShown++;

@@ -4,7 +4,7 @@
  * CSS 접두사 cmx- · keyPrefix y · start(container, { durationMs, onFinish(score, stats) }) → { stop(), destroy(), getState() }
  * durationMs 기본 10000 · 30000/60000 · 비유효 → 10000 · onFinish 자연 종료 시 1회(stop/destroy 0회)
  * 흐름: 0.0초 이젤 캔버스 문제(빨강 + 노랑 = ?) · 접시로 두 방울 낙하 180ms · 0.2초 입력 활성
- *   표준 혼색 8종: 빨강+노랑=주황 / 노랑+파랑=초록 / 빨강+파랑=보라 / 빨강+흰색=분홍 / 검정+흰색=회색 / 초록+흰색=연두 / 빨강+초록=갈색 / 파랑+흰색=하늘색
+ *   표준 혼색 24종 (v3.7.0): 빨강+노랑=주황 / 노랑+파랑=초록 / 빨강+파랑=보라 / 빨강+흰색=분홍 / 파랑+흰색=하늘색 / 검정+흰색=회색 / 빨강+초록=갈색 / 초록+흰색=민트 / 파랑+검정=남색 / 파랑+초록=청록 / … 매 판 셔플 덱 순서
  *   정답: 튜브 짜기 + 물감 팡! 섞임 전환(10초 400ms / 30초 340ms / 60초 280ms) + 100 + (콤보-1)×20(상한 콤보 11, 최대 +200) → 다음 문제
  *   오답: 흔들림 300ms + 실수+1 + 콤보 0 + 0.35초 잠금 → 그 튜브 ✕ 비활성 후 같은 문제 재시도(맞히면 +100, 콤보 1부터)
  * 부스터(10초): 정답 5↑ +6% / 3~4 +3% / 2↓ 0% · 30초 15/9 · 60초 30/18 · score=round(base×(1+rate))
@@ -15,26 +15,44 @@ var GID='color-mix',GNAME='🖌️ 물감 팡! 무슨 색?',GEMO='🖌️',SATTR
 var DEFMS=10000,INPUT_DELAY=200,LOCK_MS=350,DROP_MS=180,WRONG_SHAKE_MS=300;
 var INK='#3A2E22';
 
-/* 기본 6색 (기호 병기) · 결과 8색 */
+/* 기본 8색 (기호 병기) · 결과 24색 (v3.7.0: 8색 → 24색 확장 · 매 라운드 셔플 덱에서 무작위) */
 var BASE={
   red:{name:'빨강',sym:'♥',hex:'#E2413B',fg:'#FFF8EC'},
+  orange:{name:'주황',sym:'◆',hex:'#F08A24',fg:'#3A2E22'},
   yellow:{name:'노랑',sym:'★',hex:'#F7C531',fg:'#3A2E22'},
+  green:{name:'초록',sym:'▲',hex:'#3F9E58',fg:'#FFF8EC'},
   blue:{name:'파랑',sym:'●',hex:'#2F6FD6',fg:'#FFF8EC'},
+  purple:{name:'보라',sym:'♦',hex:'#7A4DB0',fg:'#FFF8EC'},
   white:{name:'흰색',sym:'○',hex:'#FFFFFF',fg:'#3A2E22',edge:true},
-  black:{name:'검정',sym:'■',hex:'#2B2B33',fg:'#FFF6E3'},
-  green:{name:'초록',sym:'▲',hex:'#3F9E58',fg:'#FFF8EC'}
+  black:{name:'검정',sym:'■',hex:'#2B2B33',fg:'#FFF6E3'}
 };
 var RES={
   orange:{name:'주황',hex:'#F08A24',fg:'#3A2E22'},
   green:{name:'초록',hex:'#3F9E58',fg:'#FFF8EC'},
   purple:{name:'보라',hex:'#7A4DB0',fg:'#FFF8EC'},
   pink:{name:'분홍',hex:'#F49AB6',fg:'#3A2E22'},
+  sky:{name:'하늘색',hex:'#7EC8F2',fg:'#3A2E22'},
   gray:{name:'회색',hex:'#9AA0A6',fg:'#3A2E22'},
   brown:{name:'갈색',hex:'#8B5A2B',fg:'#FFF8EC'},
-  sky:{name:'하늘색',hex:'#7EC8F2',fg:'#3A2E22'},
-  lime:{name:'연두',hex:'#A8D45C',fg:'#3A2E22'}
+  mint:{name:'민트',hex:'#9EE6C8',fg:'#3A2E22'},
+  navy:{name:'남색',hex:'#27357A',fg:'#FFF8EC'},
+  teal:{name:'청록',hex:'#1E9E9A',fg:'#FFF8EC'},
+  chestnut:{name:'밤색',hex:'#6E2A22',fg:'#FFF8EC'},
+  lavender:{name:'연보라',hex:'#C9B6E8',fg:'#3A2E22'},
+  apricot:{name:'살구',hex:'#FBC6A0',fg:'#3A2E22'},
+  lemon:{name:'레몬',hex:'#FFF07A',fg:'#3A2E22'},
+  vermilion:{name:'주홍',hex:'#E63A1F',fg:'#FFF8EC'},
+  olive:{name:'올리브',hex:'#8A8A2E',fg:'#FFF8EC'},
+  ochre:{name:'황토',hex:'#A9702B',fg:'#FFF8EC'},
+  khaki:{name:'카키',hex:'#6B6B3A',fg:'#FFF8EC'},
+  magenta:{name:'자주',hex:'#5B2A86',fg:'#FFF8EC'},
+  wine:{name:'와인',hex:'#7A1F3D',fg:'#FFF8EC'},
+  lime:{name:'연두',hex:'#A8D45C',fg:'#3A2E22'},
+  tangerine:{name:'귤색',hex:'#FFB13B',fg:'#3A2E22'},
+  deepviolet:{name:'짙은보라',hex:'#3F2366',fg:'#FFF8EC'},
+  mustard:{name:'겨자색',hex:'#C9A227',fg:'#3A2E22'}
 };
-var RES_KEYS=['orange','green','purple','pink','gray','brown','sky','lime'];
+var RES_KEYS=['orange','green','purple','pink','sky','gray','brown','mint','navy','teal','chestnut','lavender','apricot','lemon','vermilion','olive','ochre','khaki','magenta','wine','lime','tangerine','deepviolet','mustard'];
 var MIXES=[
   {a:'red',b:'yellow',r:'orange'},
   {a:'yellow',b:'blue',r:'green'},
@@ -43,7 +61,23 @@ var MIXES=[
   {a:'blue',b:'white',r:'sky'},
   {a:'black',b:'white',r:'gray'},
   {a:'red',b:'green',r:'brown'},
-  {a:'green',b:'white',r:'lime'}
+  {a:'green',b:'white',r:'mint'},
+  {a:'blue',b:'black',r:'navy'},
+  {a:'blue',b:'green',r:'teal'},
+  {a:'red',b:'black',r:'chestnut'},
+  {a:'purple',b:'white',r:'lavender'},
+  {a:'orange',b:'white',r:'apricot'},
+  {a:'yellow',b:'white',r:'lemon'},
+  {a:'red',b:'orange',r:'vermilion'},
+  {a:'yellow',b:'black',r:'olive'},
+  {a:'orange',b:'black',r:'ochre'},
+  {a:'green',b:'black',r:'khaki'},
+  {a:'purple',b:'blue',r:'magenta'},
+  {a:'purple',b:'red',r:'wine'},
+  {a:'green',b:'yellow',r:'lime'},
+  {a:'orange',b:'yellow',r:'tangerine'},
+  {a:'purple',b:'black',r:'deepviolet'},
+  {a:'purple',b:'yellow',r:'mustard'}
 ];
 
 var CSS_TEXT=`.cmx,.cmx *,.cmx *::before,.cmx *::after{box-sizing:border-box}
@@ -416,9 +450,7 @@ function start(container,opts){
   /* ── 문제 선택 ── */
   function resetDeck(){deck=MIXES.slice();shuffleArr(deck);}
   function pickMix(){
-    var n=problems+1;
-    if(n===1)return MIXES[0];
-    if(n===2)return MIXES[1];
+    // v3.7.0: 라운드 1·2 고정 제거 — 처음부터 끝까지 셔플 덱 순서대로 (덱이 비면 다시 Fisher-Yates 셔플)
     if(!deck.length)resetDeck();
     var m=deck.shift();
     var guard=0;

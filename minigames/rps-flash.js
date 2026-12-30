@@ -9,7 +9,7 @@
  *   questions, correct, misses, maxCombo, durationMs })
  * · 테마: 경쾌한 만화 팝아트/네온 신호등 스튜디오 — 어두운 네온 스튜디오 배경, 크림 카드+볼드 아웃라인(#101014),
  *   신호등 배지(초록 "이겨라!" / 빨강 "져라!" / 노랑 "비겨라!" — 색+문구+신호등 3구 아이콘+활성 등 모양 표식),
- *   상대 손 대형 SVG + 하단 3개 대형 버튼 — v3.6.0: 스티커풍 실제 사람 손 3종(가위=V 두 손가락·노랑 / 바위=닫힌 주먹·파랑 / 보=다섯 손가락 활짝·초록)
+ *   상대 손 대형 이미지 + 하단 3개 대형 버튼 — v3.7.0: 승인된 스티커 손 v2 WebP 3종(가위=노랑 / 바위=파랑 / 보=초록)
  * · 규칙: 0.0초 첫 문제 즉시 등장·선택 가능 · 이겨라=상대를 이기는 손 / 져라=상대에게 지는 손 / 비겨라=상대와 같은 손
  *   · 정답=+100+(콤보-1)×20(콤보 11부터 +200 상한) + "정답!" 플래시 → 다음 문제로 전환(10초 160ms·30초 120ms·60초 100ms)
  *   · 지시(3종)와 상대 손(3종)은 독립 랜덤, 직전 문제와 같은 조합 금지(9종 균등)
@@ -57,86 +57,22 @@ function boostTh(d){return{hi:Math.max(1,Math.round(8*d/10000)),mid:Math.max(1,M
 function boosterFor(c,d){var t=boostTh(d);return c>=t.hi?0.06:c>=t.mid?0.03:0;}
 function tierFor(r){return r===0.06?'high':r===0.03?'mid':'none';}
 
-/* ── v3.6.0: 스티커풍 실제 사람 손 3종 (0=가위 V 두 손가락 · 1=바위 닫힌 주먹 · 2=보 다섯 손가락 활짝) ──
-   굵은 잉크 외곽선 + 흰 스티커 테두리 + 옅은 음영 + 색깔 원형 배경(노랑=가위 · 파랑=바위 · 초록=보) */
-var HAND_SKIN = '#FFD7B5', HAND_SHADE = '#F0B48F', HAND_THUMB = '#FFC9A3', HAND_INK = '#101014';
-var HAND_BG = [
-  { main: '#FBBF24', hi: '#FEF08A', cuff: '#FFFBEB' }, // 0 가위 — 노랑/호박
-  { main: '#3B82F6', hi: '#BFDBFE', cuff: '#EFF6FF' }, // 1 바위 — 파랑
-  { main: '#22C55E', hi: '#BBF7D0', cuff: '#F0FDF4' }  // 2 보 — 초록
+/* ── v3.7.0: 승인된 스티커 손 v2 (downloads/rps-sticker-hands-v2.png) — 투명 원형 배지 3종 WebP ──
+   0=가위(노랑 · assets/minigames/rps-flash/scissors.webp) · 1=바위(파랑 · rock.webp) · 2=보(초록 · paper.webp)
+   흰 스티커 테두리 밖은 투명하게 잘라 두어 카드 위에서 깔끔하게 붙어요. 외부 요청 0 (로컬 파일). */
+var HAND_IMG = [
+  'assets/minigames/rps-flash/scissors.webp',
+  'assets/minigames/rps-flash/rock.webp',
+  'assets/minigames/rps-flash/paper.webp'
 ];
-function handShapes(idx) {
-  var S = [];
-  function add(tag, attrs, fill, deco) {
-    var a = {};
-    for (var k in attrs) if (Object.prototype.hasOwnProperty.call(attrs, k)) a[k] = attrs[k];
-    S.push({ tag: tag, attrs: a, fill: fill || HAND_SKIN, deco: !!deco });
-  }
-  function finger(x, y, w, h, rot) {
-    var a = { x: x, y: y, width: w, height: h, rx: Math.min(w / 2, h * 0.42) };
-    if (rot) a.transform = 'rotate(' + rot + ' ' + (x + w / 2) + ' 78)';
-    add('rect', a, HAND_SKIN);
-  }
-  if (idx === 1) { // 바위 — 닫힌 주먹
-    add('rect', { x: 39, y: 86, width: 42, height: 18, rx: 9 }, HAND_BG[1].cuff);
-    add('rect', { x: 31, y: 34, width: 16, height: 34, rx: 8 }, HAND_SKIN);
-    add('rect', { x: 47, y: 29, width: 17, height: 39, rx: 8.5 }, HAND_SKIN);
-    add('rect', { x: 65, y: 30, width: 17, height: 38, rx: 8.5 }, HAND_SKIN);
-    add('rect', { x: 82, y: 36, width: 15, height: 32, rx: 7.5 }, HAND_SKIN);
-    add('rect', { x: 26, y: 44, width: 68, height: 48, rx: 22 }, HAND_SKIN);
-    add('ellipse', { cx: 60, cy: 82, rx: 24, ry: 7 }, HAND_SHADE, true);
-    add('rect', { x: 22, y: 60, width: 46, height: 19, rx: 9.5, transform: 'rotate(-11 45 69)' }, HAND_THUMB);
-    add('path', { d: 'M48 44 V54 M65 43 V54 M82 46 V54', stroke: HAND_INK }, null, true);
-  } else if (idx === 0) { // 가위 — V 두 손가락
-    add('rect', { x: 40, y: 88, width: 40, height: 17, rx: 8.5 }, HAND_BG[0].cuff);
-    finger(36, 22, 16, 50, -18);
-    finger(68, 22, 16, 50, 18);
-    add('ellipse', { cx: 60, cy: 72, rx: 27, ry: 23 }, HAND_SKIN);
-    add('ellipse', { cx: 60, cy: 83, rx: 20, ry: 7 }, HAND_SHADE, true);
-    add('path', { d: 'M64 68 Q72 76 67 86', stroke: HAND_INK }, null, true);
-    add('rect', { x: 18, y: 58, width: 40, height: 17, rx: 8.5, transform: 'rotate(-28 42 66)' }, HAND_THUMB);
-  } else { // 보 — 다섯 손가락 활짝
-    add('rect', { x: 42, y: 90, width: 36, height: 15, rx: 7.5 }, HAND_BG[2].cuff);
-    add('rect', { x: 6, y: 54, width: 38, height: 15, rx: 7.5, transform: 'rotate(-40 36 70)' }, HAND_THUMB);
-    finger(22, 38, 12, 42, -34);
-    finger(38, 26, 13, 54, -17);
-    finger(54, 16, 13, 64, 0);
-    finger(70, 26, 13, 54, 16);
-    add('ellipse', { cx: 60, cy: 74, rx: 29, ry: 23 }, HAND_SKIN);
-    add('ellipse', { cx: 60, cy: 86, rx: 22, ry: 7 }, HAND_SHADE, true);
-    add('path', { d: 'M46 70 Q60 80 74 70', stroke: HAND_INK }, null, true);
-  }
-  return S;
-}
-function copyAttrs(src, extra) {
-  var a = {};
-  for (var k in src) if (Object.prototype.hasOwnProperty.call(src, k)) a[k] = src[k];
-  if (extra) for (var k2 in extra) if (Object.prototype.hasOwnProperty.call(extra, k2)) a[k2] = extra[k2];
-  return a;
-}
 function buildHand(idx, cls) {
-  var svg = sv('svg', { viewBox: '0 0 120 120', 'class': cls || 'rf-hand' });
-  var bg = HAND_BG[idx] || HAND_BG[1];
-  svg.appendChild(sv('circle', { cx: 60, cy: 60, r: 57, fill: '#FFFFFF', stroke: HAND_INK, 'stroke-width': 4 }));
-  svg.appendChild(sv('circle', { cx: 60, cy: 60, r: 50.5, fill: bg.main }));
-  svg.appendChild(sv('ellipse', { cx: 45, cy: 33, rx: 26, ry: 13, fill: bg.hi, opacity: '0.5', transform: 'rotate(-24 45 33)' }));
-  var shapes = handShapes(idx);
-  /* 1) 흰 스티커 테두리 — 모든 손 조각을 흰색으로 한 번 더 그려 실루엣 테두리 만들기 */
-  shapes.forEach(function (sh) {
-    if (sh.deco) return;
-    svg.appendChild(sv(sh.tag, copyAttrs(sh.attrs, { fill: '#FFFFFF', stroke: '#FFFFFF', 'stroke-width': 13 })));
-  });
-  /* 2) 실제 손 — 굵은 잉크 외곽선 · 피부색 채움 · 옅은 음영 · 손금 */
-  shapes.forEach(function (sh) {
-    if (sh.deco) {
-      var a = copyAttrs(sh.attrs, { fill: 'none', stroke: HAND_INK, 'stroke-width': 3.4, 'stroke-linecap': 'round', opacity: sh.tag === 'ellipse' ? 0.55 : 0.45 });
-      if (sh.tag === 'ellipse') a.stroke = 'none';
-      svg.appendChild(sv(sh.tag, a));
-      return;
-    }
-    svg.appendChild(sv(sh.tag, copyAttrs(sh.attrs, { fill: sh.fill, stroke: HAND_INK, 'stroke-width': 5, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' })));
-  });
-  return svg;
+  var img = document.createElement('img');
+  img.className = cls || 'rf-hand';
+  img.src = HAND_IMG[idx] || HAND_IMG[1];
+  img.alt = '';
+  img.draggable = false;
+  img.setAttribute('aria-hidden', 'true');
+  return img;
 }
 
 /* ── 신호등 3구 아이콘 (위=빨강 져라 ▼, 가운데=노랑 비겨라 ●, 아래=초록 이겨라 ▲) ── */

@@ -2398,7 +2398,7 @@ body.rc-board-on #teacher-root.has-rc-v19 { padding-bottom: 0; }
 .rc-lane.ln1 { top: 20%; } .rc-lane.ln2 { top: 40%; } .rc-lane.ln3 { top: 60%; } .rc-lane.ln4 { top: 80%; }
 .rc-finish { position: absolute; right: 0; top: 0; bottom: 0; width: 44px; background: repeating-conic-gradient(#2c3550 0% 25%, #fff 0% 50%) 50% / 26px 26px; opacity: .9; border-left: 4px solid #fff; }
 .rc-runners { position: absolute; left: 0; right: 0; top: 22%; bottom: 6%; }
-.rc-runner { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 4px; transition: left .7s cubic-bezier(.25, .9, .3, 1); z-index: 2; }
+.rc-runner { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 4px; transition: left 0.9s cubic-bezier(.22,.85,.32,1), top 0.5s ease-out; z-index: 2; } /* v3.7.0: 순간이동 느낌 제거 · top 도 부드럽게 */
 .rc-name { background: #fff; border-radius: 999px; padding: 2px clamp(8px, .8vw, 14px); font-weight: 900; font-size: clamp(12px, 1.05vw, 19px); color: #334155; box-shadow: 0 3px 8px rgba(51, 65, 85, .16); white-space: nowrap; max-width: 22vw; overflow: hidden; text-overflow: ellipsis; }
 /* v2.4.1: 달리기 모션 — 통통 바운스(-6~-9px) + 살랑 기울기(±4deg), 학생마다 박자(--rc-delay·--rc-dur)가 달라요 */
 .rc-av { display: inline-flex; line-height: 0; filter: drop-shadow(0 7px 7px rgba(51, 65, 85, .2)); animation: rcRunHop var(--rc-dur, .54s) ease-in-out var(--rc-delay, 0s) infinite alternate; transform-origin: 50% 100%; will-change: transform; }
@@ -2790,7 +2790,7 @@ body.booting .boot-note { display: block; }
 .rc-behind { font-size: clamp(10px, .95vw, 15px); font-weight: 900; color: #64748b; background: rgba(255, 255, 255, .88); border-radius: 999px; padding: 0 7px; white-space: nowrap; line-height: 1.5; }
 .rc-behind[hidden] { display: none !important; }
 .rc-runner.finished .rc-behind { display: none; }
-.rc-runner { transition: left .7s cubic-bezier(.25, .9, .3, 1), top .3s ease; }
+.rc-runner { transition: left 0.9s cubic-bezier(.22,.85,.32,1), top 0.5s ease-out; } /* v3.7.0: 순간이동 느낌 제거 — left 0.9초 · top 0.5초 */
 .rs-leader-line { position: absolute; top: 2px; bottom: 2px; width: 0; border-left: 2px dashed rgba(79, 70, 229, .45); pointer-events: none; }
 
 /* 6) 퀴즈런 오답 피드백 — 정답을 함께 1.5초 */
@@ -3377,3 +3377,49 @@ body.ac-board-on main { padding-top: 8px; }
   body.ac-board-on .ac-rank-scroll { max-height: none; flex: 1 1 auto; min-height: 0; }
   body.ac-board-on .ac-feed-list { max-height: none; flex: 1 1 auto; min-height: 0; }
 }
+
+/* ═══════════════════════════════════════════════════════════════
+   v3.7.0 · 🎲 무한 릴레이 — 🔋 상단 슬림 배터리 게이지 (Option A)
+   + 🐸 미니게임 이름/배지 · 대기실·도토리 아바타 얼굴 줌(.av-face)
+   ═══════════════════════════════════════════════════════════════ */
+/* 1) 상단 슬림 HUD — [R n] [🔋 배터리 바(% 안에)] [총점] [✕] */
+.rl-hud { gap: 8px; }
+.rl-bat { position: relative; flex: 1 1 auto; min-width: 96px; height: 26px; border-radius: 999px; background: #e6ebf6; border: 2px solid #cfd8ea; box-shadow: inset 0 2px 4px rgba(30, 44, 80, .18); overflow: visible; }
+.rl-bat-fill { position: absolute; left: 2px; top: 2px; bottom: 2px; width: 100%; max-width: calc(100% - 4px); border-radius: 999px; background: linear-gradient(90deg, #34d399, #22c55e); box-shadow: 0 0 10px rgba(52, 211, 153, .55); transition: width .12s linear, background-color .25s ease; }
+.rl-bat[data-level="mid"] .rl-bat-fill { background: linear-gradient(90deg, #fbbf24, #facc15); box-shadow: 0 0 10px rgba(250, 204, 21, .6); }
+.rl-bat[data-level="low"] .rl-bat-fill { background: linear-gradient(90deg, #fb923c, #ef4444); box-shadow: 0 0 12px rgba(239, 68, 68, .7); }
+.rl-bat[data-level="low"] { animation: rlBatPulse .85s ease-in-out infinite alternate; }
+@keyframes rlBatPulse { from { box-shadow: inset 0 2px 4px rgba(30,44,80,.18), 0 0 0 0 rgba(239,68,68,0); } to { box-shadow: inset 0 2px 4px rgba(30,44,80,.18), 0 0 0 4px rgba(239,68,68,.28); } }
+.rl-bat-fill.is-charge { transition: width .62s cubic-bezier(.2, .9, .3, 1), background-color .25s ease; }
+.rl-bat-txt { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 900; color: #1f2a44; text-shadow: 0 1px 0 rgba(255,255,255,.75); font-variant-numeric: tabular-nums; letter-spacing: -.2px; pointer-events: none; z-index: 2; }
+.rl-bat-pop { position: absolute; left: 50%; bottom: 100%; transform: translate(-50%, 0); white-space: nowrap; padding: 2px 10px 3px; border-radius: 999px; background: #1f2a44; color: #fff; font-size: 12.5px; font-weight: 900; opacity: 0; pointer-events: none; z-index: 6; box-shadow: 0 3px 10px rgba(15, 23, 42, .3); }
+.rl-bat-pop.is-on { animation: rlBatPop 1.05s ease-out both; }
+@keyframes rlBatPop { 0% { opacity: 0; transform: translate(-50%, 8px) scale(.8); } 18% { opacity: 1; transform: translate(-50%, -6px) scale(1.04); } 72% { opacity: 1; transform: translate(-50%, -12px) scale(1); } 100% { opacity: 0; transform: translate(-50%, -22px) scale(.96); } }
+.rl-hud-score { flex: 0 0 auto; padding: 3px 10px; border-radius: 999px; background: #fff; border: 2px solid #e2e8f5; font-size: 13.5px; font-weight: 900; color: #34405e; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* 2) 시작 화면 배터리 히어로 */
+.rl-battery-hero { position: relative; display: inline-flex; align-items: center; justify-content: center; font-size: clamp(46px, 13vw, 64px); line-height: 1; filter: drop-shadow(0 6px 12px rgba(34, 197, 94, .35)); }
+.rl-battery-hero i { position: absolute; right: -14px; top: 50%; width: 14px; height: 26px; border-radius: 5px; background: #22c55e; transform: translateY(-50%); }
+.rl-battery-hero { padding-right: 14px; }
+
+/* 3) 라운드 종료 플래시 — 실제 점수 + ⚡ 충전량 */
+.rl-flash-gain { font-size: clamp(34px, 10vw, 52px); font-weight: 900; color: #1f2a44; line-height: 1.05; letter-spacing: -1px; font-variant-numeric: tabular-nums; animation: rlPop .22s ease-out both; }
+.rl-flash-charge { display: inline-flex; align-items: center; padding: 4px 14px 5px; border-radius: 999px; background: linear-gradient(90deg, #34d399, #0ea5e9); color: #fff; font-size: clamp(15px, 4.4vw, 19px); font-weight: 900; box-shadow: 0 3px 0 rgba(6, 95, 70, .45); font-variant-numeric: tabular-nums; }
+.rl-flash[data-ok="0"] .rl-flash-charge { background: linear-gradient(90deg, #94a3b8, #64748b); box-shadow: 0 3px 0 rgba(51, 65, 85, .45); }
+.rl-flash[data-ok="0"] .rl-flash-gain { color: #33405e; }
+.rl-card-goal2 { background: #ecfdf3; border-color: #a7f3d0; color: #166534; }
+
+@media (max-width: 380px) {
+  .rl-hud-score { font-size: 12px; padding: 2px 8px; }
+  .rl-bat { height: 24px; }
+  .rl-bat-txt { font-size: 12px; }
+}
+
+/* 4) v3.7.0 — 아바타 얼굴 줌(.av-face): 캐릭터의 귀여운 얼굴이 동그라미를 가득 채워요 */
+.av3.av-face { border-radius: 50%; overflow: hidden; background: #eef2fb; }
+.av3.av-face img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 18%; transform: scale(2.15); transform-origin: 50% 44%; }
+
+/* v3.7.0: 릴레이 충전 플래시가 게임 자체 결과 오버레이(rf-over z30 등) 위로 오도록 */
+.rl-flash { z-index: 60; }
+.rl-card { z-index: 50; }
+.rl-hud { position: relative; z-index: 70; } /* v3.7.0: 충전 플래시 위에서도 배터리 바가 또렷하게 */

@@ -1,7 +1,7 @@
 'use strict';
 /*!
- * 짝꿍 카드 뒤집기! (mini-pair) — Quizkiz 미니게임 (단일 JS + 인라인 CSS·SVG, 외부 요청 0)
- * window.MiniPairGame = { id:'mini-pair', name:'🔍 짝꿍 카드 뒤집기!', emoji:'🔍', start } (+ CommonJS module.exports)
+ * 🧠 메모리 게임 (mini-pair · v3.7.0 3×3 4쌍+별 보너스 무한 라운드) — Quizkiz 미니게임 (단일 JS + 인라인 CSS·SVG, 외부 요청 0)
+ * window.MiniPairGame = { id:'mini-pair', name:'🧠 메모리 게임', emoji:'🧠', start } (+ CommonJS module.exports)
  * start(container, { durationMs:10000, onFinish(score, stats) }) → { stop(), destroy(), getState() } · 비DOM warn+no-op · 비유효 durationMs→10000
  * · 자연 종료 onFinish 1회(stop/destroy 0회) · destroy()는 루트 DOM 제거 · stats={score,baseScore,boosterRate,boosterTier,pairsFound,boardsCleared,misses,maxCombo,durationMs}
  * · 부스터(10초): 6쌍↑ +6% / 3~5 +3% / 2↓ +0% · 30·60초는 ×3·×6 반올림(최소 1) · score=round(baseScore×(1+boosterRate))
@@ -12,11 +12,11 @@
  */
 (function(root){
 'use strict';
-var GID='mini-pair',GNAME='🔍 짝꿍 카드 뒤집기!',GEMO='🔍';
+var GID='mini-pair',GNAME='🧠 메모리 게임',GEMO='🧠';
 var SATTR='data-qk-style',SVALUE='mini-pair',SVGNS='http://www.w3.org/2000/svg';
 var DEFMS=10000;
 var REVEAL_MS=1000,FLIP_MS=220,INPUT_GAP_MS=30,MISMATCH_MS=350,MATCH_FLASH_MS=200,CLEAR_MS=250;
-var BASE_PAIR=100,COMBO_STEP=20,COMBO_CAP=11,CLEAR_BONUS=200;
+var BASE_PAIR=100,COMBO_STEP=20,COMBO_CAP=11,CLEAR_BONUS=200,STAR_BONUS=80;
 var CREAM='#FFF8E7';
 var STICKERS=[
 {name:'딸기',draw:drawStrawberry},
@@ -26,7 +26,8 @@ var STICKERS=[
 {name:'연필',draw:drawPencil},
 {name:'지우개',draw:drawEraser},
 {name:'물고기',draw:drawFish},
-{name:'자동차',draw:drawCar}
+{name:'자동차',draw:drawCar},
+{name:'별',draw:drawStar}
 ];
 
 function mk(tag,cls,text){var n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=String(text);return n;}
@@ -45,6 +46,12 @@ function isType(node){if(!node||!node.tagName)return false;var tag=String(node.t
 function ensureStyle(){if(document.querySelector('style['+SATTR+'="'+SVALUE+'"]'))return;var st=mk('style');st.setAttribute(SATTR,SVALUE);st.textContent=CSS_TEXT;(document.head||document.documentElement).appendChild(st);}
 
 /* ==== 오리지널 인라인 SVG 아트: 카드 뒷면(엠보싱)·앞면 스티커 8종 ==== */
+function drawStar(g){
+var pts=[];
+for(var i=0;i<10;i++){var ang=Math.PI*i/5-Math.PI/2,rad=(i%2===0)?40:18;pts.push((50+Math.cos(ang)*rad).toFixed(1)+','+(50+Math.sin(ang)*rad).toFixed(1));}
+sc(g,'polygon',{points:pts.join(' '),fill:'#FFD84D',stroke:'#E0A51F','stroke-width':4,'stroke-linejoin':'round'});
+ci(g,43,40,4,'#FFF7CC',0.9);ci(g,58,55,2.6,'#FFF7CC',0.8);
+}
 function drawStrawberry(g){
 fp(g,'M50 28 C66 28 80 40 78 56 C76 72 62 86 50 92 C38 86 24 72 22 56 C20 40 34 28 50 28 Z','#E63946');
 var sd=[[38,46],[50,42],[62,46],[32,58],[44,56],[56,56],[68,58],[40,70],[60,70],[50,82]];
@@ -258,16 +265,13 @@ function revealMs(d,bn){if(d>=60000){return bn>=6?650:(bn>=4?800:REVEAL_MS);}if(
 function mismatchMs(d,bn){if(d>=30000&&bn>=4)return 280;return MISMATCH_MS;}
 
 function buildDeck(pairsTotal){
-var ids=[0,1,2,3,4,5,6,7],i,j,t,chosen,deck,p,cnt,ok;
+var ids=[0,1,2,3,4,5,6,7],i,j,t,chosen,deck,p;
 for(i=ids.length-1;i>0;i--){j=randInt(i+1);t=ids[i];ids[i]=ids[j];ids[j]=t;}
 chosen=ids.slice(0,pairsTotal);
 deck=[];
 for(p=0;p<pairsTotal;p++){deck.push({pairId:p,sticker:chosen[p]});deck.push({pairId:p,sticker:chosen[p]});}
+if(deck.length<9)deck.push({pairId:-1,sticker:8}); // v3.7.0: 3×3 보너스 별 타일(1장 · 누르면 바로 완성)
 for(i=deck.length-1;i>0;i--){j=randInt(i+1);t=deck[i];deck[i]=deck[j];deck[j]=t;}
-cnt={};ok=true;
-for(i=0;i<deck.length;i++)cnt[deck[i].pairId]=(cnt[deck[i].pairId]||0)+1;
-for(p=0;p<pairsTotal;p++)if(cnt[p]!==2)ok=false;
-if(!ok)return buildDeck(pairsTotal);
 return deck;
 }
 
@@ -281,7 +285,7 @@ var dur=(typeof opts.durationMs==='number'&&isFinite(opts.durationMs)&&opts.dura
 var finCb=typeof opts.onFinish==='function'?opts.onFinish:null;
 var finished=false,stopped=false,destroyed=false,phase='init';
 var baseScore=0,finalScore=0,combo=0,maxCombo=0,pairsFound=0,boardsCleared=0,misses=0;
-var boardNo=0,pairsTotal=3,cols=3,matchedPairs=0;
+var boardNo=0,pairsTotal=4,cols=3,matchedPairs=0;
 var deck=null,cards=[],openCards=[],lockUntil=0;
 var muted=false,userActed=false,actx=null,overEl=null;
 var timers=new Set(),rafId=0,startedAt=0,fx=null;
@@ -421,7 +425,7 @@ fx.appendChild(cf);
 
 /* ── 판 시작: 앞면 공개 → 플립 → 입력 가능 ── */
 function startBoard(n){
-boardNo=n;pairsTotal=(n===1)?3:4;cols=pairsTotal;matchedPairs=0;openCards=[];
+boardNo=n;pairsTotal=4;cols=3;matchedPairs=0;openCards=[];
 deck=buildDeck(pairsTotal);
 renderBoard(true);
 var rms=revealMs(dur,n);
@@ -452,6 +456,7 @@ if(nowT()<lockUntil)return;
 var c=cards[idx];
 if(!c)return;
 if(c.state!=='hidden')return;
+if(c.pairId===-1){bonusTile(c);return;} // v3.7.0: 보너스 별 타일 — 누르면 바로 완성
 if(openCards.length>=2)return;
 c.state='open';
 c.el.classList.add('mp-open');
@@ -462,6 +467,21 @@ sFlip();
 if(openCards.length<2)return;
 var a=cards[openCards[0]],b=cards[openCards[1]];
 if(a.pairId===b.pairId)matchPair(a,b);else mismatchPair(a,b);
+}
+function bonusTile(c){
+combo+=1;
+if(combo>maxCombo)maxCombo=combo;
+baseScore+=STAR_BONUS;
+c.state='matched';
+c.el.classList.add('mp-open','mp-matched','mp-flash');
+c.el.setAttribute('data-state','matched');
+setCardAria(c);
+sMatch();updateHud();
+floatText('★ +'+STAR_BONUS,c.idx);
+later(function(){c.el.classList.remove('mp-flash');},MATCH_FLASH_MS);
+if(matchedPairs>=pairsTotal){boardClear();return;}
+setBanner('match','보너스 별! +'+STAR_BONUS);
+later(function(){if(phase==='play')setBanner('play','짝을 찾아보세요!');},480);
 }
 function matchPair(a,b){
 combo+=1;

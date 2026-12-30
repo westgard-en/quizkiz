@@ -44,13 +44,45 @@ function chaseTimeSummary(min) {
   return m + '분 단일 레이스 (제한시간이 끝나면 시상식) · 문제 + 미니게임 달리기!';
 }
 
-/* 퀴즈런의 문제 찾기 — 문제 바퀴를 넘어가면 처음부터 다시 (무한 출제, quiz/questions는 바퀴마다 재셔플) */
-function quizQuestionAt(room, qIndex) {
+/* ── v3.7.0: 학생별 결정적 문제 순서 셔플 (퀴즈런 · 도토리 대작전) ──
+   · seed = hash(pin + ':' + pid) — Firebase 쓰기 0 · 규칙 변경 0.
+   · 문제 바퀴(cycle)마다 다른 순열을 같은 씨앗에서 결정적으로 만들어요 → 같은 pid 로 다시 입장해도 똑같은 순서!
+   · seededQuestionIndex(room, pid, step) → 이 학생이 step 번째에 볼 원래 문제 번호(0-based). */
+function seededQuestionPerm(len, seed) {
+  const arr = [];
+  for (let i = 0; i < len; i++) arr.push(i);
+  const rnd = mulberry32((Number(seed) >>> 0) || 1);
+  for (let i = len - 1; i > 0; i--) {
+    const j = Math.floor(rnd() * (i + 1));
+    const t = arr[i]; arr[i] = arr[j]; arr[j] = t;
+  }
+  return arr;
+}
+function seededQuestionIndex(room, pid, step) {
+  const qs = (room && room.quiz && room.quiz.questions) || [];
+  const len = qs.length;
+  const s = Math.max(0, Math.floor(Number(step) || 0));
+  if (len <= 1) return len === 1 ? 0 : s;
+  const meta = (room && room.meta) || {};
+  const base = hashStr(String(meta.pin || '') + ':' + String(pid || ''));
+  const cycle = Math.floor(s / len), k = s % len;
+  const seed = (base + Math.imul(cycle + 1, 0x9E3779B1)) >>> 0;
+  return seededQuestionPerm(len, seed)[k];
+}
+
+/* 퀴즈런·도토리의 문제 찾기 — 문제 바퀴를 넘어가면 처음부터 다시 (무한 출제)
+   · pid 를 주면 그 학생의 셔플된 문제 번호로 찾아요(표시·채점 모두 같은 pid 로 호출 → 100% 일치)
+   · pid 가 없으면 기존처럼 공용 순서(교사 타이머 기준 시간 등) */
+function quizQuestionAt(room, qIndex, pid) {
   const qs = (room && room.quiz && room.quiz.questions) || [];
   if (!qs.length) return null;
   const meta = (room && room.meta) || {};
+  const mode = normalizeTeacherMode(meta.mode);
   const i = Number(qIndex) || 0;
-  if (normalizeTeacherMode(meta.mode) === 'race' || normalizeTeacherMode(meta.mode) === 'acorn') return qs[((i % qs.length) + qs.length) % qs.length] || null;
+  if (mode === 'race' || mode === 'acorn') {
+    if (pid) return qs[seededQuestionIndex(room, pid, i)] || null;
+    return qs[((i % qs.length) + qs.length) % qs.length] || null;
+  }
   return qs[i] || null;
 }
 
@@ -76,8 +108,8 @@ const CHASE_COIN_MAX_BOOST = 6;   // (옛 계산식) 미니게임 1회 최대 +6
 const CHASE_LASER_BOOST_PER = 1.5; // (옛 계산식) 레이저 회피/피격 1회 ±1.5%
 const CHASE_AWARD_MIN_ANSWERED = 5; // 정확도 왕 최소 5문제 이상 풀이 조건
 
-/* ── v3.2.0: 퀴즈런 트랙 아바타 크기 1.1배(+10%) ── */
-const RUN_AVATAR_SCALE = 1.1; // 기존 크기 × 1.1 — 레인 간격 안에서 겹치지 않게 상한을 둬요
+/* ── v3.2.0: 퀴즈런 트랙 아바타 크기 1.1배(+10%) → v3.7.0: ×1.2 더(+20% · 누적 ×1.32) ── */
+const RUN_AVATAR_SCALE = 1.32; // v3.7.0: +20% — 레인 간격 안에서 겹치지 않게 fitCap(이웃 레인 최소 8px 간격)이 상한을 지켜요
 function runAvatarSize(laneH, avMax) {
   const lane = Math.max(1, Number(laneH) || 1);
   const cap = Number(avMax) || 120;
@@ -160,7 +192,7 @@ function computeChaseV19(room) {
       const rec = ans[k];
       if (!rec) return;
       if (rec.correct === true) {
-        const qq = quizQuestionAt(room, qi) || {};
+        const qq = quizQuestionAt(room, qi, pid) || {}; // v3.7.0: 학생별 셔플 문제의 배점으로 이동량 계산
         correct += 1;
         rawPos += chaseBaseMove(Number(rec.gained) || 0, qq.points); // v3.1.0: 1회 이동량 축소(최대 8%)
       }
@@ -174,9 +206,8 @@ function computeChaseV19(room) {
       const r = parseMiniResult((mini[mk] || {})[pid]);
       if (!r) return;
       const game = (typeof qkGameByKeyPrefix === 'function') ? qkGameByKeyPrefix(m[1]) : null;
-      // 옛 기록 호환: 코인/레이저 통계는 원래 게임(가시=c · 옛 똥피하기=l)만 집계해요
+      // 옛 기록 호환: 코인 통계는 원래 게임(사막비개구리 런=c)만 집계해요
       if (r.kind === 'coin' && (!game || game.id === 'dash')) coins += r.coins;
-      if (r.kind === 'laser' && (!game || game.id === 'bear-salmon')) { dodged += r.dodged; hit += r.hit; }
       miniGames += 1;
       // v3.2.0: 전 미니게임 3등급 거리 부스터 통일 — 0→+0% · 1→+3%(+30m) · 2→+6%(+60m), 한 판 최대 +6% 캡
       const tier = (typeof qkBoostTierOfKey === 'function') ? qkBoostTierOfKey(m[1], r) : 0;

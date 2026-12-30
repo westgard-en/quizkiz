@@ -304,12 +304,13 @@ function start(container,opts){
     return list;
   }
   function makeProblem(){
-    var p=problemNo,exp=1100,mn=3,mx=9;
+    // v3.7.0: 최소 구슬 4개 — 어떤 난이도·변형에서도 3개 이하가 나오지 않아요
+    var p=problemNo,exp=1100,mn=4,mx=9;
     if(dur>=60000){
       if(p>=9){exp=750;mn=4;mx=12;}
-      else if(p>=5){exp=900;mn=3;mx=10;}
+      else if(p>=5){exp=900;mn=4;mx=10;}
     }else if(dur>=30000){
-      if(p>=5){exp=900;mn=3;mx=10;}
+      if(p>=5){exp=900;mn=4;mx=10;}
     }
     var variant=variantAllowed&&p>=4&&Math.random()<0.25;
     var rightV,total,lo=0,hi=10;
@@ -323,6 +324,7 @@ function start(container,opts){
       rightV=total;
       hi=Math.max(10,mx);
     }
+    if(total<4)total=4; // v3.7.0: 안전 가드 — 최소 4개 보장
     var list=makeOptions(rightV,lo,hi);
     return {variant:variant,total:total,correct:rightV,options:list,correctIdx:list.indexOf(rightV),exposureMs:exp};
   }
@@ -535,7 +537,7 @@ function start(container,opts){
       score:finished?finalScore:baseScore,baseScore:baseScore,combo:combo,maxCombo:maxCombo,
       problems:problems,problemNo:problemNo,correct:correct,misses:misses,variantCount:variantCount,
       token:token,muted:muted,durationMs:dur,timeLeftMs:live?Math.max(0,Math.round(dur-(nowT()-startedAt))):0,
-      variant:cur?!!cur.variant:false,answer:cur?cur.correct:null,options:cur?cur.options.slice():[],
+      variant:cur?!!cur.variant:false,answer:cur?cur.correct:null,marbleCount:cur?cur.total:null,options:cur?cur.options.slice():[],
       exposureMs:cur?cur.exposureMs:0,locked:lockedNow,boosterRate:boosterRateFor(correct),optionCount:3};
   }
 

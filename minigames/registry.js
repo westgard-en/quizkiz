@@ -45,11 +45,6 @@ function qkClampTier(t) {
   return n < 0 ? 0 : (n > QK_BOOST_MAX_TIER ? QK_BOOST_MAX_TIER : n);
 }
 function qkBoostPct(tier) { return QK_BOOST_PCT[qkClampTier(tier)]; }
-/* v3.3.2: 폭신곰 연어 캐치! 부스터 문턱 — 10초 기준 6점↑ +6% · 3점↑ +3% (시간 비례 스케일) */
-function qkBearSalmonThresholds(durationMs) {
-  const scale = Math.max(0.1, (Number(durationMs) || 10000) / 10000);
-  return { t2: Math.ceil(6 * scale), t1: Math.ceil(3 * scale) };
-}
 /* v3.5.0: ID-004 ~ ID-013 신규 10종 부스터 문계 — 각 게임 내부 문계와 같은 비례 (×durationMs/10000 반올림·최소 1) */
 function qkCountBoostTier(r, field, hi10, mid10) {
   if (!r) return -1;
@@ -81,7 +76,6 @@ const QK_SOLO_GLOBALS = {
   'popcorn-pop': 'PopcornPopGame',
   'odd-sticker': 'OddStickerGame',
   'ruler-catch': 'RulerCatchGame',
-  'bear-salmon': 'BearSalmonGame',
   /* v3.5.0: ID-004 ~ ID-013 신규 10종 중 8종 유지 (v3.6.0: 연잎 퐁당!·딩동 순서 기억! 삭제) */
   'balloon-order': 'BalloonOrderGame',
   'marble-count': 'MarbleCountGame',
@@ -94,11 +88,8 @@ const QK_SOLO_GLOBALS = {
   /* v3.6.0: ID-014 ~ ID-021 신규 8종 (호닝님·피클 니니 제출 · 2글자 keyPrefix pn·ck 포함) */
   'pipe-turn': 'PipeTurnGame',
   'wood-chop': 'WoodChopGame',
-  'scale-balance': 'ScaleBalanceGame',
   'mole-bonk': 'MoleBonkGame',
   'color-mix': 'ColorMixGame',
-  'clock-read': 'ClockReadGame',
-  'piano-drop': 'PianoDropGame',
   'cake-pin': 'CakePinGame',
 };
 function qkRoomTiming(meta, fallbackMs) {
@@ -143,9 +134,6 @@ function qkPayloadOfResult(gameId, result, key, at) {
     const bestCm = (r.bestCm != null && isFinite(Number(r.bestCm))) ? Math.round(Number(r.bestCm) * 10) / 10 : null;
     return Object.assign(base, { score: Math.round(Number(r.score) || 0), bestCm: bestCm, catches: Math.max(0, Math.round(Number(r.catches) || 0)), misses: Math.max(0, Math.round(Number(r.misses) || 0)), falseStarts: Math.max(0, Math.round(Number(r.falseStarts) || 0)), rounds: Math.max(0, Math.round(Number(r.rounds) || 0)), roundsDone: Math.max(0, Math.round(Number(r.roundsDone) || 0)), durationMs: Math.max(0, Math.round(Number(r.durationMs) || 0)) });
   }
-  if (gameId === 'bear-salmon') {
-    return Object.assign(base, { score: Math.max(0, Math.round(Number(r.score) || 0)), caught: Math.max(0, Math.round(Number(r.caught) || 0)), pebbles: Math.max(0, Math.round(Number(r.pebbles) || 0)), misses: Math.max(0, Math.round(Number(r.misses) || 0)), bestStreak: Math.max(0, Math.round(Number(r.bestStreak) || 0)), durationMs: Math.max(0, Math.round(Number(r.durationMs) || 10000)) });
-  }
   /* v3.5.0: ID-004 ~ ID-013 신규 10종 중 8종 유지 — 각 게임 onFinish(score, stats) 실측 필드 그대로 */
   if (gameId === 'balloon-order') {
     return Object.assign(base, { score: Math.round(Number(r.score) || 0), baseScore: Math.round(Number(r.baseScore) || 0), popped: Math.max(0, Math.round(Number(r.popped) || 0)), errors: Math.max(0, Math.round(Number(r.errors) || 0)), boardsCleared: Math.max(0, Math.round(Number(r.boardsCleared) || 0)), maxCombo: Math.max(0, Math.round(Number(r.maxCombo) || 0)), durationMs: Math.max(0, Math.round(Number(r.durationMs) || 10000)) });
@@ -178,20 +166,11 @@ function qkPayloadOfResult(gameId, result, key, at) {
   if (gameId === 'wood-chop') {
     return Object.assign(base, { score: Math.round(Number(r.score) || 0), baseScore: Math.round(Number(r.baseScore) || 0), logs: Math.max(0, Math.round(Number(r.logs) || 0)), chopped: Math.max(0, Math.round(Number(r.chopped) || 0)), errors: Math.max(0, Math.round(Number(r.errors) || 0)), stacksCleared: Math.max(0, Math.round(Number(r.stacksCleared) || 0)), maxCombo: Math.max(0, Math.round(Number(r.maxCombo) || 0)), durationMs: Math.max(0, Math.round(Number(r.durationMs) || 10000)) });
   }
-  if (gameId === 'scale-balance') {
-    return Object.assign(base, { score: Math.round(Number(r.score) || 0), baseScore: Math.round(Number(r.baseScore) || 0), problems: Math.max(0, Math.round(Number(r.problems) || 0)), correct: Math.max(0, Math.round(Number(r.correct) || 0)), misses: Math.max(0, Math.round(Number(r.misses) || 0)), maxCombo: Math.max(0, Math.round(Number(r.maxCombo) || 0)), durationMs: Math.max(0, Math.round(Number(r.durationMs) || 10000)) });
-  }
   if (gameId === 'mole-bonk') {
     return Object.assign(base, { score: Math.round(Number(r.score) || 0), baseScore: Math.round(Number(r.baseScore) || 0), spawned: Math.max(0, Math.round(Number(r.spawned) || 0)), bonks: Math.max(0, Math.round(Number(r.bonks) || 0)), flowerTaps: Math.max(0, Math.round(Number(r.flowerTaps) || 0)), missedLeaves: Math.max(0, Math.round(Number(r.missedLeaves) || 0)), maxCombo: Math.max(0, Math.round(Number(r.maxCombo) || 0)), durationMs: Math.max(0, Math.round(Number(r.durationMs) || 10000)) });
   }
   if (gameId === 'color-mix') {
     return Object.assign(base, { score: Math.round(Number(r.score) || 0), baseScore: Math.round(Number(r.baseScore) || 0), problems: Math.max(0, Math.round(Number(r.problems) || 0)), correct: Math.max(0, Math.round(Number(r.correct) || 0)), misses: Math.max(0, Math.round(Number(r.misses) || 0)), maxCombo: Math.max(0, Math.round(Number(r.maxCombo) || 0)), durationMs: Math.max(0, Math.round(Number(r.durationMs) || 10000)) });
-  }
-  if (gameId === 'clock-read') {
-    return Object.assign(base, { score: Math.round(Number(r.score) || 0), baseScore: Math.round(Number(r.baseScore) || 0), problems: Math.max(0, Math.round(Number(r.problems) || 0)), correct: Math.max(0, Math.round(Number(r.correct) || 0)), misses: Math.max(0, Math.round(Number(r.misses) || 0)), maxCombo: Math.max(0, Math.round(Number(r.maxCombo) || 0)), durationMs: Math.max(0, Math.round(Number(r.durationMs) || 10000)) });
-  }
-  if (gameId === 'piano-drop') {
-    return Object.assign(base, { score: Math.round(Number(r.score) || 0), baseScore: Math.round(Number(r.baseScore) || 0), tiles: Math.max(0, Math.round(Number(r.tiles) || 0)), perfect: Math.max(0, Math.round(Number(r.perfect) || 0)), good: Math.max(0, Math.round(Number(r.good) || 0)), misses: Math.max(0, Math.round(Number(r.misses) || 0)), maxCombo: Math.max(0, Math.round(Number(r.maxCombo) || 0)), durationMs: Math.max(0, Math.round(Number(r.durationMs) || 10000)) });
   }
   if (gameId === 'cake-pin') {
     return Object.assign(base, { score: Math.round(Number(r.score) || 0), baseScore: Math.round(Number(r.baseScore) || 0), placements: Math.max(0, Math.round(Number(r.placements) || 0)), collisions: Math.max(0, Math.round(Number(r.collisions) || 0)), cakesCleared: Math.max(0, Math.round(Number(r.cakesCleared) || 0)), maxCombo: Math.max(0, Math.round(Number(r.maxCombo) || 0)), durationMs: Math.max(0, Math.round(Number(r.durationMs) || 10000)) });
@@ -329,8 +308,6 @@ function qkRenderRoomDone(gameId, room, key, payload) {
     emoji = (cm != null && cm <= 5) ? '🌟' : ((cm != null && cm <= 12) ? '📏' : '🥺');
     title = (cm != null ? ('최고 ' + cm.toFixed(1) + 'cm! · ') : '아쉬워요! · ') + Math.round(Number(p.score) || 0) + '점';
     detail = '잡은 횟수 ' + Math.max(0, Math.round(Number(p.catches) || 0)) + '번 · 부스터 <b>+' + pct + '% (+' + bm + 'm)</b> ' + (pct > 0 ? '적립!' : '— 다음엔 더 잘할 수 있어요!');
-  } else if (gameId === 'bear-salmon') {
-    const caught = Math.max(0, Math.round(Number(p.caught) || 0));
     const sc = Math.max(0, Math.round(Number(p.score) || 0));
     emoji = tierIdx >= 2 ? '🌟' : (tierIdx >= 1 ? '🐻' : '🥺');
     title = caught + '마리! · ' + sc + '점';
@@ -387,8 +364,6 @@ function qkRenderRoomDone(gameId, room, key, payload) {
     emoji = chopped >= 11 ? '🌟' : (chopped >= 6 ? '🪵' : '🥺');
     title = chopped + '개 자름! · ' + Math.round(Number(p.score) || 0) + '점';
     detail = (p.errors ? ('오답 ' + p.errors + '번 · ') : '') + '부스터 <b>+' + pct + '% (+' + bm + 'm)</b> ' + (pct > 0 ? '적립!' : '— 다음엔 더 잘할 수 있어요!');
-  } else if (gameId === 'scale-balance') {
-    const correct = Math.max(0, Math.round(Number(p.correct) || 0));
     emoji = correct >= 5 ? '🌟' : (correct >= 3 ? '⚖️' : '🥺');
     title = correct + '문제! · ' + Math.round(Number(p.score) || 0) + '점';
     detail = (p.maxCombo ? ('최고 ' + p.maxCombo + '콤보 · ') : '') + '부스터 <b>+' + pct + '% (+' + bm + 'm)</b> ' + (pct > 0 ? '적립!' : '— 다음엔 더 잘할 수 있어요!');
@@ -402,13 +377,9 @@ function qkRenderRoomDone(gameId, room, key, payload) {
     emoji = correct >= 5 ? '🌟' : (correct >= 3 ? '🎨' : '🥺');
     title = correct + '문제! · ' + Math.round(Number(p.score) || 0) + '점';
     detail = (p.maxCombo ? ('최고 ' + p.maxCombo + '콤보 · ') : '') + '부스터 <b>+' + pct + '% (+' + bm + 'm)</b> ' + (pct > 0 ? '적립!' : '— 다음엔 더 잘할 수 있어요!');
-  } else if (gameId === 'clock-read') {
-    const correct = Math.max(0, Math.round(Number(p.correct) || 0));
     emoji = correct >= 4 ? '🌟' : (correct >= 2 ? '🕰️' : '🥺');
     title = correct + '문제! · ' + Math.round(Number(p.score) || 0) + '점';
     detail = (p.maxCombo ? ('최고 ' + p.maxCombo + '콤보 · ') : '') + '부스터 <b>+' + pct + '% (+' + bm + 'm)</b> ' + (pct > 0 ? '적립!' : '— 다음엔 더 잘할 수 있어요!');
-  } else if (gameId === 'piano-drop') {
-    const hits = Math.max(0, Math.round(Number(p.perfect) || 0)) + Math.max(0, Math.round(Number(p.good) || 0));
     emoji = hits >= 12 ? '🌟' : (hits >= 7 ? '🎹' : '🥺');
     title = hits + '번 성공! · ' + Math.round(Number(p.score) || 0) + '점';
     detail = 'PERFECT ' + Math.max(0, Math.round(Number(p.perfect) || 0)) + ' · GOOD ' + Math.max(0, Math.round(Number(p.good) || 0)) + ' · 부스터 <b>+' + pct + '% (+' + bm + 'm)</b> ' + (pct > 0 ? '적립!' : '— 다음엔 더 잘할 수 있어요!');
@@ -432,32 +403,7 @@ function qkRenderRoomDone(gameId, room, key, payload) {
 const QK_GAMES = [
   /* ── v3.3.2: 똥피하기를 전면 교체한 오리지널 크래프트 디오라마 미니게임 ── */
   {
-    id: 'bear-salmon', aliases: ['poop'], emoji: '🐻', name: '폭신곰 연어 캐치!', sub: '연어는 잡고 돌멩이는 피해요!',
-    miniKind: 'bear-salmon', legacyMiniKinds: ['laser'], scoreKind: 'boost', keyPrefix: 'l', mode: 0,
-    quizrunMs: 10000, soloMs: 10000, soloTimes: [10, 30, 60],
-    boostDesc: '10초 기준 연어 6마리↑ +6% · 3~5마리 +3% · 2마리↓ +0% (시간 비례: 30초 18/9 · 60초 36/18)',
-    boostTier: function (r) {
-      r = r || {};
-      if (r.hit != null && r.caught == null && r.score == null) { // 옛 똥피하기 l| 기록 호환
-        const hit = clamp(Math.round(Number(r.hit) || 0), 0, 3);
-        return hit === 0 ? 2 : (hit === 1 ? 1 : 0);
-      }
-      if (r.score != null || r.caught != null) {
-        const th = qkBearSalmonThresholds(r.durationMs);
-        const v = Math.max(0, Math.round(Number(r.score != null ? r.score : r.caught) || 0));
-        return v >= th.t2 ? 2 : (v >= th.t1 ? 1 : 0);
-      }
-      const ti = (r.tierIndex != null) ? r.tierIndex : r.coins;
-      return qkClampTier(ti);
-    },
-    startRoom: function (room, meta, q, qIndex, key, opts) { return qkStartContainerRoomGame('bear-salmon', room, meta, q, qIndex, key, opts); },
-    startSolo: function (container, opts) {
-      if (typeof window === 'undefined' || !window.BearSalmonGame || typeof window.BearSalmonGame.start !== 'function') return null;
-      return window.BearSalmonGame.start(container, opts);
-    },
-  },
-  {
-    id: 'dash', emoji: '🌵', name: '가시를 피해서', sub: '가시를 점프로 피하세요!',
+    id: 'dash', emoji: '🐸', name: '사막비개구리 런', sub: '선인장을 점프로 넘어요! (사막 네온 벡터)',
     miniKind: 'coin', scoreKind: 'coin', keyPrefix: 'c', mode: 1,
     quizrunMs: 8000, soloMs: 10000, soloTimes: [10, 30, 60],
     boostDesc: '코인 20개 이상 +6% · 10개 이상 +3% · 그 외 +0%',
@@ -686,7 +632,7 @@ const QK_GAMES = [
     },
   },
   {
-    id: 'mini-pair', emoji: '🔍', name: '짝꿍 카드 뒤집기!', sub: '카드를 뒤집어 같은 짝꿍을 찾아요!',
+    id: 'mini-pair', emoji: '🧠', name: '메모리 게임', sub: '3×3 카드를 뒤집어 같은 그림을 짝지어요!',
     miniKind: 'mini-pair', scoreKind: 'boost', keyPrefix: 'n', mode: 0,
     quizrunMs: 10000, soloMs: 10000, soloTimes: [10, 30, 60],
     boostDesc: '6쌍↑ +6% · 3~5쌍 +3% · 2쌍↓ +0% (30초 18/9 · 60초 36/18)',
@@ -791,23 +737,6 @@ const QK_GAMES = [
     },
   },
   {
-    id: 'scale-balance', emoji: '⚖️', name: '시소 균형 잡기!', sub: '왼쪽 접시와 똑같이 되게 골라요!',
-    miniKind: 'scale-balance', scoreKind: 'boost', keyPrefix: 'v', mode: 0,
-    quizrunMs: 10000, soloMs: 10000, soloTimes: [10, 30, 60],
-    boostDesc: '정답 5개↑ +6% · 3~4개 +3% · 2개↓ +0% (30초 15/9 · 60초 30/18)',
-    boostTier: function (r) {
-      const t = qkCountBoostTier(r, 'correct', 5, 3);
-      if (t >= 0) return t;
-      const ti = (r && r.tierIndex != null) ? r.tierIndex : (r && r.coins);
-      return qkClampTier(ti);
-    },
-    startRoom: function (room, meta, q, qIndex, key, opts) { return qkStartContainerRoomGame('scale-balance', room, meta, q, qIndex, key, opts); },
-    startSolo: function (container, opts) {
-      if (typeof window === 'undefined' || !window.ScaleBalanceGame || typeof window.ScaleBalanceGame.start !== 'function') return null;
-      return window.ScaleBalanceGame.start(container, opts);
-    },
-  },
-  {
     id: 'mole-bonk', emoji: '🐹', name: '두더지 쏙! 도장 콕!', sub: '잎 모자 두더지를 콕 찍어요!',
     miniKind: 'mole-bonk', scoreKind: 'boost', keyPrefix: 'x', mode: 0,
     quizrunMs: 10000, soloMs: 10000, soloTimes: [10, 30, 60],
@@ -839,46 +768,6 @@ const QK_GAMES = [
     startSolo: function (container, opts) {
       if (typeof window === 'undefined' || !window.ColorMixGame || typeof window.ColorMixGame.start !== 'function') return null;
       return window.ColorMixGame.start(container, opts);
-    },
-  },
-  {
-    id: 'clock-read', emoji: '🕰️', name: '시계 바늘 찰칵!', sub: '시계를 보고 몇 시 몇 분인지 골라요!',
-    miniKind: 'clock-read', scoreKind: 'boost', keyPrefix: 'z', mode: 0,
-    quizrunMs: 10000, soloMs: 10000, soloTimes: [10, 30, 60],
-    boostDesc: '정답 4개↑ +6% · 2~3개 +3% · 1개↓ +0% (30초 12/6 · 60초 24/12)',
-    boostTier: function (r) {
-      const t = qkCountBoostTier(r, 'correct', 4, 2);
-      if (t >= 0) return t;
-      const ti = (r && r.tierIndex != null) ? r.tierIndex : (r && r.coins);
-      return qkClampTier(ti);
-    },
-    startRoom: function (room, meta, q, qIndex, key, opts) { return qkStartContainerRoomGame('clock-read', room, meta, q, qIndex, key, opts); },
-    startSolo: function (container, opts) {
-      if (typeof window === 'undefined' || !window.ClockReadGame || typeof window.ClockReadGame.start !== 'function') return null;
-      return window.ClockReadGame.start(container, opts);
-    },
-  },
-  {
-    id: 'piano-drop', emoji: '🎹', name: '도레미 건반 톡!', sub: '떨어지는 건반을 박자에 맞춰 톡!',
-    miniKind: 'piano-drop', scoreKind: 'boost', keyPrefix: 'pn', mode: 0,
-    quizrunMs: 10000, soloMs: 10000, soloTimes: [10, 30, 60],
-    boostDesc: '성공(PERFECT+GOOD) 12번↑ +6% · 7~11번 +3% · 6번↓ +0% (30초 36/21 · 60초 72/42)',
-    boostTier: function (r) {
-      if (!r) return 0;
-      const pf = Number(r.perfect), gd = Number(r.good);
-      if ((r.perfect != null && isFinite(pf)) || (r.good != null && isFinite(gd))) {
-        const v = Math.max(0, Math.round(pf || 0)) + Math.max(0, Math.round(gd || 0));
-        const scale = Math.max(0.1, (Number(r.durationMs) || 10000) / 10000);
-        const hi = Math.max(1, Math.round(12 * scale)), mid = Math.max(1, Math.round(7 * scale));
-        return v >= hi ? 2 : (v >= mid ? 1 : 0);
-      }
-      const ti = (r.tierIndex != null) ? r.tierIndex : r.coins;
-      return qkClampTier(ti);
-    },
-    startRoom: function (room, meta, q, qIndex, key, opts) { return qkStartContainerRoomGame('piano-drop', room, meta, q, qIndex, key, opts); },
-    startSolo: function (container, opts) {
-      if (typeof window === 'undefined' || !window.PianoDropGame || typeof window.PianoDropGame.start !== 'function') return null;
-      return window.PianoDropGame.start(container, opts);
     },
   },
   {
@@ -918,7 +807,7 @@ function qkGameByKeyPrefix(prefix) {
   return QK_GAMES.find(function (g) { return g.keyPrefix === raw; }) ||
     QK_GAMES.find(function (g) { return g.keyPrefix === raw.charAt(0); }) || null;
 }
-function qkGameByKind(kind) { return qkGameByMiniKind(kind) || qkGame(kind === 'laser' ? 'bear-salmon' : 'dash'); }
+function qkGameByKind(kind) { return qkGameByMiniKind(kind) || qkGame(kind === 'laser' ? 'dash' : 'dash'); }
 function qkQuizrunMs(g) { return (g && Number(g.quizrunMs)) || 8000; }
 function qkKeyPrefixOf(g) { return (g && g.keyPrefix) || 'c'; }
 
@@ -929,7 +818,7 @@ function qkBoostTierOfResult(gameId, r) {
   return qkClampTier(g.boostTier(r || {}));
 }
 function qkBoostTierOfKey(prefix, r) {
-  const g = qkGameByKeyPrefix(prefix) || ((r && r.kind === 'laser') ? qkGame('bear-salmon') : qkGame('dash'));
+  const g = qkGameByKeyPrefix(prefix) || qkGame('dash');
   return qkBoostTierOfResult(g.id, r);
 }
 

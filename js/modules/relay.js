@@ -1,32 +1,38 @@
 'use strict';
 /* ═══════════════════════════════════════════════════════════════════
-   Quizkiz v3.4.0 · js/modules/relay.js — 🎲 하트 3개 무한 릴레이 (?game=relay)
+   Quizkiz v3.7.0 · js/modules/relay.js — 🎲 무한 릴레이 (?game=relay) · 🔋 상단 슬림 배터리 게이지 생존
    ───────────────────────────────────────────────────────────────────
    · ?game=relay 로 열면 로그인·교사 화면 없이 바로 릴레이 시작 화면.
-   · 하트 3개로 10초 랜덤 미니게임이 끝없이 이어져요. 목표(부스터 3% 이상)를 넘으면 클리어,
-     못 넘으면 하트 -1. 하트가 0이 되면 게임 오버.
-   · 게임 목록은 minigames/registry.js 의 QK_GAMES 단일 소스 그대로!
-     → QK_GAMES 에 새 미니게임이 추가되면 (startSolo 컨테이너형 · 또는 startRoom) 이 파일 수정 0줄로 자동 편입.
-   · 판정: 게임 onFinish(score, stats) 의 stats.tier >= 1 → stats.boosterPct >= 3
-           → registry.js qkBoostTierOfResult(gameId, stats) >= 1 순서(최우선 → 폴백).
-     미니게임 파일은 한 줄도 고치지 않고 이 파일의 어댑터만으로 20종 전부를 판정해요.
-   · 판정 어댑터:
-       - 컨테이너형(startSolo) 18종: start(container,{durationMs,onFinish(score,stats)})
-         · retro-stopwatch: start(container,{onFinish(result)}) — 1판 단위(성공 ±0.50초 이내)
-       - 방(Room)형 (가시를 피해서 등): registry qkStartRoomGame → S.miniDoneKey/S.miniLocal 폴링(미니게임 무수정)
-   · onFinish 가 오면 0.9초 플래시(✅ 클리어! / 💔 아쉽! 하트 -1) → 게임 destroy() → 1.4초 전환 카드 → 다음 게임.
+   · v3.7.0 Option A: 하트 3개를 완전히 걷어내고 «상단 슬림 HUD 배터리 게이지»로 교체했어요.
+       - 시작 100% · 실제 플레이 중에만 실시간 감소(전환 카드 1.4초 동안은 멈춤 → 100% 공평)
+         R1~3 −1.8%/초 · R4~6 −2.6%/초 · R7~9 −3.4%/초 · R10+ −4.2%/초 (0.1초마다 부드럽게)
+       - 라운드 종료 시 3등급 부스터(tier)에 따라 충전: tier0 +0% · tier1(+3%) +20% · tier2(+6%) +35% (최대 100%)
+       - 라운드 종료 플래시: 실제 획득 점수 "+1,300점" + "⚡ +20% / +35%" 충전 팝 + 배터리 바가 스르르 차오름
+       - 배터리가 0%가 되면 게임 오버(총점 · 클리어 판 수 · 오늘 최고 점수)
+   · 게임 목록은 minigames/registry.js 의 QK_GAMES 단일 소스 그대로! (22종 랜덤 · startSolo 컨테이너형 / startRoom 방형 자동 편입)
+   · 판정: 게임 onFinish(score, stats) → registry.js qkBoostTierOfResult(gameId, stats) 0/1/2.
+   · onFinish 가 오면 0.9초 플래시(충전 결과 + 점수 팝) → 게임 destroy() → 1.4초 전환 카드 → 다음 게임.
    · ✕ 를 누르면 확인 없이 즉시 stop()/destroy() 후 시작 화면 복귀(onFinish 오발 0).
    · 오늘 최고 기록은 기기 localStorage(quizkiz.relay.best.v1) { date:'YYYY-MM-DD', best:N } — 날짜가 바뀌면 자동 초기화.
    · Firebase 0 · 외부 요청 0.
    ═══════════════════════════════════════════════════════════════════ */
 (function () {
   const BEST_KEY = 'quizkiz.relay.best.v1';
-  const HEARTS_MAX = 3;
+  /* v3.7.0: 🔋 배터리 게이지 생존 시스템 (Option A — 상단 슬림 HUD) */
+  const BATTERY_MAX = 100;                 // 시작 100%
+  const RECHARGE_PCT = [0, 20, 35];        // tier 0 → +0% · tier 1(+3%) → +20% · tier 2(+6%) → +35%
+  const DRAIN_BANDS = [                    // 라운드 구간별 초당 감소량(%/초)
+    { upto: 3, rate: 1.8 },
+    { upto: 6, rate: 2.6 },
+    { upto: 9, rate: 3.4 },
+    { upto: Infinity, rate: 4.2 }
+  ];
+  const DRAIN_TICK_MS = 100;               // 0.1초마다 부드럽게 감소
   const BASE_SEC = 10;       // 기본 제한시간 10초
   const MIN_SEC = 7;         // 최소 7초 바닥
   const STEP_CLEARS = 5;     // 5판 클리어마다 -1초
   const TRANSITION_MS = 1400; // 전환 카드 자동 진행
-  const FLASH_MS = 900;       // 성공/실패 플래시
+  const FLASH_MS = 900;       // 충전 결과 플래시
   const POLL_MS = 100;        // 방(Room)형 게임 완료 폴링
   const STOPWATCH_ID = 'retro-stopwatch';
   const STOPWATCH_READY_GRACE_MS = 6000; // 스톱워치: 시작을 6초 넘게 안 누르면 시간 초과 실패
@@ -34,8 +40,7 @@
 
   /* 짧은 한 줄 행동 힌트 — 신규 게임은 기본 '목표를 넘겨!' 폴백 */
   const HINTS = {
-    'bear-salmon': '연어 잡아!',
-    'dash': '가시 피해!',
+    'dash': '선인장 피해!',
     'line-pang': '한 줄 채워!',
     'retro-stopwatch': '시간 맞춰!',
     'fruit-shop': '묶음 탭!',
@@ -49,28 +54,21 @@
     'marble-count': '구슬 세어!',
     'shadow-match': '그림자 찾아!',
     'paper-slice': '딱 맞게 잘라!',
-    'mini-pair': '짝 찾아!',
+    'mini-pair': '짝 찾아!', /* v3.7.0: 🧠 메모리 게임 */
     'magnet-tilt': '같은 색 받아!',
     'shell-shuffle': '별 찾아!',
     'rps-flash': '지시대로 내!',
     /* v3.6.0: ID-014 ~ ID-021 신규 8종 */
     'pipe-turn': '관 돌려!',
     'wood-chop': '반대쪽 톡!',
-    'scale-balance': '무게 맞춰!',
     'mole-bonk': '잎 두더지 콕!',
     'color-mix': '무슨 색?',
-    'clock-read': '몇 시?',
-    'piano-drop': '박자에 톡!',
     'cake-pin': '12시에 톡!'
   };
   const DEFAULT_HINT = '목표를 넘겨!';
   const DEFAULT_GOAL = '목표: +3% 부스터 이상';
   /* 목표 기준선 — 모두 registry.js 부스터 기준(1등급 +3%)의 최저 통과선과 같은 수치 */
   const GOALS = {
-    'bear-salmon': function (sec) {
-      var t1 = (typeof qkBearSalmonThresholds === 'function') ? qkBearSalmonThresholds(sec * 1000).t1 : Math.ceil(3 * sec / 10);
-      return '목표: 연어 ' + t1 + '마리 이상 (+3%)';
-    },
     'dash': function () { return '목표: 코인 10개 이상 (+3%)'; },
     'line-pang': function () { return '목표: 2줄 이상 (+3%)'; },
     'retro-stopwatch': function () { return '목표: 성공 ±0.50초 이내'; },
@@ -92,19 +90,12 @@
     /* v3.6.0: ID-014 ~ ID-021 신규 8종 */
     'pipe-turn': function (sec) { return '목표: ' + Math.max(1, Math.round(2 * sec / 10)) + '개 연결 (+3%)'; },
     'wood-chop': function (sec) { return '목표: ' + Math.max(1, Math.round(6 * sec / 10)) + '개 자르기 (+3%)'; },
-    'scale-balance': function (sec) { return '목표: 정답 ' + Math.max(1, Math.round(3 * sec / 10)) + '문제 이상 (+3%)'; },
     'mole-bonk': function (sec) { return '목표: 두더지 ' + Math.max(1, Math.round(5 * sec / 10)) + '번 콕 (+3%)'; },
     'color-mix': function (sec) { return '목표: 정답 ' + Math.max(1, Math.round(3 * sec / 10)) + '문제 이상 (+3%)'; },
-    'clock-read': function (sec) { return '목표: 정답 ' + Math.max(1, Math.round(2 * sec / 10)) + '문제 이상 (+3%)'; },
-    'piano-drop': function (sec) { return '목표: 건반 ' + Math.max(1, Math.round(7 * sec / 10)) + '번 성공 (+3%)'; },
     'cake-pin': function (sec) { return '목표: 촛불 ' + Math.max(1, Math.round(3 * sec / 10)) + '번 꽂기 (+3%)'; }
   };
   /* v3.6.0: 6판+ 도전 구간(2등급 +6%) 목표 문구 — 각 게임 부스터 2등급 문턱과 같은 수치 */
   const GOALS2 = {
-    'bear-salmon': function (sec) {
-      var t2 = (typeof qkBearSalmonThresholds === 'function') ? qkBearSalmonThresholds(sec * 1000).t2 : Math.ceil(6 * sec / 10);
-      return '목표: 연어 ' + t2 + '마리 이상 (+6%)';
-    },
     'dash': function () { return '목표: 코인 20개 이상 (+6%)'; },
     'line-pang': function () { return '목표: 5줄 이상 (+6%)'; },
     'retro-stopwatch': function () { return '목표: 퍼펙트 ±0.20초 이내'; },
@@ -124,19 +115,16 @@
     'rps-flash': function () { return '목표: 정답 8문제 이상 (+6%)'; },
     'pipe-turn': function (sec) { return '목표: ' + Math.max(1, Math.round(4 * sec / 10)) + '개 연결 (+6%)'; },
     'wood-chop': function (sec) { return '목표: ' + Math.max(1, Math.round(11 * sec / 10)) + '개 자르기 (+6%)'; },
-    'scale-balance': function (sec) { return '목표: 정답 ' + Math.max(1, Math.round(5 * sec / 10)) + '문제 이상 (+6%)'; },
     'mole-bonk': function (sec) { return '목표: 두더지 ' + Math.max(1, Math.round(8 * sec / 10)) + '번 콕 (+6%)'; },
     'color-mix': function (sec) { return '목표: 정답 ' + Math.max(1, Math.round(5 * sec / 10)) + '문제 이상 (+6%)'; },
-    'clock-read': function (sec) { return '목표: 정답 ' + Math.max(1, Math.round(4 * sec / 10)) + '문제 이상 (+6%)'; },
-    'piano-drop': function (sec) { return '목표: 건반 ' + Math.max(1, Math.round(12 * sec / 10)) + '번 성공 (+6%)'; },
     'cake-pin': function (sec) { return '목표: 촛불 ' + Math.max(1, Math.round(6 * sec / 10)) + '번 꽂기 (+6%)'; }
   };
-  /* v3.6.0: 하트 난이도 상승 — 1~5판(웜업)은 1등급(+3%) 이상 통과, 6판부터(메인)는 2등급(+6%) 이상이어야 통과 */
+  /* v3.6.0: 하트 난이도 상승(웜업 5판) → v3.7.0: 하트 삭제 · 배터리 게이지에서는 쓰지 않고 호환용 상수만 남겨요 (목표 표시는 항상 +3% 기준 · +6%는 +35% 충전) */
   const WARMUP_ROUNDS = 5;
 
   let root = null, stageEl = null, hostEl = null, roomEl = null, hudEl = null;
   let startEl = null, cardEl = null, flashEl = null, overEl = null;
-  let run = null;           // 진행 중인 판: { round, hearts, cleared, streak, bestStreak, score, records, prevBest, newRecord, lastGameId, cur, lastResult }
+  let run = null;           // 진행 중인 판: { round, battery, cleared, streak, bestStreak, score, records, prevBest, newRecord, lastGameId, cur, lastResult }
   let active = null;        // 실행 중인 게임 런타임 { gameId, game, kind, ctl, key, pollId, finished }
   let phase = 'idle';       // idle | start | transition | playing | flash | gameover
   let timers = [];
@@ -201,7 +189,21 @@
     return pickGame(prevId);
   }
   function hintFor(id) { return Object.prototype.hasOwnProperty.call(HINTS, id) ? HINTS[id] : DEFAULT_HINT; }
-  function needTierForRound(round) { return (Number(round) || 1) > WARMUP_ROUNDS ? 2 : 1; }
+  /* v3.7.0: 하트 대신 배터리 — 목표 표시는 항상 1등급(+3%), 2등급(+6%)은 더 큰 충전 보상 */
+  function needTierForRound(round) { return 1; }
+  /* 라운드 구간별 배터리 감소량(%/초): R1~3 1.8 · R4~6 2.6 · R7~9 3.4 · R10+ 4.2 */
+  function roundDrainRate(round) {
+    var r = Math.max(1, Math.floor(Number(round) || 1));
+    for (var i = 0; i < DRAIN_BANDS.length; i++) if (r <= DRAIN_BANDS[i].upto) return DRAIN_BANDS[i].rate;
+    return DRAIN_BANDS[DRAIN_BANDS.length - 1].rate;
+  }
+  /* 라운드 등급별 충전량: tier 0 → 0% · 1 → +20% · 2 → +35% */
+  function rechargeForTier(tier) {
+    var t = Math.round(Number(tier) || 0);
+    if (t < 0) t = 0; if (t > 2) t = 2;
+    return RECHARGE_PCT[t];
+  }
+  function batteryLevelPct(bat) { return bat <= 30 ? 'low' : (bat <= 60 ? 'mid' : 'high'); }
   function goalFor(id, sec, needTier) {
     if ((Number(needTier) || 1) >= 2 && Object.prototype.hasOwnProperty.call(GOALS2, id)) return GOALS2[id](sec);
     return Object.prototype.hasOwnProperty.call(GOALS, id) ? GOALS[id](sec) : DEFAULT_GOAL;
@@ -209,7 +211,7 @@
   function durationSec(cleared) { return Math.max(MIN_SEC, BASE_SEC - Math.floor(Math.max(0, Number(cleared) || 0) / STEP_CLEARS)); }
 
   /* ── 판정 어댑터 ──
-     ① onFinish stats.tier 가 숫자면 최우선 (bear-salmon tier 0/1/2)
+     ① onFinish stats.tier 가 숫자면 최우선 (게임이 tier 0/1/2 를 직접 줄 때)
      ② stats.boosterPct 가 있으면 그 값(>=3 통과, >=6 2등급)
      ③ registry.js qkBoostTierOfResult(gameId, stats) — 각 게임 부스터 기준 함수 */
   function judgeTier(gameId, score, stats) {
@@ -240,7 +242,6 @@
   }
   function detailFor(gameId, score, stats) {
     var s = stats || {};
-    if (gameId === 'bear-salmon') return '연어 ' + Math.max(0, Math.round(Number(s.caught != null ? s.caught : score) || 0)) + '마리';
     if (gameId === 'dash') return '코인 ' + Math.max(0, Math.round(Number(s.coins != null ? s.coins : score) || 0)) + '개';
     if (gameId === 'line-pang') return Math.max(0, Math.round(Number(s.lines || 0))) + '줄';
     if (gameId === 'retro-stopwatch') {
@@ -266,14 +267,11 @@
     if (gameId === 'magnet-tilt') return '구슬 ' + Math.max(0, Math.round(Number(s.received || 0))) + '개';
     if (gameId === 'shell-shuffle') return Math.max(0, Math.round(Number(s.rounds || 0))) + '판';
     if (gameId === 'rps-flash') return '정답 ' + Math.max(0, Math.round(Number(s.correct || 0))) + '문제';
-    /* v3.6.0: ID-014 ~ ID-021 신규 8종 플래시 요약 */
+    /* v3.6.0: ID-014 ~ ID-021 중 남은 4종 플래시 요약 (v3.7.0: 시계·도레미·시소 삭제) */
     if (gameId === 'pipe-turn') return '연결 ' + Math.max(0, Math.round(Number(s.solved || 0))) + '개';
     if (gameId === 'wood-chop') return Math.max(0, Math.round(Number(s.chopped || 0))) + '개 자름';
-    if (gameId === 'scale-balance') return '정답 ' + Math.max(0, Math.round(Number(s.correct || 0))) + '문제';
     if (gameId === 'mole-bonk') return '콕 ' + Math.max(0, Math.round(Number(s.bonks || 0))) + '번';
     if (gameId === 'color-mix') return '정답 ' + Math.max(0, Math.round(Number(s.correct || 0))) + '문제';
-    if (gameId === 'clock-read') return '정답 ' + Math.max(0, Math.round(Number(s.correct || 0))) + '문제';
-    if (gameId === 'piano-drop') return '성공 ' + (Math.max(0, Math.round(Number(s.perfect || 0))) + Math.max(0, Math.round(Number(s.good || 0)))) + '번';
     if (gameId === 'cake-pin') return '꽂기 ' + Math.max(0, Math.round(Number(s.placements || 0))) + '번';
     return scoreOf(score, s) + '점';
   }
@@ -294,11 +292,6 @@
   function clearPoll(a) { if (a && a.pollId) { clearInterval(a.pollId); a.pollId = 0; } }
 
   /* ── 화면 ── */
-  function heartsText(n) {
-    var s = '';
-    for (var i = 0; i < HEARTS_MAX; i++) s += (i < n ? '❤️' : '🤍');
-    return s;
-  }
   function setPhase(p, extra) {
     phase = p;
     if (root) {
@@ -313,19 +306,34 @@
     if (overEl) overEl.hidden = p !== 'gameover';
     if (stageEl) stageEl.hidden = !(p === 'playing' || p === 'flash');
   }
+  /* 🪫/🔋 배터리 바 위로 살짝 떠올랐다 사라지는 "+1,300점 · ⚡ +20%" 팝 */
+  function popBattery(text) {
+    var pop = $('rl-bat-pop');
+    if (!pop || !text) return;
+    pop.textContent = text;
+    pop.classList.remove('is-on');
+    void pop.offsetWidth;
+    pop.classList.add('is-on');
+  }
   function updateHud() {
     if (!run || !hudEl) return;
+    var bat = Math.max(0, Math.min(BATTERY_MAX, Number(run.battery) || 0));
     if (root) {
       root.dataset.round = String(run.round);
-      root.dataset.hearts = String(run.hearts);
+      root.dataset.battery = String(Math.round(bat * 10) / 10);
       root.dataset.cleared = String(run.cleared);
+      root.dataset.needTier = '1';
     }
     var r = $('rl-round'); if (r) r.textContent = 'R' + run.round;
-    var h = $('rl-hearts'); if (h) { h.textContent = heartsText(run.hearts); h.setAttribute('aria-label', '하트 ' + run.hearts + '개'); }
-    var c = $('rl-cleared'); if (c) c.textContent = '클리어 ' + run.cleared;
-    var need = needTierForRound(run.round);
-    if (root) root.dataset.needTier = String(need);
-    var nd = $('rl-need'); if (nd) { nd.textContent = need >= 2 ? '🔥 도전 +6%' : '기본 +3%'; nd.dataset.need = String(need); }
+    var sc = $('rl-score'); if (sc) sc.textContent = '총점 ' + fmtNum(run.score);
+    var bar = $('rl-bat'), fill = $('rl-bat-fill'), txt = $('rl-bat-txt');
+    if (bar) {
+      bar.dataset.level = batteryLevelPct(bat);
+      bar.setAttribute('aria-valuenow', String(Math.round(bat)));
+      bar.setAttribute('aria-valuetext', Math.round(bat) + '%');
+    }
+    if (fill) fill.style.width = bat.toFixed(1) + '%';
+    if (txt) txt.textContent = Math.round(bat) + '%';
   }
   function renderStart() {
     if (!startEl) return;
@@ -333,9 +341,9 @@
     startEl.innerHTML = '<div class="rl-start-card">' +
       '<div class="rl-pool-badge" id="rl-pool" data-rl-pool>🎮 <b>' + pool + '종 랜덤</b></div>' +
       '<div class="rl-title">🎲 무한 릴레이</div>' +
-      '<div class="rl-hearts-big" aria-label="하트 3개">❤️❤️❤️</div>' +
-      '<p class="rl-desc">목표 넘으면 클리어! 못 넘으면 하트 -1<br><small class="rl-desc-level">1~5판은 +3% 이상 · 6판부터는 +6% 이상!</small></p>' +
-      '<div class="rl-best-box"><span class="rl-best-label">오늘 최고 기록</span><b class="rl-best-val" id="rl-best" data-rl-best>' + todayBest() + '판</b></div>' +
+      '<div class="rl-battery-hero" aria-label="배터리 100%로 시작">🔋<i></i></div>' +
+      '<p class="rl-desc">배터리 <b>100%</b>로 시작! 10초마다 랜덤 미니게임<br><small class="rl-desc-level">플레이하면 배터리가 줄고, 라운드마다 충전! 성공 <b>+20%</b> · 2등급(+6%) <b>+35%</b> · 0%가 되면 끝!</small></p>' +
+      '<div class="rl-best-box"><span class="rl-best-label">오늘 최고 점수</span><b class="rl-best-val" id="rl-best" data-rl-best>' + fmtNum(todayBest()) + '점</b></div>' +
       '<button type="button" class="rl-start-btn" id="rl-start-btn" data-rl-start>▶ 시작</button>' +
       '<a class="rl-arcade-link" href="' + escHtml(arcadeHref()) + '" data-rl-arcade>← 오락실</a>' +
       '</div>';
@@ -344,28 +352,39 @@
     var g = cur.game;
     if (cardEl) {
       cardEl.dataset.game = g.id;
-      var needTier = needTierForRound(run.round);
-      var levelText = needTier >= 2 ? '🔥 도전 구간 (6판~) · +6% 이상' : '기본 구간 (1~5판) · +3% 이상';
+      var rate = roundDrainRate(run.round);
+      var levelText = '🔋 −' + rate.toFixed(1) + '%/초 · 성공 +20% · 2등급 +35%';
+      var sol = '';
+      if (typeof qkClampTier === 'function') { /* 등급 설명은 아래 고정 문구 */ }
       cardEl.innerHTML = '<div class="rl-card-inner" id="rl-card-inner">' +
         '<div class="rl-card-round" id="rl-card-round">R' + run.round + '</div>' +
-        '<div class="rl-card-level" id="rl-card-level" data-rl-level="' + needTier + '">' + escHtml(levelText) + '</div>' +
+        '<div class="rl-card-level" id="rl-card-level" data-rl-level="1" data-drain-rate="' + rate + '">' + escHtml(levelText) + '</div>' +
         '<div class="rl-card-emoji" aria-hidden="true">' + g.emoji + '</div>' +
         '<div class="rl-card-name">' + escHtml(g.name) + '</div>' +
         '<div class="rl-card-hint">' + escHtml(hintFor(g.id)) + '</div>' +
-        '<div class="rl-card-goal" id="rl-card-goal">' + escHtml(goalFor(g.id, cur.sec, needTier)) + '</div>' +
+        '<div class="rl-card-goal" id="rl-card-goal">' + escHtml(goalFor(g.id, cur.sec, 1)) + '</div>' +
+        '<div class="rl-card-goal rl-card-goal2" id="rl-card-goal2">' + escHtml(goalFor(g.id, cur.sec, 2)) + ' → ⚡ +35%</div>' +
         '<div class="rl-card-time">' + (cur.isWatch ? '⏱ 1판 승부' : ('⏱ ' + cur.sec + '초')) + '</div>' +
         '<div class="rl-card-bar"><i></i></div>' +
         '</div>';
     }
     setPhase('transition', { gameId: g.id });
   }
-  function showFlash(ok, cur, info) {
+  function showFlash(tier, cur, info) {
     var g = cur.game;
+    var ok = tier >= 1;
+    var recharge = Math.max(0, Math.round(Number(info.recharge) || 0));
     if (flashEl) {
       flashEl.dataset.ok = ok ? '1' : '0';
+      flashEl.dataset.tier = String(tier);
+      flashEl.dataset.recharge = String(recharge);
+      flashEl.dataset.gained = String(info.gained || 0);
+      flashEl.dataset.battery = String(Math.round(info.battery));
       flashEl.innerHTML = '<div class="rl-flash-box">' +
-        '<div class="rl-flash-big">' + (ok ? '✅ 클리어!' : '💔 아쉽! 하트 -1') + '</div>' +
-        '<div class="rl-flash-sub">' + g.emoji + ' ' + escHtml(info.detail) + ' · ' + escHtml(info.boostText) + (ok ? '' : (' (목표 +' + (needTierForRound(run.round) >= 2 ? 6 : 3) + '%) · 남은 하트 ' + run.hearts)) + '</div>' +
+        '<div class="rl-flash-big">' + (recharge > 0 ? ('🔋 +' + recharge + '% 충전!') : '🪫 +0%… 충전 없음') + '</div>' +
+        '<div class="rl-flash-gain" id="rl-flash-gain">+' + fmtNum(info.gained || 0) + '점</div>' +
+        '<div class="rl-flash-charge" id="rl-flash-charge">' + (recharge > 0 ? ('⚡ +' + recharge + '%') : '⚡ +0%') + ' · 배터리 ' + Math.round(info.battery) + '%</div>' +
+        '<div class="rl-flash-sub">' + g.emoji + ' ' + escHtml(info.detail) + ' · 부스터 ' + escHtml(info.boostText) + (ok ? '' : ' (아직 3등급 +3% 미달)') + '</div>' +
         '</div>';
     }
     setPhase('flash', { gameId: g.id });
@@ -374,17 +393,17 @@
     if (!overEl) return;
     var isNew = !!run.newRecord;
     var chips = run.records.map(function (r) {
-      return '<span class="rl-chip" data-ok="' + (r.ok ? '1' : '0') + '" data-game="' + escHtml(r.id) + '" title="R' + r.round + ' ' + escHtml(r.name) + '">' + r.emoji + ' ' + (r.ok ? '✅' : '❌') + '</span>';
+      return '<span class="rl-chip" data-ok="' + (r.ok ? '1' : '0') + '" data-game="' + escHtml(r.id) + '" title="R' + r.round + ' ' + escHtml(r.name) + ' +' + fmtNum(r.score || 0) + '점">' + r.emoji + ' ' + (r.ok ? '✅' : '❌') + '</span>';
     }).join('');
     overEl.dataset.new = isNew ? '1' : '0';
     overEl.innerHTML = '<div class="rl-over-card">' +
-      '<div class="rl-over-emoji" aria-hidden="true">💔</div>' +
-      '<div class="rl-over-title">하트를 다 썼어요!</div>' +
-      '<div class="rl-over-big" id="rl-over-cleared"><small>클리어</small><b id="rl-over-n" data-rl-over-cleared>' + run.cleared + '</b><span>판</span></div>' +
-      '<div class="rl-over-badge' + (isNew ? ' is-new' : '') + '" id="rl-over-best" data-new="' + (isNew ? '1' : '0') + '">' + (isNew ? '🏆 오늘 최고 신기록!' : ('🏆 오늘 최고 ' + todayBest() + '판')) + '</div>' +
+      '<div class="rl-over-emoji" aria-hidden="true">🪫</div>' +
+      '<div class="rl-over-title">배터리가 0%가 됐어요!</div>' +
+      '<div class="rl-over-big" id="rl-over-scorebox"><small>총점</small><b id="rl-over-score" data-rl-over-score>' + fmtNum(run.score) + '</b><span>점</span></div>' +
+      '<div class="rl-over-badge' + (isNew ? ' is-new' : '') + '" id="rl-over-best" data-new="' + (isNew ? '1' : '0') + '">' + (isNew ? ('🏆 오늘 최고 신기록! ' + fmtNum(run.score) + '점') : ('🏆 오늘 최고 ' + fmtNum(todayBest()) + '점')) + '</div>' +
       '<div class="rl-over-stats">' +
+      '<div class="rl-stat"><small>클리어</small><b id="rl-over-n" data-rl-over-cleared>' + run.cleared + '판</b></div>' +
       '<div class="rl-stat"><small>최고 연속</small><b id="rl-over-streak" data-rl-over-streak>' + run.bestStreak + '판</b></div>' +
-      '<div class="rl-stat"><small>누적 점수</small><b id="rl-over-score" data-rl-over-score>' + fmtNum(run.score) + '점</b></div>' +
       '</div>' +
       '<div class="rl-over-chips" id="rl-over-chips" aria-label="플레이한 게임 기록">' + chips + '</div>' +
       '<div class="rl-over-actions">' +
@@ -407,6 +426,30 @@
       S.spikeGame = null;
     }
     window.__qkNoMiniBanner = false;
+  }
+
+  /* ── 🔋 배터리 감소 티커 (phase==='playing' 일 때만 · 전환 카드·플래시에서는 멈춤) ── */
+  function stopDrain(a) { if (a && a.drainId) { clearInterval(a.drainId); a.drainId = 0; } }
+  function startDrain(a) {
+    if (!a) return;
+    stopDrain(a);
+    a.lastDrain = nowMs();
+    a.drainId = setInterval(function () {
+      if (!a || active !== a || a.finished) { stopDrain(a); return; }
+      if (phase !== 'playing' || !run) { a.lastDrain = nowMs(); return; } // 전환 카드 1.4초 동안 배터리 정지 = 100% 공평
+      var now = nowMs();
+      var dt = Math.max(0, Math.min(0.5, (now - a.lastDrain) / 1000));
+      a.lastDrain = now;
+      if (dt <= 0) return;
+      run.drainRate = roundDrainRate(run.round);
+      run.battery = Math.max(0, run.battery - run.drainRate * dt);
+      updateHud();
+      if (run.battery <= 0) {
+        run.battery = 0;
+        updateHud();
+        onGameFinish(a, 0, { batteryOut: true });
+      }
+    }, DRAIN_TICK_MS);
   }
 
   /* ── 게임 실행 ── */
@@ -483,6 +526,7 @@
 
     setPhase('playing', { gameId: g.id });
     updateHud();
+    startDrain(a); // v3.7.0: 실제 플레이 중에만 배터리 실시간 감소
 
     if (!a.ctl && a.kind !== 'room') {
       // 게임을 띄우지 못하면(로드 누락 등) 실패 1회로 처리하고 다음으로 넘어가요
@@ -502,7 +546,7 @@
     }
   }
 
-  /* ── 판정 → 플래시 → 정리/다음 ── */
+  /* ── 판정 → 충전/플래시 → 정리/다음 ── */
   function onGameFinish(a, score, stats) {
     if (!a || a.finished) return;
     if (active !== a) return; // ✕ 중단 뒤 늦게 도착한 콜백은 무시 (onFinish 오발 0)
@@ -510,32 +554,42 @@
     a.finished = true;
     finishCount += 1;
     clearPoll(a);
+    stopDrain(a);
 
     var g = a.game;
     var cur = run.cur;
     var tier = judgeTier(g.id, score, stats);
-    var needTier = needTierForRound(run.round);
-    var ok = tier >= needTier;
+    var ok = tier >= 1;
     var pct = (typeof qkBoostPct === 'function') ? qkBoostPct(tier) : (tier >= 2 ? 6 : (tier >= 1 ? 3 : 0));
+    var recharge = rechargeForTier(tier);
     var sc = scoreOf(score, stats);
     var detail = detailFor(g.id, score, stats);
 
+    var before = Math.max(0, Math.min(BATTERY_MAX, run.battery));
     if (ok) {
       run.cleared += 1;
       run.streak += 1;
       if (run.streak > run.bestStreak) run.bestStreak = run.streak;
-      if (run.cleared > todayBest()) saveBest(run.cleared);
-      if (run.cleared > run.prevBest) run.newRecord = true;
     } else {
-      run.hearts = Math.max(0, run.hearts - 1);
       run.streak = 0;
     }
     run.score += sc;
+    if (run.score > todayBest()) saveBest(run.score);
+    if (run.score > run.prevBest) run.newRecord = true;
+    /* v3.7.0: 라운드 종료 충전 — tier 0 +0% · 1 +20% · 2 +35% (최대 100%) */
+    run.battery = Math.min(BATTERY_MAX, before + recharge);
     run.records.push({ round: run.round, id: g.id, emoji: g.emoji, name: g.name, ok: ok, score: sc });
-    run.lastResult = { gameId: g.id, round: run.round, score: sc, ok: ok, tier: tier, pct: pct, detail: detail, hearts: run.hearts, cleared: run.cleared, stats: stats || {} };
+    run.lastResult = {
+      gameId: g.id, round: run.round, score: sc, ok: ok, tier: tier, pct: pct, recharge: recharge,
+      battery: run.battery, batteryBefore: before, cleared: run.cleared, detail: detail, stats: stats || {}
+    };
 
+    /* 배터리 바가 부드럽게 차오르는 연출 + 점수/충전 팝 */
+    var fill = $('rl-bat-fill');
+    if (fill) { fill.classList.add('is-charge'); later(function () { var f2 = $('rl-bat-fill'); if (f2) f2.classList.remove('is-charge'); }, 720); }
     updateHud();
-    showFlash(ok, cur, { detail: detail, boostText: '+' + pct + '%' });
+    popBattery('+' + fmtNum(sc) + '점' + (recharge > 0 ? ('  ⚡ +' + recharge + '%') : ''));
+    showFlash(tier, cur, { detail: detail, boostText: '+' + pct + '%', recharge: recharge, gained: sc, battery: run.battery });
     audioSfx(ok ? 'correct' : 'wrong');
 
     var token = a;
@@ -545,7 +599,7 @@
     if (active !== a) return;
     destroyActive();
     if (!run) return;
-    if (run.hearts <= 0) gameOver();
+    if (run.battery <= 0) gameOver();
     else nextRound();
   }
 
@@ -554,6 +608,7 @@
     active = null;
     if (a) {
       clearPoll(a);
+      stopDrain(a);
       if (a.ctl) {
         try { if (typeof a.ctl.destroy === 'function') a.ctl.destroy(); else if (typeof a.ctl.stop === 'function') a.ctl.stop(); } catch (e) {}
         a.ctl = null;
@@ -591,7 +646,7 @@
     clearTimers();
     destroyActive();
     var best = todayBest();
-    run = { round: 0, hearts: HEARTS_MAX, cleared: 0, streak: 0, bestStreak: 0, score: 0, records: [], prevBest: best, newRecord: false, lastGameId: null, cur: null, lastResult: null };
+    run = { round: 0, battery: BATTERY_MAX, drainRate: 1.8, cleared: 0, streak: 0, bestStreak: 0, score: 0, records: [], prevBest: best, newRecord: false, lastGameId: null, cur: null, lastResult: null };
     audioSfx('pop');
     nextRound();
     return true;
@@ -599,9 +654,9 @@
   function gameOver() {
     clearTimers();
     destroyActive();
-    var isNew = run.cleared > run.prevBest && run.cleared > 0;
+    var isNew = run.score > run.prevBest && run.score > 0;
     run.newRecord = isNew;
-    if (isNew) saveBest(run.cleared);
+    if (isNew) saveBest(run.score);
     renderOver();
     setPhase('gameover');
     audioSfx(isNew ? 'chime' : 'timeup');
@@ -609,9 +664,9 @@
   function stopRun() {
     clearTimers();
     destroyActive();
-    if (flashEl) { flashEl.hidden = true; flashEl.dataset.ok = ''; }
+    if (flashEl) { flashEl.hidden = true; flashEl.dataset.ok = ''; flashEl.dataset.recharge = ''; flashEl.dataset.gained = ''; }
     run = null;
-    if (root) { delete root.dataset.game; root.dataset.round = '0'; root.dataset.hearts = String(HEARTS_MAX); root.dataset.cleared = '0'; }
+    if (root) { delete root.dataset.game; root.dataset.round = '0'; root.dataset.battery = String(BATTERY_MAX); root.dataset.cleared = '0'; }
     renderStart();
     setPhase('start');
   }
@@ -621,12 +676,14 @@
     var arc = $('arcade-root');
     if (!arc) return false;
     if ($('rl-root')) { root = $('rl-root'); return true; }
-    arc.innerHTML = '<div class="rl" id="rl-root" data-phase="start" data-round="0" data-hearts="3" data-cleared="0">' +
+    arc.innerHTML = '<div class="rl" id="rl-root" data-phase="start" data-round="0" data-battery="100" data-cleared="0">' +
       '<div class="rl-hud" id="rl-hud" hidden>' +
       '<span class="rl-hud-round" id="rl-round" data-rl-round>R1</span>' +
-      '<span class="rl-hud-hearts" id="rl-hearts" data-rl-hearts aria-label="하트 3개">❤️❤️❤️</span>' +
-      '<span class="rl-hud-cleared" id="rl-cleared" data-rl-cleared>클리어 0</span>' +
-      '<span class="rl-hud-need" id="rl-need" data-rl-need data-need="1">기본 +3%</span>' +
+      '<div class="rl-bat" id="rl-bat" data-rl-bat data-level="high" role="progressbar" aria-label="배터리" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">' +
+      '<i class="rl-bat-fill" id="rl-bat-fill"></i><span class="rl-bat-txt" id="rl-bat-txt">100%</span>' +
+      '<span class="rl-bat-pop" id="rl-bat-pop" aria-hidden="true"></span>' +
+      '</div>' +
+      '<span class="rl-hud-score" id="rl-score" data-rl-score>총점 0</span>' +
       '<button type="button" class="rl-close" id="rl-close" data-rl-close aria-label="릴레이 그만하기" title="그만하기">✕</button>' +
       '</div>' +
       '<div class="rl-stage" id="rl-stage" hidden>' +
@@ -687,19 +744,20 @@
   }
 
   window.QKRelay = {
-    BEST_KEY: BEST_KEY, HEARTS_MAX: HEARTS_MAX, BASE_SEC: BASE_SEC, MIN_SEC: MIN_SEC, STEP_CLEARS: STEP_CLEARS,
+    BEST_KEY: BEST_KEY, BATTERY_MAX: BATTERY_MAX, RECHARGE_PCT: RECHARGE_PCT, DRAIN_BANDS: DRAIN_BANDS, DRAIN_TICK_MS: DRAIN_TICK_MS,
+    roundDrainRate: roundDrainRate, rechargeForTier: rechargeForTier, BASE_SEC: BASE_SEC, MIN_SEC: MIN_SEC, STEP_CLEARS: STEP_CLEARS,
     TRANSITION_MS: TRANSITION_MS, FLASH_MS: FLASH_MS, HINTS: HINTS, DEFAULT_HINT: DEFAULT_HINT, DEFAULT_GOAL: DEFAULT_GOAL,
     tryBoot: tryBoot, start: startRun, stop: stopRun, again: startRun,
     todayStr: todayStr, loadBest: loadBest, todayBest: todayBest, saveBest: saveBest,
     pickGame: pickGame, hintFor: hintFor, goalFor: goalFor, durationSec: durationSec,
-    WARMUP_ROUNDS: WARMUP_ROUNDS, needTierForRound: needTierForRound, judgeForRound: judgeForRound,
+    WARMUP_ROUNDS: WARMUP_ROUNDS, needTierForRound: needTierForRound, judgeForRound: judgeForRound, batteryLevelPct: batteryLevelPct,
     judge: judge, judgeTier: judgeTier, detailFor: detailFor, scoreOf: scoreOf,
     _forceNext: function (id) { forcedGameId = (id == null || id === '') ? null : String(id); },
     getState: function () {
       return {
         phase: phase,
         run: run ? {
-          round: run.round, hearts: run.hearts, cleared: run.cleared, streak: run.streak, bestStreak: run.bestStreak,
+          round: run.round, battery: Math.round(run.battery * 10) / 10, drainRate: roundDrainRate(run.round), cleared: run.cleared, streak: run.streak, bestStreak: run.bestStreak,
           score: run.score, records: run.records.map(function (r) { return { round: r.round, id: r.id, ok: r.ok, score: r.score }; }),
           prevBest: run.prevBest, newRecord: run.newRecord, lastGameId: run.lastGameId,
           needTier: needTierForRound(run.round)

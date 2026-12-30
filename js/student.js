@@ -250,7 +250,7 @@ function updateStudentTimerVisual(room, q, now) {
 function studentTick() {
   const room = S.room;
   if (!room || !room.meta || room.meta.state !== 'question') { stopStudentTimer(); return; }
-  const q = quizQuestionAt(room, room.meta.qIndex);
+  const q = quizQuestionAt(room, room.meta.qIndex, S.playerId);
   if (!q) { stopStudentTimer(); return; }
   const now = Date.now();
   const tv = updateStudentTimerVisual(room, q, now);
@@ -365,7 +365,7 @@ function renderStudentView(room, st, qIndex) {
   const meta = room.meta || {};
   if (st === 'practice') { handleStudentPracticeRoom(room); return; }
   const smode = normalizeTeacherMode(meta.mode);
-  const q = quizQuestionAt(room, qIndex);
+  const q = quizQuestionAt(room, qIndex, S.playerId);
 
   if (st === 'lobby' || !q) {
     // v1.8.4: 학생 대기실에는 나가기 버튼 없음 — 학생은 입장 → 풀기 → 결과 보기만 (상단 로고도 잠금)
@@ -650,10 +650,10 @@ function miniShellHTML(room, kind, inner) {
   const remain = Math.max(0, Math.ceil(((Number(meta.miniEndsAt) || 0) - Date.now()) / 1000));
   // v3.2.0: 미니게임 이름·아이콘은 registry.js 에서 (v3.3.2: 똥피하기 → 🐻 폭신곰 연어 캐치!)
   const game = (typeof qkGameByMiniKind === 'function') ? qkGameByMiniKind(meta.miniKind || kind) : null;
-  const isBear = game ? game.id === 'bear-salmon' : kind === 'laser';
+  const isBear = false; // v3.7.0: 폭신곰 연어 캐치! 삭제 — 옛 kind('laser')도 일반 미니게임 틀로
   const label = game
     ? (game.emoji + ' ' + game.name)
-    : (isBear ? '🐻 폭신곰 연어 캐치!' : ((typeof spikeMiniLabel === 'function' && spikeMiniLabel(meta)) || '🌵 가시를 피해서'));
+    : ((typeof spikeMiniLabel === 'function' && spikeMiniLabel(meta)) || '🐸 사막비개구리 런');
   return '<div class="student-stage student-mini' + (isBear ? ' mini-laser' : ' mini-coin-screen') + '" id="student-mini" data-mini-kind="' + esc(kind) + '" data-mini-game="' + esc(game ? game.id : '') + '">' +
     '<div class="stu-top"><span class="stage-pill">' + esc(label) + '</span>' +
     '<span class="mini-remain-pill">⏱ <b data-mini-remain>' + remain + '</b>초</span></div>' +
@@ -680,9 +680,9 @@ function renderStudentMinigame(room) {
   stopStudentMiniGames();
   const meta = room.meta || {};
   const qIndex = Number(meta.miniQ != null ? meta.miniQ : meta.qIndex) || 0;
-  const q = quizQuestionAt(room, qIndex) || {};
+  const q = quizQuestionAt(room, qIndex, S.playerId) || {};
   // v3.2.0: miniKind → registry.js 게임(옛 'laser'·'poop' → 폭신곰 연어 캐치! 호환 · 'coin'=가시를 피해서 · 새 'line-pang' · 'retro-stopwatch')
-  const game = (typeof qkGameByMiniKind === 'function' && qkGameByMiniKind(meta.miniKind)) || qkGame('bear-salmon');
+  const game = (typeof qkGameByMiniKind === 'function' && qkGameByMiniKind(meta.miniKind)) || qkGame('dash');
   const key = String(meta.miniKey || raceV18MiniKey(meta.miniKind || game.miniKind, qIndex));
   // v1.9: 퀴즈런 — 완료한 라운드의 미니게임 결과 화면 유지
   if (S.miniDoneKey === key) {
@@ -915,7 +915,7 @@ function refreshStudentAnswerArea() {
   const room = S.room;
   if (!room || !room.meta || room.meta.state !== 'question') return;
   const qIndex = room.meta.qIndex;
-  const q = quizQuestionAt(room, qIndex);
+  const q = quizQuestionAt(room, qIndex, S.playerId);
   if (!q || q.type === 'present' || q.type === 'choice' || q.type === 'ox') return;
   const area = root.querySelector('#answer-area');
   if (!area) return;
@@ -976,7 +976,7 @@ function handleAnswerSubmit(scope) {
     const room = S.room;
     if (!room || !room.meta || room.meta.state !== 'question') return;
     const qIndex = room.meta.qIndex;
-    const q = quizQuestionAt(room, qIndex);
+    const q = quizQuestionAt(room, qIndex, S.playerId);
     if (!q) return;
     const answers = (room.answers && room.answers[qIndex]) || {};
     if (answers[S.playerId]) return;
@@ -1049,7 +1049,7 @@ function handleAnswerAreaClick(e) {
       const room = S.room;
       if (!room || !room.meta || room.meta.state !== 'question') return true;
       const qIndex = room.meta.qIndex;
-      const q = quizQuestionAt(room, qIndex);
+      const q = quizQuestionAt(room, qIndex, S.playerId);
       if (!q || q.type !== 'match') return true;
       const answers = (room.answers && room.answers[qIndex]) || {};
       if (answers[S.playerId]) return true;
@@ -1089,7 +1089,7 @@ function handleAnswerAreaClick(e) {
       const room = S.room;
       if (!room || !room.meta || room.meta.state !== 'question') return true;
       const qIndex = room.meta.qIndex;
-      const q = quizQuestionAt(room, qIndex);
+      const q = quizQuestionAt(room, qIndex, S.playerId);
       if (!q || q.type !== 'order') return true;
       const answers = (room.answers && room.answers[qIndex]) || {};
       if (answers[S.playerId]) return true;
@@ -1150,7 +1150,7 @@ async function submitStudentAnswer(payload) {
     }
     await adapter.set(S.pin, 'answers/' + qIndex + '/' + S.playerId, data);
     audio.sfx('pop');
-    const fq = quizQuestionAt(room, qIndex);
+    const fq = quizQuestionAt(room, qIndex, S.playerId);
     if (fq) answerFlash(gradeAnswer(fq, data));
   } catch (e) {
     console.error(e);

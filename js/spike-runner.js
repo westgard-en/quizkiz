@@ -1,7 +1,7 @@
 /* ═══════════════════════════════════════════════════════════════════
    Quizkiz (퀴즈키즈) · js/spike-runner.js  (v3.2.2)
    ───────────────────────────────────────────────────────────────────
-   · 「가시를 피해서」 — 점프로 가시를 넘고 코인을 모으는 기본 모드 1종만 실행해요 (v3.2.1)
+   · 🐸 「사막비개구리 런」 — 점프로 선인장을 넘고 코인을 모으는 기본 모드 1종만 실행해요 (v3.7.0 네온 벡터 리스킨 · 물리·히트박스 동일)
      (비행기 · 웨이브 · 화살표 서브모드 로테이션은 삭제 — 오락실·퀴즈런·테스트 어디서 들어와도 항상 기본 모드)
    · 가시·코인 패턴은 매번(seed) 랜덤 생성 · 게임 시간(durationMs · endsAt) 끝까지
      스크롤 진행에 따라 가시·코인을 이어서 계속 생성해요(30초·60초도 끊기지 않음)
@@ -12,9 +12,9 @@
    ═══════════════════════════════════════════════════════════════════ */
 'use strict';
 
-/* v3.2.1: 기본 「가시를 피해서」 1종 고정 — 서브모드(비행기·웨이브·화살표)는 삭제했어요 */
+/* v3.7.0: 🐸 「사막비개구리 런」 1종 고정 — 안쪽 id('dash')·keyPrefix('c')·기록 형식은 그대로예요 */
 const SPIKE_MODES = [
-  { id: 1, key: 'basic', name: '가시를 피해서', ico: '🌵', hint: '👆 화면을 누르면 점프! 가시를 넘어요 (꾹 누르면 연속 점프)' }
+  { id: 1, key: 'basic', name: '사막비개구리 런', ico: '🐸', hint: '👆 화면을 누르면 점프! 선인장을 넘어요 (꾹 누르면 연속 점프)' }
 ];
 const SP_MAX_COINS = 60;    // Firebase 규칙(c| 0~60)과 같은 상한 — 레벨 생성은 상한 없이 계속 이어서
 const SP_LEVEL_AHEAD = 9;   // 화면 오른쪽 끝 + U*9 앞까지 미리 생성
@@ -31,7 +31,7 @@ function raceV19MiniPick(seed) {
   const game = QK_GAMES[s % QK_GAMES.length];
   return { id: game.id, kind: game.miniKind || game.kind, mode: game.mode, duration: game.quizrunMs || game.duration() };
 }
-/* v3.2.1: meta.miniMode 값과 관계없이 항상 기본 「가시를 피해서」 모드 1종 */
+/* v3.7.0: meta.miniMode 값과 관계없이 항상 「사막비개구리 런」 모드 1종 */
 function spikeMiniModeFor(meta) {
   return SPIKE_MODES[0];
 }
@@ -143,7 +143,7 @@ function spDust(g, x, y, n, color) {
     g.particles.push({
       x: x + (Math.random() - 0.5) * g.U * 0.6, y: y + (Math.random() - 0.5) * g.U * 0.3,
       vx: -g.speed * 0.3 - 30 + Math.random() * 90, vy: -20 - Math.random() * 80,
-      r: 2 + Math.random() * 3, color: color || 'rgba(226,232,240,0.8)', life: 0.32 + Math.random() * 0.2, maxLife: 0.5
+      r: 2 + Math.random() * 3, color: color || 'rgba(230,186,120,0.85)', life: 0.32 + Math.random() * 0.2, maxLife: 0.5
     });
   }
 }
@@ -158,7 +158,7 @@ function spSparkle(g, x, y, color) {
 }
 function spShatter(g, now, reason) {
   if (g.stunned) return;
-  g.stunned = true; g.stunAt = now; g.stunReason = reason || '가시에 닿았어요!';
+  g.stunned = true; g.stunAt = now; g.stunReason = reason || '선인장에 부딪혔어요!';
   g.shake = 0.34; g.flash = 0.6;
   const col = g.avatarColor || { ring: '#fb7185', bg: '#ffe6e2', ringDark: '#c94459' };
   const cx = g.px + g.U * 0.5, cy = g.py + g.U * 0.5;
@@ -181,7 +181,7 @@ function startSpikeGame(room, meta, q, qIndex, key) {
   const root = $('#student-root');
   if (!root) return;
   const mode = spikeMiniModeFor(meta);
-  if (!window.__qkNoMiniBanner) miniBanner('다음 게임: 가시를 피해서! 가시를 점프로 피하세요!');
+  if (!window.__qkNoMiniBanner) miniBanner('다음 게임: 사막비개구리 런! 선인장을 점프로 넘어요!');
   const doubled = meta.freePersonal ? false : !!raceV18RoundReward(room, qIndex, 'coin')[S.playerId];
   // v2.3.0: 적응형 난이도 — 상위 랭킹 학생은 속도·밀도 배율(1.15~1.25, 상한 1.25)
   const diffMult = meta.freePersonal ? clamp(Number(meta.diff) || 1, 1, 1.25) : 1;
@@ -193,7 +193,7 @@ function startSpikeGame(room, meta, q, qIndex, key) {
     '<span class="sp-hud-coins">🪙 <b id="sp-coin-count">0</b>' + (doubled ? ' <small class="cr-x2">×2</small>' : '') + '</span>' +
     '</div>' +
     '<div class="sp-wrap" id="sp-wrap"><div class="sp-stage" id="sp-stage">' +
-    '<canvas id="sp-canvas" class="sp-canvas" aria-label="가시를 피해서 게임 화면"></canvas>' +
+    '<canvas id="sp-canvas" class="sp-canvas" aria-label="사막비개구리 런 게임 화면"></canvas>' +
     '<div class="sp-stun" id="spike-stun" hidden><b>쨍그랑!</b><small>남은 시간 동안 멈춤…</small></div>' +
     '</div>' +
     '</div>' +
@@ -256,7 +256,7 @@ function startSpikeGame(room, meta, q, qIndex, key) {
   }
   S.spikeGame = g;
 
-  // 입력 — 화면 아무 곳이나 탭/꾹 누르기 + 키보드(Space/↑/W) · 기본 「가시를 피해서」 전용
+  // 입력 — 화면 아무 곳이나 탭/꾹 누르기 + 키보드(Space/↑/W) · 「사막비개구리 런」 전용
   const stage = $('#sp-wrap') || cv;
   const onDown = function (e) {
     if (e && e.cancelable) e.preventDefault();
@@ -324,7 +324,7 @@ function spJump(g) {
   g.onGround = false; g.coyote = 0; g.buffer = 0;
   g.jumps += 1;
   g.scaleX = 0.82; g.scaleY = 1.2;
-  spDust(g, g.px + g.U * 0.5, g.groundY, 7, 'rgba(148,163,184,0.8)');
+  spDust(g, g.px + g.U * 0.5, g.groundY, 7, 'rgba(222,174,108,0.85)');
   audio.sfx('jump');
 }
 function spAnim(g, ts, el) {
@@ -436,7 +436,7 @@ function spStepBasic(g, dt, now) {
   g.py += g.vy * dt;
   let landed = false;
   if (g.py + U >= g.groundY) {
-    if (!g.onGround && g.vy > 160) { g.scaleX = 1.16; g.scaleY = 0.86; spDust(g, g.px + U * 0.5, g.groundY, 6, 'rgba(148,163,184,0.8)'); }
+    if (!g.onGround && g.vy > 160) { g.scaleX = 1.16; g.scaleY = 0.86; spDust(g, g.px + U * 0.5, g.groundY, 6, 'rgba(222,174,108,0.85)'); }
     g.py = g.groundY - U; g.vy = 0; g.onGround = true; landed = true;
   }
 const prevBottom = prevY + U;
@@ -445,7 +445,7 @@ for (const w of g.level.walls) {
   if (wx > g.px + U + 12 || wx + w.w < g.px - 12) continue;
   if (!spOverlap(g.px + 2, g.py + 2, U - 4, U - 1.99, wx, w.y, w.w, w.h)) continue;
   if (prevBottom <= w.y + 18 && g.vy >= 0) {           // 윗면 착지
-    if (!g.onGround && g.vy > 160) { g.scaleX = 1.16; g.scaleY = 0.86; spDust(g, g.px + U*0.5, w.y, 6, 'rgba(148,163,184,0.8)'); }
+    if (!g.onGround && g.vy > 160) { g.scaleX = 1.16; g.scaleY = 0.86; spDust(g, g.px + U*0.5, w.y, 6, 'rgba(222,174,108,0.85)'); }
     g.py = w.y - U; g.vy = 0; g.onGround = true; landed = true;
   } else {                                              // 옆면·아래 충돌 = 실패
     spShatter(g, now, '벽에 부딪혔어요!'); return;
@@ -460,8 +460,8 @@ for (const pad of g.level.pads) {
   g.onGround = false; g.coyote = 0; g.buffer = 0;
   g.scaleX = 0.74; g.scaleY = 1.34;
   pad.used = true; pad.bounce = 1.0;             // 1회용
-  spDust(g, padX + pad.w * 0.5, pad.y - pad.h, 8, '#4ade80');
-  spDust(g, padX + pad.w * 0.5, pad.y - pad.h, 8, '#bbf7d0');
+  spDust(g, padX + pad.w * 0.5, pad.y - pad.h, 8, '#2fd6cc');
+  spDust(g, padX + pad.w * 0.5, pad.y - pad.h, 8, '#b8fff8');
   audio.sfx('spring');
   break;
 }
@@ -482,7 +482,7 @@ for (const pad of g.level.pads) {
     const sBottom = by - 2;
     const sTop = by - s.h * 0.78;
     if (spOverlap(g.px + U * 0.16, g.py + U * 0.12, U * 0.68, U * 0.76, sx + s.w * 0.24, sTop, s.w * 0.52, sBottom - sTop)) {
-      spShatter(g, now, '가시에 닿았어요!');
+      spShatter(g, now, '선인장에 부딪혔어요!');
       return;
     }
   }
@@ -490,7 +490,7 @@ for (const pad of g.level.pads) {
   g.dustAcc += dt;
   if (g.onGround && g.dustAcc > 0.09) {
     g.dustAcc = 0;
-    g.particles.push({ x: g.px - 2, y: g.py + U - 2, vx: -g.speed * 0.35 - 20, vy: -10 - Math.random() * 20, r: 2 + Math.random() * 2, color: 'rgba(203,213,225,0.8)', life: 0.28, maxLife: 0.28 });
+    g.particles.push({ x: g.px - 2, y: g.py + U - 2, vx: -g.speed * 0.35 - 20, vy: -10 - Math.random() * 20, r: 2 + Math.random() * 2, color: 'rgba(222,174,108,0.7)', life: 0.28, maxLife: 0.28 });
   }
   for (const p of g.level.pads) if (p.bounce > 0) p.bounce = Math.max(0, p.bounce - dt * 4.5);
   for (const o of g.level.orbs) if (o.pulse > 0) o.pulse = Math.max(0, o.pulse - dt * 3.5);
@@ -699,14 +699,14 @@ function renderSpikeDone(room, key, payload) {
   }
   const coins = clamp(Math.round(Number(p.coins) || 0), 0, SP_MAX_COINS);
   const doubled = !!p.doubled;
-  // v3.2.0: 가시를 피해서 3등급 거리 부스터 — 코인 20개↑ +6%(+60m) · 10개↑ +3%(+30m) · 그 외 +0%
+  // v3.7.0: 사막비개구리 런 3등급 거리 부스터 — 코인 20개↑ +6%(+60m) · 10개↑ +3%(+30m) · 그 외 +0%
   const tier = (typeof qkBoostTierOfResult === 'function') ? qkBoostTierOfResult('dash', { coins: coins, doubled: doubled }) : 0;
   const boost = (typeof qkBoostPct === 'function') ? qkBoostPct(tier) : 0;
   const boostM = (typeof qkBoostM === 'function') ? qkBoostM(tier) : 0;
   root.innerHTML = miniShellHTML(room || S.room || {}, 'coin',
     '<div class="mini-done" id="spike-done" data-coins="' + coins + '" data-doubled="' + (doubled ? 'true' : 'false') + '" data-stunned="' + (p.stunned ? 'true' : 'false') + '" data-tier="' + tier + '" data-boost="' + boost + '">' +
-    '<div class="mini-done-emoji" aria-hidden="true">' + (p.stunned ? '💫' : '🪙') + '</div>' +
-    '<h2>' + (p.stunned ? '가시에 걸렸지만 ' : '') + '코인 ' + coins + '개 획득!</h2>' +
+    '<div class="mini-done-emoji" aria-hidden="true">' + (p.stunned ? '💫' : '🐸') + '</div>' +
+    '<h2>' + (p.stunned ? '선인장에 부딪혔지만 ' : '') + '🐸 코인 ' + coins + '개 획득!</h2>' +
     '<p>' + (doubled ? '🪙×2 코인 2배 적용! ' : '') + '부스터 <b>+' + boost + '% (+' + boostM + 'm)</b> ' + (boost > 0 ? '적립!' : '— 다음엔 더 잘할 수 있어요!') + '</p>' +
     '<p class="mini-wait-note" id="mini-wait-note">다음 라운드 준비 중… 곧 이어져요!</p>' +
     '</div>');

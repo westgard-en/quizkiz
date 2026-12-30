@@ -45,10 +45,11 @@ var CSS_TEXT=`.mlb,.mlb *,.mlb *::before,.mlb *::after{box-sizing:border-box}
 .mlb-hole:active{transform:scale(.96)}
 .mlb-pit{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
 .mlb-clip{position:absolute;left:18%;right:18%;top:2%;bottom:30%;overflow:hidden;z-index:2;pointer-events:none}
-.mlb-mole{position:absolute;left:0;right:0;bottom:0;height:100%;transform:translateY(104%);transition:transform 150ms cubic-bezier(.2,1.25,.4,1);z-index:2;will-change:transform}
+.mlb-mole{position:absolute;left:0;right:0;bottom:0;height:100%;transform:translateY(128%);transition:transform 150ms cubic-bezier(.2,1.25,.4,1);z-index:2;will-change:transform}
 .mlb-mole.mlb-up{transform:translateY(0)}
-.mlb-mole.mlb-down{transform:translateY(104%);transition:transform 150ms ease-in}
-.mlb-mole svg{display:block;width:100%;height:100%}
+.mlb-mole.mlb-down{transform:translateY(128%);transition:transform 150ms ease-in}
+/* v3.7.0: 두더지 그래픽 +30% 확대(아래 중심 기준 — 머리가 구멍 밖으로 넘치지 않게) */
+.mlb-mole svg{display:block;width:100%;height:100%;transform:scale(1.3);transform-origin:50% 100%}
 .mlb-mole.mlb-shake{animation:mlb-shake 250ms ease-in-out both}
 .mlb-lip{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:3;pointer-events:none;clip-path:inset(70% 0 0 0)}
 .mlb-stamp{position:absolute;left:50%;top:46%;width:78%;height:78%;transform:translate(-50%,-50%) scale(1.4);opacity:0;pointer-events:none;z-index:5;display:flex;align-items:center;justify-content:center}

@@ -168,7 +168,7 @@ function raceV18LaserAfter(total) {
   return out;
 }
 function raceV18MiniKey(kind, qIndex) {
-  // v3.2.0: 미니게임 키 첫 글자 = registry.js keyPrefix (l 똥피하기 · c 가시를 피해서 · p 한 줄 팡! · t 스톱워치)
+  // v3.2.0: 미니게임 키 첫 글자 = registry.js keyPrefix (c 사막비개구리 런 · p 한 줄 팡! · t 스톱워치 …)
   const g = (typeof qkGameByMiniKind === 'function') ? qkGameByMiniKind(kind) : null;
   const prefix = g ? g.keyPrefix : (kind === 'laser' ? 'l' : 'c');
   return prefix + (Number(qIndex) || 0);
@@ -336,12 +336,12 @@ function raceV19MiniName(meta) {
   if (g) {
     if (g.id === 'dash') {
       const m = (typeof spikeMiniModeFor === 'function') ? spikeMiniModeFor(meta) : null;
-      return m ? (m.ico + ' ' + m.name) : '🌵 가시를 피해서'; // v3.2.1: 기본 모드 1종 고정
+      return m ? (m.ico + ' ' + m.name) : '🐸 사막비개구리 런'; // v3.7.0: 사막비개구리 런 1종 고정
     }
     return g.emoji + ' ' + g.name;
   }
   if (meta.miniKind === 'laser') return '🐻 폭신곰 연어 캐치!';
-  return '🌵 가시를 피해서';
+  return '🐸 사막비개구리 런';
 }
 function rcProgressPct(room) {
   const meta = (room && room.meta) || {};
@@ -355,13 +355,13 @@ function rcFmtClock(ms) {
 }
 function rcRunnerLayout(n) {
   // v3.1.0: 레인 분산((idx+0.5)/count) — 레인 간격에 맞춰 아바타 크기를 자동 조절해요
-  // v3.2.0: 아바타 1.1배(chase-v19.js RUN_AVATAR_SCALE · runAvatarSize) — 레인과 겹치지 않게 상한 유지
+  // v3.7.0: 아바타 ×1.32(기존 ×1.1 에서 +20% · chase-v19.js RUN_AVATAR_SCALE · runAvatarSize) — 레인과 겹치지 않게 fitCap 상한 유지
   const count = Math.max(1, Number(n) || 1);
   const vh = Math.max(420, Number(window.innerHeight) || 768);
   const trackH = Math.max(300, Math.min(820, vh - 84 - 70)) * 0.72; // .rc-track 높이(72%) 어림값
   const laneH = trackH / count;
   const avMax = count > 30 ? 72 : (count > 20 ? 88 : (count > 12 ? 104 : 120));
-  const avSize = (typeof runAvatarSize === 'function') ? runAvatarSize(laneH, avMax) : clamp(Math.round(Math.min(laneH - 22, avMax) * 1.1), 30, 141);
+  const avSize = (typeof runAvatarSize === 'function') ? runAvatarSize(laneH, avMax) : clamp(Math.round(Math.min(laneH - 22, avMax) * 1.32), 30, 169);
   return { laneH: laneH, avSize: avSize, count: count };
 }
 function rcRunnersHTML(room, rows) {

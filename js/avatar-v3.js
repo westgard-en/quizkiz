@@ -30,8 +30,8 @@
     mod.randomAvatar = mod.randomFullAvatar = random;
     mod.displayName = function (v) { return byId[norm(v)].name; };
     mod.html = function (v, opts) {
-      const a = byId[norm(v)], size = Number(opts && opts.size) || 40, badge = opts && opts.badge;
-      return '<span class="av3" style="width:' + size + 'px;height:' + size + 'px"><img src="' + BASE + esc(a.file) + '" alt="' + esc(a.name) + '" draggable="false">' +
+      const a = byId[norm(v)], size = Number(opts && opts.size) || 40, badge = opts && opts.badge, cls = opts && opts.cls;
+      return '<span class="av3' + (cls ? ' ' + esc(cls) : '') + '" style="width:' + size + 'px;height:' + size + 'px"><img src="' + BASE + esc(a.file) + '" alt="' + esc(a.name) + '" draggable="false">' +
         (badge ? '<b>' + esc(badge) + '</b>' : '') + '</span>';
     };
     const animalOf = function (v) { return byId[norm(v)].animal; };
@@ -45,7 +45,7 @@
     window.stuLobbyAvatarHTML = function (avatar, chooseOn) {
       const cur = norm(avatar || random());
       const animal = animalOf(cur);
-      let html = '<div class="av3-pick">' + mod.html(cur, { size: 120 }) + '<b>' + esc(mod.displayName(cur)) + '</b>';
+      let html = '<div class="av3-pick">' + mod.html(cur, { size: 120, cls: 'av-face' }) + '<b>' + esc(mod.displayName(cur)) + '</b>';
       if (chooseOn) {
         html += '<div class="av3-animal-chips">' + mf.animals.map(function (k) {
           const on = k === animal;

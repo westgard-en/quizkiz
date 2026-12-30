@@ -455,7 +455,7 @@ function acornTeacherRankRowHTML(r, maxTotal, now, isMeNone) {
   if (st.cloverLeft > 0) pills.push('<span class="ac-pill-buff clover" data-ac-buff="clover">🍀 ×2 (' + st.cloverLeft + ')</span>');
   return '<li class="ac-row r' + r.rank + (r.rank <= 3 ? ' top' : '') + '" data-ac-pid="' + esc(r.id) + '" data-ac-rank="' + r.rank + '" data-ac-total="' + r.total + '" data-ac-basket="' + r.basket + '" data-ac-safe="' + r.safe + '">' +
     '<span class="ac-medal" aria-label="' + r.rank + '위">' + medal + '</span>' +
-    '<span class="ac-av">' + avatarNameHTML(r.avatar, r.name, 34) + '</span>' +
+    '<span class="ac-av">' + avatarNameHTML(r.avatar, r.name, 34, 'av-face') + '</span>' +
     '<div class="ac-who">' +
       '<div class="ac-who-top"><b class="ac-name">' + esc(r.name) + '</b><span class="ac-buffs">' + pills.join('') + '</span></div>' +
       '<div class="ac-bar" aria-hidden="true"><span class="ac-bar-safe" style="width:' + safeW + '%"></span><span class="ac-bar-basket" style="width:' + basketW + '%"></span></div>' +
@@ -604,7 +604,7 @@ function acornResultBlockHTML(room) {
   const items = rows.map(function (r, i) {
     return '<li class="ac-res-row r' + (i + 1) + '">' +
       '<span class="ac-res-medal">' + medals[i] + '</span>' +
-      avatarNameHTML(r.avatar, r.name, 28) +
+      avatarNameHTML(r.avatar, r.name, 28, 'av-face') +
       '<b class="ac-res-name">' + esc(r.name) + '</b>' +
       '<span class="ac-res-nums">🌰 ' + fmtNum(r.basket) + ' · 🔒 ' + fmtNum(r.safe) + '</span>' +
       '<span class="ac-res-total">' + fmtNum(r.total) + ' 도토리</span>' +
@@ -817,7 +817,7 @@ function acornNextQuestion(room) {
   ac.qn += 1;
   ac.lastTickSec = null;
   ac.lastCloakSec = null;
-  const q = quizQuestionAt(room, ac.qn);
+  const q = quizQuestionAt(room, ac.qn, S.playerId); // v3.7.0: 학생별 셔플 문제 순서(다시 입장해도 같은 pid → 같은 순서)
   if (!q) { ac.phase = 'idle'; return; }
   ac.q = q;
   ac.qShownAt = Date.now();

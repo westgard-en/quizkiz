@@ -20,16 +20,13 @@
     'line-pang': '__qkLinePangLast', 'fruit-shop': '__qkFruitShopLast',
     'laundry-sort': '__qkLaundrySortLast', 'burger-stack': '__qkBurgerStackLast', 'popcorn-pop': '__qkPopcornPopLast',
     'odd-sticker': '__qkOddStickerLast', 'ruler-catch': '__qkRulerCatchLast',
-    'bear-salmon': '__qkBearSalmonLast',
     /* v3.5.0: ID-004 ~ ID-013 중 8종 (v3.6.0: 연잎 퐁당!·딩동 순서 기억! 삭제) */
     'balloon-order': '__qkBalloonOrderLast', 'marble-count': '__qkMarbleCountLast',
     'shadow-match': '__qkShadowMatchLast', 'paper-slice': '__qkPaperSliceLast',
     'mini-pair': '__qkMiniPairLast', 'magnet-tilt': '__qkMagnetTiltLast', 'shell-shuffle': '__qkShellShuffleLast',
     'rps-flash': '__qkRpsFlashLast',
     /* v3.6.0: ID-014 ~ ID-021 신규 8종 */
-    'pipe-turn': '__qkPipeTurnLast', 'wood-chop': '__qkWoodChopLast', 'scale-balance': '__qkScaleBalanceLast',
-    'mole-bonk': '__qkMoleBonkLast', 'color-mix': '__qkColorMixLast', 'clock-read': '__qkClockReadLast',
-    'piano-drop': '__qkPianoDropLast', 'cake-pin': '__qkCakePinLast',
+    'pipe-turn': '__qkPipeTurnLast', 'wood-chop': '__qkWoodChopLast', 'mole-bonk': '__qkMoleBonkLast', 'color-mix': '__qkColorMixLast', 'cake-pin': '__qkCakePinLast',
   };
   function overlay(html) {
     const el = document.createElement('div');

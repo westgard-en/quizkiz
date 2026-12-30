@@ -3,7 +3,7 @@
    Quizkiz v3.3.2 · js/modules/arcade.js — 공유 오락실 (?game=arcade · ?game={id})
    ───────────────────────────────────────────────────────────────────
    · ?game=arcade       → 로그인·교사 화면 없이 아이들 전용 오락실 선택창 (registry.js QK_GAMES 자동 연동)
-   · ?game={id}         → 해당 게임만 바로 전체화면 실행 (bear-salmon · dash · line-pang · retro-stopwatch · fruit-shop · v3.3.2 신규 5종 · 옛 ?game=poop 도 bear-salmon 으로)
+   · ?game={id}         → 해당 게임만 바로 전체화면 실행 (dash 사막비개구리 런 · line-pang · retro-stopwatch · fruit-shop · 신규 미니게임)
    · 공유 오락실 전용 시간/판수 (수업 퀴즈런은 그대로 8초/10초):
        line-pang · poop · dash · fruit-shop · 신규 5종 → 10초 / 30초 / 60초  (선택값 localStorage 저장)
        retro-stopwatch         → 1판 / 3판 합산
@@ -185,10 +185,10 @@
       '<div class="arcade-logo"><span aria-hidden="true">🎮</span> Quizkiz <b>오락실</b></div>' +
       '<p class="arcade-sub">로그인 없이 바로 즐기는 미니게임! 오늘의 내 최고 기록에 도전해 봐요.</p>' +
       '</header>' +
-      /* v3.4.0: 🎲 하트 3개 무한 릴레이 바로가기 */
+      /* v3.4.0: 🎲 무한 릴레이 바로가기 (v3.7.0: 🔋 배터리 게이지) */
       '<a class="arcade-relay-entry" id="arcade-relay-btn" href="' + esc(urlFor('relay')) + '" data-arc-relay-entry>' +
       '<span class="arc-relay-ico" aria-hidden="true">🎲</span>' +
-      '<span class="arc-relay-txt"><b>하트 3개 무한 릴레이</b><small>10초마다 랜덤 미니게임 · 목표 넘으면 클리어!</small></span>' +
+      '<span class="arc-relay-txt"><b>🔋 배터리 무한 릴레이</b><small>10초마다 랜덤 미니게임 · 배터리가 0%가 되면 끝!</small></span>' +
       '<span class="arc-relay-go" aria-hidden="true">▶</span>' +
       '</a>' +
       '<section class="arcade-opts" aria-label="오락실 설정">' +
@@ -345,13 +345,6 @@
       label = score + '점 · ' + (cm != null ? ('최고 ' + cm.toFixed(1) + 'cm') : '놓침');
       main = cm != null ? ('최고 ' + cm.toFixed(1) + 'cm! · ' + score + '점') : ('아쉬워요! · ' + score + '점');
       tierIdx = qkBoostTierOfResult('ruler-catch', payload);
-    } else if (g.id === 'bear-salmon') {
-      const caught = Math.max(0, Math.round(Number(payload.caught) || 0));
-      const pebbles = Math.max(0, Math.round(Number(payload.pebbles) || 0));
-      const score = Math.max(0, Math.round(Number(payload.score) || 0));
-      v = score; label = score + '점 · 연어 ' + caught + '마리'; main = caught + '마리! · ' + score + '점';
-      extra = pebbles ? ('돌멩이 ' + pebbles + '번 · 최고 ' + Math.max(0, Math.round(Number(payload.bestStreak) || 0)) + '콤보') : (Number(payload.bestStreak) ? ('최고 ' + Math.round(Number(payload.bestStreak)) + '콤보') : '');
-      tierIdx = qkBoostTierOfResult('bear-salmon', payload);
     } else if (g.id === 'dash') {
       const coins = Math.max(0, Math.round(Number(payload.coins) || 0));
       v = coins; label = '코인 ' + coins + '개'; main = '코인 ' + coins + '개 획득!';
@@ -366,11 +359,6 @@
       const score = Math.round(Number(payload.score) || 0);
       v = score; label = score + '점 · ' + chopped + '개 자름'; main = chopped + '개 자름! · ' + score + '점';
       tierIdx = qkBoostTierOfResult('wood-chop', payload);
-    } else if (g.id === 'scale-balance') {
-      const correct = Math.max(0, Math.round(Number(payload.correct) || 0));
-      const score = Math.round(Number(payload.score) || 0);
-      v = score; label = score + '점 · 정답 ' + correct + '문제'; main = correct + '문제! · ' + score + '점';
-      tierIdx = qkBoostTierOfResult('scale-balance', payload);
     } else if (g.id === 'mole-bonk') {
       const bonks = Math.max(0, Math.round(Number(payload.bonks) || 0));
       const score = Math.round(Number(payload.score) || 0);
@@ -381,18 +369,6 @@
       const score = Math.round(Number(payload.score) || 0);
       v = score; label = score + '점 · 정답 ' + correct + '문제'; main = correct + '문제! · ' + score + '점';
       tierIdx = qkBoostTierOfResult('color-mix', payload);
-    } else if (g.id === 'clock-read') {
-      const correct = Math.max(0, Math.round(Number(payload.correct) || 0));
-      const score = Math.round(Number(payload.score) || 0);
-      v = score; label = score + '점 · 정답 ' + correct + '문제'; main = correct + '문제! · ' + score + '점';
-      tierIdx = qkBoostTierOfResult('clock-read', payload);
-    } else if (g.id === 'piano-drop') {
-      const pf = Math.max(0, Math.round(Number(payload.perfect) || 0));
-      const gd = Math.max(0, Math.round(Number(payload.good) || 0));
-      const score = Math.round(Number(payload.score) || 0);
-      v = score; label = score + '점 · 성공 ' + (pf + gd) + '번'; main = '성공 ' + (pf + gd) + '번! · ' + score + '점';
-      extra = 'PERFECT ' + pf + ' · GOOD ' + gd;
-      tierIdx = qkBoostTierOfResult('piano-drop', payload);
     } else if (g.id === 'cake-pin') {
       const placements = Math.max(0, Math.round(Number(payload.placements) || 0));
       const score = Math.round(Number(payload.score) || 0);
@@ -539,7 +515,7 @@
     const params = new URLSearchParams(location.search);
     const gameParam = params.get('game');
     if (!gameParam) return false;
-    // v3.4.0: ?game=relay → 🎲 하트 3개 무한 릴레이 (js/modules/relay.js)
+    // v3.4.0: ?game=relay → 🎲 무한 릴레이 (v3.7.0: 🔋 배터리 게이지 · js/modules/relay.js)
     if (gameParam === 'relay') {
       if (window.QKRelay && typeof window.QKRelay.tryBoot === 'function') return window.QKRelay.tryBoot();
       return false;
