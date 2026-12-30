@@ -353,6 +353,10 @@ function rcFmtClock(ms) {
   const s = Math.max(0, Math.ceil(ms / 1000));
   return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
 }
+/* v3.8.0: 140px 고정 아바타가 위·아래 가장자리에서 잘리지 않도록 레인 분산을 안쪽 14~86% 로 */
+function rcLaneTop(index, count) {
+  return 14 + runLaneTop(index, count) * 0.72;
+}
 function rcRunnerLayout(n) {
   // v3.1.0: 레인 분산((idx+0.5)/count) — 레인 간격에 맞춰 아바타 크기를 자동 조절해요
   // v3.7.0: 아바타 ×1.32(기존 ×1.1 에서 +20% · chase-v19.js RUN_AVATAR_SCALE · runAvatarSize) — 레인과 겹치지 않게 fitCap 상한 유지
@@ -361,7 +365,8 @@ function rcRunnerLayout(n) {
   const trackH = Math.max(300, Math.min(820, vh - 84 - 70)) * 0.72; // .rc-track 높이(72%) 어림값
   const laneH = trackH / count;
   const avMax = count > 30 ? 72 : (count > 20 ? 88 : (count > 12 ? 104 : 120));
-  const avSize = (typeof runAvatarSize === 'function') ? runAvatarSize(laneH, avMax) : clamp(Math.round(Math.min(laneH - 22, avMax) * 1.32), 30, 169);
+  /* v3.8.0: 140px 고정 — fitCap 축소 해제(인원이 많아 겹쳐도 와글와글 그대로 140px) */
+  const avSize = (typeof runAvatarSize === 'function') ? runAvatarSize(laneH, avMax) : 140;
   return { laneH: laneH, avSize: avSize, count: count };
 }
 function rcRunnersHTML(room, rows) {
@@ -376,7 +381,7 @@ function rcRunnersHTML(room, rows) {
     const p = byId[pid] || { id: pid, name: '친구', pos: 0, avatar: null };
     const pos = clamp(Number(p.pos) || 0, 0, 100);
     const rawPos = (p.rawPos != null && isFinite(Number(p.rawPos))) ? Number(p.rawPos) : pos; // v3.6.0: 원거리(100% 캡 없음)로 카메라·거리 계산
-    const top = runLaneTop(i, n);
+    const top = rcLaneTop(i, n);
     const x = runScreenX(rawPos, leaderPos); // v3.1.0: 1등 기준 카메라(77%) + 왼쪽 경계 클램핑
     const behind = runDistanceM(rawPos, leaderPos);
     // v2.4.1: 달리기 모션 — 학생마다 박자가 다르게 (pid 해시로 animation-delay·duration)
@@ -386,6 +391,7 @@ function rcRunnersHTML(room, rows) {
     const dur = (0.46 + (hv % 9) * 0.02).toFixed(2);
     return '<div class="rc-runner' + (p.finished ? ' finished' : '') + '" data-rc-pid="' + esc(pid) + '" data-rc-pos="' + Math.round(pos) + '" data-rc-raw="' + rawPos + '" data-rc-lane="' + i + '" style="left:' + x.toFixed(2) + '%;top:' + top.toFixed(1) + '%;--rc-av:' + L.avSize + 'px;--rc-delay:' + delay + 's;--rc-dur:' + dur + 's">' +
       '<span class="rc-name">' + esc(p.name || '친구') + (p.finished ? ' 🏁' : '') + '</span>' +
+      '<span class="rc-name-pop" aria-hidden="true">' + esc(p.name || '친구') + '</span>' +
       '<span class="rc-av">' + avatarBadgeHTML(p.avatar, p.avatar ? '' : p.name, L.avSize) + '</span>' +
       '<span class="rc-behind"' + (behind > 0 ? '' : ' hidden') + '>' + behind + 'm</span>' +
       '</div>';
@@ -427,6 +433,22 @@ function teacherRaceBoardInnerHTML(room) {
     '</div>' +
     '</div>';
 }
+/* v3.8.0: 정답으로 pos가 증가한 순간 3초 스포트라이트 — z-index 최상단 · +30%(140→182px) · 큰 이름표.
+   가로 위치(left)는 자기 점수(pos) 기준 runScreenX 그대로만 부드럽게 이동하고, 1등 자리로 점프시키지 않아요. */
+const RC_SPOT_MS = 3000;
+function rcSpotlightRunner(el, name) {
+  if (!el) return;
+  if (el._rcSpotTimer) clearTimeout(el._rcSpotTimer);
+  el.classList.add('is-spot');
+  el.dataset.rcSpot = '1';
+  const pop = el.querySelector('.rc-name-pop');
+  if (pop) pop.textContent = (name || '친구') + ' ✨';
+  el._rcSpotTimer = setTimeout(function () {
+    el._rcSpotTimer = null;
+    el.classList.remove('is-spot');
+    delete el.dataset.rcSpot;
+  }, RC_SPOT_MS);
+}
 function renderTeacherRace(room) {
   const root = $('#teacher-root');
   if (!root) return;
@@ -461,8 +483,9 @@ function patchTeacherRace(room) {
         const p = byId[pid] || { id: pid, name: '친구', pos: 0, avatar: null };
         const pos = clamp(Number(p.pos) || 0, 0, 100);
         const rawPos = (p.rawPos != null && isFinite(Number(p.rawPos))) ? Number(p.rawPos) : pos;
+        const prevPos = (el.dataset.rcPos != null && el.dataset.rcPos !== '') ? Number(el.dataset.rcPos) : Math.round(pos);
         el.style.left = runScreenX(rawPos, leaderPos).toFixed(2) + '%';
-        el.style.top = runLaneTop(i, ids.length).toFixed(1) + '%';
+        el.style.top = rcLaneTop(i, ids.length).toFixed(1) + '%';
         el.style.setProperty('--rc-av', L.avSize + 'px');
         el.dataset.rcPos = String(Math.round(pos));
         el.dataset.rcRaw = String(rawPos);
@@ -471,6 +494,8 @@ function patchTeacherRace(room) {
         if (beh) { const m = runDistanceM(rawPos, leaderPos); beh.hidden = !(m > 0); beh.textContent = m + 'm'; }
         const nm = el.querySelector('.rc-name');
         if (nm) nm.textContent = (p.name || '친구') + (p.finished ? ' 🏁' : '');
+        /* v3.8.0: 정답으로 pos가 증가한 순간 3초 스포트라이트 */
+        if (Math.round(pos) > prevPos) rcSpotlightRunner(el, p.name || '친구');
       });
     }
   }

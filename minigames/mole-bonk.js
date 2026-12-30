@@ -44,7 +44,7 @@ var CSS_TEXT=`.mlb,.mlb *,.mlb *::before,.mlb *::after{box-sizing:border-box}
 .mlb-hole{position:relative;aspect-ratio:1/1;min-width:64px;min-height:64px;padding:0;border:0;border-radius:18px;background:transparent;cursor:pointer;font:inherit;overflow:visible;-webkit-tap-highlight-color:transparent;transition:transform 80ms ease-out}
 .mlb-hole:active{transform:scale(.96)}
 .mlb-pit{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
-.mlb-clip{position:absolute;left:18%;right:18%;top:2%;bottom:30%;overflow:hidden;z-index:2;pointer-events:none}
+.mlb-clip{position:absolute;left:12%;right:12%;top:-32%;bottom:30%;overflow:hidden;z-index:2;pointer-events:none} /* v3.8.0: scale(1.3) 두더지 머리띠·머리 위까지 100% 보이게 위쪽 클리핑 확장 */
 .mlb-mole{position:absolute;left:0;right:0;bottom:0;height:100%;transform:translateY(128%);transition:transform 150ms cubic-bezier(.2,1.25,.4,1);z-index:2;will-change:transform}
 .mlb-mole.mlb-up{transform:translateY(0)}
 .mlb-mole.mlb-down{transform:translateY(128%);transition:transform 150ms ease-in}

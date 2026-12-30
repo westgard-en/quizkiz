@@ -27,6 +27,9 @@
     'rps-flash': '__qkRpsFlashLast',
     /* v3.6.0: ID-014 ~ ID-021 신규 8종 */
     'pipe-turn': '__qkPipeTurnLast', 'wood-chop': '__qkWoodChopLast', 'mole-bonk': '__qkMoleBonkLast', 'color-mix': '__qkColorMixLast', 'cake-pin': '__qkCakePinLast',
+    /* v3.8.0: ID-022 ~ ID-029 신규 8종 */
+    'noodle-cut': '__qkNoodleCutLast', 'egg-flip': '__qkEggFlipLast', 'bubble-pop': '__qkBubblePopLast', 'ice-curl': '__qkIceCurlLast',
+    'croc-tooth': '__qkCrocToothLast', 'fly-swat': '__qkFlySwatLast', 'soap-bubble': '__qkSoapBubbleLast', 'paper-toss': '__qkPaperTossLast',
   };
   function overlay(html) {
     const el = document.createElement('div');

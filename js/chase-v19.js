@@ -108,15 +108,11 @@ const CHASE_COIN_MAX_BOOST = 6;   // (옛 계산식) 미니게임 1회 최대 +6
 const CHASE_LASER_BOOST_PER = 1.5; // (옛 계산식) 레이저 회피/피격 1회 ±1.5%
 const CHASE_AWARD_MIN_ANSWERED = 5; // 정확도 왕 최소 5문제 이상 풀이 조건
 
-/* ── v3.2.0: 퀴즈런 트랙 아바타 크기 1.1배(+10%) → v3.7.0: ×1.2 더(+20% · 누적 ×1.32) ── */
-const RUN_AVATAR_SCALE = 1.32; // v3.7.0: +20% — 레인 간격 안에서 겹치지 않게 fitCap(이웃 레인 최소 8px 간격)이 상한을 지켜요
+/* ── v3.8.0: 퀴즈런 트랙 아바타 크기 140px 고정 (v3.2.0 ×1.1 → v3.7.0 ×1.32 → v3.8.0 fitCap 축소 해제 · 와글와글 겹침 허용) ── */
+const RUN_AVATAR_SCALE = 1.32; // 옛 계산 호환용 상수 (이제 크기 계산에 쓰지 않아요)
+const RUN_AVATAR_PX = 140;     // v3.8.0: 캐릭터 크기 140px 고정 — 인원수·레인 간격과 상관없이 늘 140px
 function runAvatarSize(laneH, avMax) {
-  const lane = Math.max(1, Number(laneH) || 1);
-  const cap = Number(avMax) || 120;
-  const base = clamp(Math.round(Math.min(lane - 22, cap)), 30, 128); // v3.1.0 계산 그대로
-  const scaled = Math.round(base * RUN_AVATAR_SCALE);
-  const fitCap = Math.max(22, Math.floor(lane - 8)); // 이웃 레인과 최소 8px 간격
-  return Math.min(scaled, fitCap);
+  return RUN_AVATAR_PX;
 }
 
 /* ── v3.1.0: 1등 기준 카메라 스크롤(무한 트랙) ──

@@ -91,6 +91,15 @@ const QK_SOLO_GLOBALS = {
   'mole-bonk': 'MoleBonkGame',
   'color-mix': 'ColorMixGame',
   'cake-pin': 'CakePinGame',
+  /* v3.8.0: ID-022 ~ ID-029 신규 8종 */
+  'noodle-cut': 'NoodleCutGame',
+  'egg-flip': 'EggFlipGame',
+  'bubble-pop': 'BubblePopGame',
+  'ice-curl': 'IceCurlGame',
+  'croc-tooth': 'CrocToothGame',
+  'fly-swat': 'FlySwatGame',
+  'soap-bubble': 'SoapBubbleGame',
+  'paper-toss': 'PaperTossGame',
 };
 function qkRoomTiming(meta, fallbackMs) {
   const startAt = Number(meta && meta.miniStartedAt) || Date.now();
@@ -174,6 +183,31 @@ function qkPayloadOfResult(gameId, result, key, at) {
   }
   if (gameId === 'cake-pin') {
     return Object.assign(base, { score: Math.round(Number(r.score) || 0), baseScore: Math.round(Number(r.baseScore) || 0), placements: Math.max(0, Math.round(Number(r.placements) || 0)), collisions: Math.max(0, Math.round(Number(r.collisions) || 0)), cakesCleared: Math.max(0, Math.round(Number(r.cakesCleared) || 0)), maxCombo: Math.max(0, Math.round(Number(r.maxCombo) || 0)), durationMs: Math.max(0, Math.round(Number(r.durationMs) || 10000)) });
+  }
+  /* v3.8.0: ID-022 ~ ID-029 신규 8종 — 각 게임 onFinish(score, stats) 실측 필드 그대로 */
+  if (gameId === 'noodle-cut') {
+    return Object.assign(base, { score: Math.round(Number(r.score) || 0), baseScore: Math.round(Number(r.baseScore) || 0), cuts: Math.max(0, Math.round(Number(r.cuts) || 0)), perfect: Math.max(0, Math.round(Number(r.perfect) || 0)), good: Math.max(0, Math.round(Number(r.good) || 0)), misses: Math.max(0, Math.round(Number(r.misses) || 0)), maxCombo: Math.max(0, Math.round(Number(r.maxCombo) || 0)), durationMs: Math.max(0, Math.round(Number(r.durationMs) || 10000)) });
+  }
+  if (gameId === 'egg-flip') {
+    return Object.assign(base, { score: Math.round(Number(r.score) || 0), baseScore: Math.round(Number(r.baseScore) || 0), attempts: Math.max(0, Math.round(Number(r.attempts) || 0)), flips: Math.max(0, Math.round(Number(r.flips) || 0)), perfect: Math.max(0, Math.round(Number(r.perfect) || 0)), good: Math.max(0, Math.round(Number(r.good) || 0)), misses: Math.max(0, Math.round(Number(r.misses) || 0)), drops: Math.max(0, Math.round(Number(r.drops) || 0)), burns: Math.max(0, Math.round(Number(r.burns) || 0)), maxCombo: Math.max(0, Math.round(Number(r.maxCombo) || 0)), durationMs: Math.max(0, Math.round(Number(r.durationMs) || 10000)) });
+  }
+  if (gameId === 'bubble-pop') {
+    return Object.assign(base, { score: Math.round(Number(r.score) || 0), baseScore: Math.round(Number(r.baseScore) || 0), golden: Math.max(0, Math.round(Number(r.golden) || 0)), sheets: Math.max(0, Math.round(Number(r.sheets) || 0)), misses: Math.max(0, Math.round(Number(r.misses) || 0)), maxCombo: Math.max(0, Math.round(Number(r.maxCombo) || 0)), durationMs: Math.max(0, Math.round(Number(r.durationMs) || 10000)) });
+  }
+  if (gameId === 'ice-curl') {
+    return Object.assign(base, { score: Math.round(Number(r.score) || 0), baseScore: Math.round(Number(r.baseScore) || 0), shots: Math.max(0, Math.round(Number(r.shots) || 0)), center: Math.max(0, Math.round(Number(r.center) || 0)), middle: Math.max(0, Math.round(Number(r.middle) || 0)), outer: Math.max(0, Math.round(Number(r.outer) || 0)), misses: Math.max(0, Math.round(Number(r.misses) || 0)), maxCombo: Math.max(0, Math.round(Number(r.maxCombo) || 0)), durationMs: Math.max(0, Math.round(Number(r.durationMs) || 10000)) });
+  }
+  if (gameId === 'croc-tooth') {
+    return Object.assign(base, { score: Math.round(Number(r.score) || 0), baseScore: Math.round(Number(r.baseScore) || 0), pulled: Math.max(0, Math.round(Number(r.pulled) || 0)), clearedRounds: Math.max(0, Math.round(Number(r.clearedRounds) || 0)), mistakes: Math.max(0, Math.round(Number(r.mistakes) || 0)), rounds: Math.max(0, Math.round(Number(r.rounds) || 0)), maxCombo: Math.max(0, Math.round(Number(r.maxCombo) || 0)), durationMs: Math.max(0, Math.round(Number(r.durationMs) || 10000)) });
+  }
+  if (gameId === 'fly-swat') {
+    return Object.assign(base, { score: Math.round(Number(r.score) || 0), baseScore: Math.round(Number(r.baseScore) || 0), hits: Math.max(0, Math.round(Number(r.hits) || 0)), misses: Math.max(0, Math.round(Number(r.misses) || 0)), maxCombo: Math.max(0, Math.round(Number(r.maxCombo) || 0)), durationMs: Math.max(0, Math.round(Number(r.durationMs) || 10000)) });
+  }
+  if (gameId === 'soap-bubble') {
+    return Object.assign(base, { score: Math.round(Number(r.score) || 0), baseScore: Math.round(Number(r.baseScore) || 0), stars: Math.max(0, Math.round(Number(r.stars) || 0)), starsMissed: Math.max(0, Math.round(Number(r.starsMissed) || 0)), pops: Math.max(0, Math.round(Number(r.pops) || 0)), maxStreakMs: Math.max(0, Math.round(Number(r.maxStreakMs) || 0)), streakMs: Math.max(0, Math.round(Number(r.streakMs) || 0)), survivalMs: Math.max(0, Math.round(Number(r.survivalMs) || 0)), durationMs: Math.max(0, Math.round(Number(r.durationMs) || 10000)) });
+  }
+  if (gameId === 'paper-toss') {
+    return Object.assign(base, { score: Math.round(Number(r.score) || 0), baseScore: Math.round(Number(r.baseScore) || 0), clean: Math.max(0, Math.round(Number(r.clean) || 0)), bank: Math.max(0, Math.round(Number(r.bank) || 0)), misses: Math.max(0, Math.round(Number(r.misses) || 0)), shots: Math.max(0, Math.round(Number(r.shots) || 0)), goals: Math.max(0, Math.round(Number(r.goals) || 0)), maxCombo: Math.max(0, Math.round(Number(r.maxCombo) || 0)), durationMs: Math.max(0, Math.round(Number(r.durationMs) || 10000)) });
   }
   return Object.assign(base, r);
 }
@@ -308,10 +342,6 @@ function qkRenderRoomDone(gameId, room, key, payload) {
     emoji = (cm != null && cm <= 5) ? '🌟' : ((cm != null && cm <= 12) ? '📏' : '🥺');
     title = (cm != null ? ('최고 ' + cm.toFixed(1) + 'cm! · ') : '아쉬워요! · ') + Math.round(Number(p.score) || 0) + '점';
     detail = '잡은 횟수 ' + Math.max(0, Math.round(Number(p.catches) || 0)) + '번 · 부스터 <b>+' + pct + '% (+' + bm + 'm)</b> ' + (pct > 0 ? '적립!' : '— 다음엔 더 잘할 수 있어요!');
-    const sc = Math.max(0, Math.round(Number(p.score) || 0));
-    emoji = tierIdx >= 2 ? '🌟' : (tierIdx >= 1 ? '🐻' : '🥺');
-    title = caught + '마리! · ' + sc + '점';
-    detail = (p.pebbles ? ('돌멩이 ' + p.pebbles + '번 · ') : '') + (p.bestStreak ? ('최고 ' + p.bestStreak + '콤보 · ') : '') + '부스터 <b>+' + pct + '% (+' + bm + 'm)</b> ' + (pct > 0 ? '적립!' : '— 다음엔 더 잘할 수 있어요!');
   } else if (gameId === 'balloon-order') {
     const popped = Math.max(0, Math.round(Number(p.popped) || 0));
     emoji = popped >= 12 ? '🌟' : (popped >= 7 ? '🎈' : '🥺');
@@ -364,9 +394,6 @@ function qkRenderRoomDone(gameId, room, key, payload) {
     emoji = chopped >= 11 ? '🌟' : (chopped >= 6 ? '🪵' : '🥺');
     title = chopped + '개 자름! · ' + Math.round(Number(p.score) || 0) + '점';
     detail = (p.errors ? ('오답 ' + p.errors + '번 · ') : '') + '부스터 <b>+' + pct + '% (+' + bm + 'm)</b> ' + (pct > 0 ? '적립!' : '— 다음엔 더 잘할 수 있어요!');
-    emoji = correct >= 5 ? '🌟' : (correct >= 3 ? '⚖️' : '🥺');
-    title = correct + '문제! · ' + Math.round(Number(p.score) || 0) + '점';
-    detail = (p.maxCombo ? ('최고 ' + p.maxCombo + '콤보 · ') : '') + '부스터 <b>+' + pct + '% (+' + bm + 'm)</b> ' + (pct > 0 ? '적립!' : '— 다음엔 더 잘할 수 있어요!');
   } else if (gameId === 'mole-bonk') {
     const bonks = Math.max(0, Math.round(Number(p.bonks) || 0));
     emoji = bonks >= 8 ? '🌟' : (bonks >= 5 ? '🐹' : '🥺');
@@ -377,17 +404,51 @@ function qkRenderRoomDone(gameId, room, key, payload) {
     emoji = correct >= 5 ? '🌟' : (correct >= 3 ? '🎨' : '🥺');
     title = correct + '문제! · ' + Math.round(Number(p.score) || 0) + '점';
     detail = (p.maxCombo ? ('최고 ' + p.maxCombo + '콤보 · ') : '') + '부스터 <b>+' + pct + '% (+' + bm + 'm)</b> ' + (pct > 0 ? '적립!' : '— 다음엔 더 잘할 수 있어요!');
-    emoji = correct >= 4 ? '🌟' : (correct >= 2 ? '🕰️' : '🥺');
-    title = correct + '문제! · ' + Math.round(Number(p.score) || 0) + '점';
-    detail = (p.maxCombo ? ('최고 ' + p.maxCombo + '콤보 · ') : '') + '부스터 <b>+' + pct + '% (+' + bm + 'm)</b> ' + (pct > 0 ? '적립!' : '— 다음엔 더 잘할 수 있어요!');
-    emoji = hits >= 12 ? '🌟' : (hits >= 7 ? '🎹' : '🥺');
-    title = hits + '번 성공! · ' + Math.round(Number(p.score) || 0) + '점';
-    detail = 'PERFECT ' + Math.max(0, Math.round(Number(p.perfect) || 0)) + ' · GOOD ' + Math.max(0, Math.round(Number(p.good) || 0)) + ' · 부스터 <b>+' + pct + '% (+' + bm + 'm)</b> ' + (pct > 0 ? '적립!' : '— 다음엔 더 잘할 수 있어요!');
   } else if (gameId === 'cake-pin') {
     const placements = Math.max(0, Math.round(Number(p.placements) || 0));
     emoji = placements >= 6 ? '🌟' : (placements >= 3 ? '🎂' : '🥺');
     title = placements + '번 꽂기! · ' + Math.round(Number(p.score) || 0) + '점';
     detail = (p.cakesCleared ? ('케이크 ' + p.cakesCleared + '개 완성 · ') : '') + '부스터 <b>+' + pct + '% (+' + bm + 'm)</b> ' + (pct > 0 ? '적립!' : '— 다음엔 더 잘할 수 있어요!');
+  } else if (gameId === 'noodle-cut') {
+    const cuts = Math.max(0, Math.round(Number(p.cuts) || 0));
+    emoji = cuts >= 6 ? '🌟' : (cuts >= 3 ? '🍜' : '🥺');
+    title = cuts + '컷! · ' + Math.round(Number(p.score) || 0) + '점';
+    detail = 'PERFECT ' + Math.max(0, Math.round(Number(p.perfect) || 0)) + ' · GOOD ' + Math.max(0, Math.round(Number(p.good) || 0)) + ' · 부스터 <b>+' + pct + '% (+' + bm + 'm)</b> ' + (pct > 0 ? '적립!' : '— 다음엔 더 잘할 수 있어요!');
+  } else if (gameId === 'egg-flip') {
+    const baseScore = Math.max(0, Math.round(Number(p.baseScore) || 0));
+    emoji = baseScore >= 15 ? '🌟' : (baseScore >= 8 ? '🍳' : '🥺');
+    title = baseScore + '점! · ' + Math.round(Number(p.score) || 0) + '점';
+    detail = 'PERFECT ' + Math.max(0, Math.round(Number(p.perfect) || 0)) + ' · GOOD ' + Math.max(0, Math.round(Number(p.good) || 0)) + ' · 부스터 <b>+' + pct + '% (+' + bm + 'm)</b> ' + (pct > 0 ? '적립!' : '— 다음엔 더 잘할 수 있어요!');
+  } else if (gameId === 'bubble-pop') {
+    const golden = Math.max(0, Math.round(Number(p.golden) || 0));
+    emoji = golden >= 10 ? '🌟' : (golden >= 5 ? '🫧' : '🥺');
+    title = golden + '개! · ' + Math.round(Number(p.score) || 0) + '점';
+    detail = '시트 ' + Math.max(0, Math.round(Number(p.sheets) || 0)) + '판 · 부스터 <b>+' + pct + '% (+' + bm + 'm)</b> ' + (pct > 0 ? '적립!' : '— 다음엔 더 잘할 수 있어요!');
+  } else if (gameId === 'ice-curl') {
+    const baseScore = Math.max(0, Math.round(Number(p.baseScore) || 0));
+    emoji = baseScore >= 12 ? '🌟' : (baseScore >= 6 ? '🧊' : '🥺');
+    title = baseScore + '점! · ' + Math.round(Number(p.score) || 0) + '점';
+    detail = '정중앙 ' + Math.max(0, Math.round(Number(p.center) || 0)) + '번 · 부스터 <b>+' + pct + '% (+' + bm + 'm)</b> ' + (pct > 0 ? '적립!' : '— 다음엔 더 잘할 수 있어요!');
+  } else if (gameId === 'croc-tooth') {
+    const baseScore = Math.max(0, Math.round(Number(p.baseScore) || 0));
+    emoji = baseScore >= 24 ? '🌟' : (baseScore >= 12 ? '🦷' : '🥺');
+    title = Math.max(0, Math.round(Number(p.pulled) || 0)) + '개 뽑기! · ' + Math.round(Number(p.score) || 0) + '점';
+    detail = '판 클리어 ' + Math.max(0, Math.round(Number(p.clearedRounds) || 0)) + ' · 실수 ' + Math.max(0, Math.round(Number(p.mistakes) || 0)) + ' · 부스터 <b>+' + pct + '% (+' + bm + 'm)</b> ' + (pct > 0 ? '적립!' : '— 다음엔 더 잘할 수 있어요!');
+  } else if (gameId === 'fly-swat') {
+    const hits = Math.max(0, Math.round(Number(p.hits) || 0));
+    emoji = hits >= 12 ? '🌟' : (hits >= 7 ? '🐝' : '🥺');
+    title = hits + '마리! · ' + Math.round(Number(p.score) || 0) + '점';
+    detail = (p.misses ? ('헛방 ' + p.misses + '번 · ') : '') + '부스터 <b>+' + pct + '% (+' + bm + 'm)</b> ' + (pct > 0 ? '적립!' : '— 다음엔 더 잘할 수 있어요!');
+  } else if (gameId === 'soap-bubble') {
+    const baseScore = Math.max(0, Math.round(Number(p.baseScore) || 0));
+    emoji = baseScore >= 55 ? '🌟' : (baseScore >= 40 ? '🌬️' : '🥺');
+    title = baseScore + '점! · ' + Math.round(Number(p.score) || 0) + '점';
+    detail = '별 ' + Math.max(0, Math.round(Number(p.stars) || 0)) + '개 · 부스터 <b>+' + pct + '% (+' + bm + 'm)</b> ' + (pct > 0 ? '적립!' : '— 다음엔 더 잘할 수 있어요!');
+  } else if (gameId === 'paper-toss') {
+    const baseScore = Math.max(0, Math.round(Number(p.baseScore) || 0));
+    emoji = baseScore >= 15 ? '🌟' : (baseScore >= 9 ? '🗑️' : '🥺');
+    title = baseScore + '점! · ' + Math.round(Number(p.score) || 0) + '점';
+    detail = '클린 ' + Math.max(0, Math.round(Number(p.clean) || 0)) + ' · 골인 ' + Math.max(0, Math.round(Number(p.goals) || 0)) + ' · 부스터 <b>+' + pct + '% (+' + bm + 'm)</b> ' + (pct > 0 ? '적립!' : '— 다음엔 더 잘할 수 있어요!');
   }
   root.innerHTML = miniShellHTML(room || S.room || {}, g.miniKind,
     '<div class="mini-done qk-room-done" id="qk-room-done" data-mini-game="' + esc(gameId) + '" data-tier="' + tierIdx + '" data-boost="' + pct + '" data-lines="' + (p.lines != null ? p.lines : '') + '" data-score="' + (p.score != null ? p.score : '') + '">' +
@@ -785,6 +846,143 @@ const QK_GAMES = [
     startSolo: function (container, opts) {
       if (typeof window === 'undefined' || !window.CakePinGame || typeof window.CakePinGame.start !== 'function') return null;
       return window.CakePinGame.start(container, opts);
+    },
+  },
+  /* ── v3.8.0: ID-022 ~ ID-029 신규 미니게임 8종 (호닝님·피클 니니 제출 원문 · minigames/*.js · 2글자 keyPrefix) ── */
+  {
+    id: 'noodle-cut', emoji: '🍜', name: '면발 쭉! 젓가락 컷', sub: '눈금선을 지나는 순간 톡! 끊어요!',
+    miniKind: 'noodle-cut', scoreKind: 'boost', keyPrefix: 'nc', mode: 0,
+    quizrunMs: 10000, soloMs: 10000, soloTimes: [10, 30, 60],
+    boostDesc: '성공 컷 6개↑ +6% · 3~5개 +3% · 2개↓ +0% (30초 18/9 · 60초 36/18)',
+    boostTier: function (r) {
+      const t = qkCountBoostTier(r, 'cuts', 6, 3);
+      if (t >= 0) return t;
+      const ti = (r && r.tierIndex != null) ? r.tierIndex : (r && r.coins);
+      return qkClampTier(ti);
+    },
+    startRoom: function (room, meta, q, qIndex, key, opts) { return qkStartContainerRoomGame('noodle-cut', room, meta, q, qIndex, key, opts); },
+    startSolo: function (container, opts) {
+      if (typeof window === 'undefined' || !window.NoodleCutGame || typeof window.NoodleCutGame.start !== 'function') return null;
+      return window.NoodleCutGame.start(container, opts);
+    },
+  },
+  {
+    id: 'egg-flip', emoji: '🍳', name: '계란 후라이 뒤집기!', sub: '익힘 링이 알맞을 때 뒤집어요!',
+    miniKind: 'egg-flip', scoreKind: 'boost', keyPrefix: 'ef', mode: 0,
+    quizrunMs: 10000, soloMs: 10000, soloTimes: [10, 30, 60],
+    boostDesc: '15점↑ +6% · 8~14점 +3% · 7점↓ +0% (30초 45/24 · 60초 90/48)',
+    boostTier: function (r) {
+      const t = qkCountBoostTier(r, 'baseScore', 15, 8);
+      if (t >= 0) return t;
+      const ti = (r && r.tierIndex != null) ? r.tierIndex : (r && r.coins);
+      return qkClampTier(ti);
+    },
+    startRoom: function (room, meta, q, qIndex, key, opts) { return qkStartContainerRoomGame('egg-flip', room, meta, q, qIndex, key, opts); },
+    startSolo: function (container, opts) {
+      if (typeof window === 'undefined' || !window.EggFlipGame || typeof window.EggFlipGame.start !== 'function') return null;
+      return window.EggFlipGame.start(container, opts);
+    },
+  },
+  {
+    id: 'bubble-pop', emoji: '🫧', name: '버블랩 톡톡!', sub: '금빛 버블만 골라 톡톡!',
+    miniKind: 'bubble-pop', scoreKind: 'boost', keyPrefix: 'bp', mode: 0,
+    quizrunMs: 10000, soloMs: 10000, soloTimes: [10, 30, 60],
+    boostDesc: '20점↑ +6% · 10~19점 +3% · 9점↓ +0% (30초 60/30 · 60초 120/60)',
+    boostTier: function (r) {
+      const t = qkCountBoostTier(r, 'baseScore', 20, 10);
+      if (t >= 0) return t;
+      const ti = (r && r.tierIndex != null) ? r.tierIndex : (r && r.coins);
+      return qkClampTier(ti);
+    },
+    startRoom: function (room, meta, q, qIndex, key, opts) { return qkStartContainerRoomGame('bubble-pop', room, meta, q, qIndex, key, opts); },
+    startSolo: function (container, opts) {
+      if (typeof window === 'undefined' || !window.BubblePopGame || typeof window.BubblePopGame.start !== 'function') return null;
+      return window.BubblePopGame.start(container, opts);
+    },
+  },
+  {
+    id: 'ice-curl', emoji: '🧊', name: '얼음 썰매 멈추기!', sub: '힘을 맞춰 빙판 위 딱 멈춰요!',
+    miniKind: 'ice-curl', scoreKind: 'boost', keyPrefix: 'ic', mode: 0,
+    quizrunMs: 10000, soloMs: 10000, soloTimes: [10, 30, 60],
+    boostDesc: '12점↑ +6% · 6~11점 +3% · 5점↓ +0% (30초 36/18 · 60초 72/36)',
+    boostTier: function (r) {
+      const t = qkCountBoostTier(r, 'baseScore', 12, 6);
+      if (t >= 0) return t;
+      const ti = (r && r.tierIndex != null) ? r.tierIndex : (r && r.coins);
+      return qkClampTier(ti);
+    },
+    startRoom: function (room, meta, q, qIndex, key, opts) { return qkStartContainerRoomGame('ice-curl', room, meta, q, qIndex, key, opts); },
+    startSolo: function (container, opts) {
+      if (typeof window === 'undefined' || !window.IceCurlGame || typeof window.IceCurlGame.start !== 'function') return null;
+      return window.IceCurlGame.start(container, opts);
+    },
+  },
+  {
+    id: 'croc-tooth', emoji: '🦷', name: '악어 이빨 쏙!', sub: '썩은 이는 피하고 멀쩡한 이만 쏙!',
+    miniKind: 'croc-tooth', scoreKind: 'boost', keyPrefix: 'ct', mode: 0,
+    quizrunMs: 10000, soloMs: 10000, soloTimes: [10, 30, 60],
+    boostDesc: '24점↑ +6% · 12~23점 +3% · 11점↓ +0% (30초 72/36 · 60초 144/72)',
+    boostTier: function (r) {
+      const t = qkCountBoostTier(r, 'baseScore', 24, 12);
+      if (t >= 0) return t;
+      const ti = (r && r.tierIndex != null) ? r.tierIndex : (r && r.coins);
+      return qkClampTier(ti);
+    },
+    startRoom: function (room, meta, q, qIndex, key, opts) { return qkStartContainerRoomGame('croc-tooth', room, meta, q, qIndex, key, opts); },
+    startSolo: function (container, opts) {
+      if (typeof window === 'undefined' || !window.CrocToothGame || typeof window.CrocToothGame.start !== 'function') return null;
+      return window.CrocToothGame.start(container, opts);
+    },
+  },
+  {
+    id: 'fly-swat', emoji: '🐝', name: '벌레 톡! 파리채', sub: '날아다니는 벌레를 짝! 잡아요!',
+    miniKind: 'fly-swat', scoreKind: 'boost', keyPrefix: 'fs', mode: 0,
+    quizrunMs: 10000, soloMs: 10000, soloTimes: [10, 30, 60],
+    boostDesc: '벌레 12마리↑ +6% · 7~11마리 +3% · 6마리↓ +0% (30초 36/21 · 60초 72/42)',
+    boostTier: function (r) {
+      const t = qkCountBoostTier(r, 'hits', 12, 7);
+      if (t >= 0) return t;
+      const ti = (r && r.tierIndex != null) ? r.tierIndex : (r && r.coins);
+      return qkClampTier(ti);
+    },
+    startRoom: function (room, meta, q, qIndex, key, opts) { return qkStartContainerRoomGame('fly-swat', room, meta, q, qIndex, key, opts); },
+    startSolo: function (container, opts) {
+      if (typeof window === 'undefined' || !window.FlySwatGame || typeof window.FlySwatGame.start !== 'function') return null;
+      return window.FlySwatGame.start(container, opts);
+    },
+  },
+  {
+    id: 'soap-bubble', emoji: '🌬️', name: '비눗방울 불어 지키기!', sub: '바람으로 방울을 띄워 가시를 피해요!',
+    miniKind: 'soap-bubble', scoreKind: 'boost', keyPrefix: 'sb', mode: 0,
+    quizrunMs: 10000, soloMs: 10000, soloTimes: [10, 30, 60],
+    boostDesc: '55점↑ +6% · 40~54점 +3% · 39점↓ +0% (30초 165/120 · 60초 330/240)',
+    boostTier: function (r) {
+      const t = qkCountBoostTier(r, 'baseScore', 55, 40);
+      if (t >= 0) return t;
+      const ti = (r && r.tierIndex != null) ? r.tierIndex : (r && r.coins);
+      return qkClampTier(ti);
+    },
+    startRoom: function (room, meta, q, qIndex, key, opts) { return qkStartContainerRoomGame('soap-bubble', room, meta, q, qIndex, key, opts); },
+    startSolo: function (container, opts) {
+      if (typeof window === 'undefined' || !window.SoapBubbleGame || typeof window.SoapBubbleGame.start !== 'function') return null;
+      return window.SoapBubbleGame.start(container, opts);
+    },
+  },
+  {
+    id: 'paper-toss', emoji: '🗑️', name: '교실 휴지통 골인!', sub: '힘을 맞춰 휴지 뭉치를 슛!',
+    miniKind: 'paper-toss', scoreKind: 'boost', keyPrefix: 'pt', mode: 0,
+    quizrunMs: 10000, soloMs: 10000, soloTimes: [10, 30, 60],
+    boostDesc: '15점↑ +6% · 9~14점 +3% · 8점↓ +0% (30초 45/27 · 60초 90/54)',
+    boostTier: function (r) {
+      const t = qkCountBoostTier(r, 'baseScore', 15, 9);
+      if (t >= 0) return t;
+      const ti = (r && r.tierIndex != null) ? r.tierIndex : (r && r.coins);
+      return qkClampTier(ti);
+    },
+    startRoom: function (room, meta, q, qIndex, key, opts) { return qkStartContainerRoomGame('paper-toss', room, meta, q, qIndex, key, opts); },
+    startSolo: function (container, opts) {
+      if (typeof window === 'undefined' || !window.PaperTossGame || typeof window.PaperTossGame.start !== 'function') return null;
+      return window.PaperTossGame.start(container, opts);
     },
   },
 ];

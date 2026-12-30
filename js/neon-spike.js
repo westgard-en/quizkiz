@@ -423,12 +423,11 @@ function dsFrog(ctx, g, cx, cy, size, t) {
   const th = desertTheme(g);
   const s = size;
   const sx = g.scaleX || 1, sy = g.scaleY || 1;
-  /* 공중에서는 회전 대신 상승/하강 기울기 — 착지하면 반듯하게 */
-  let tilt = 0;
-  if (!g.onGround) tilt = Math.max(-0.16, Math.min(0.2, (Number(g.vy) || 0) / (s * 26)));
+  /* v3.8.0: 공중에서는 기존 「가시를 피해서」 방식의 g.rot 텀블링 회전 — 착지하면 spike-runner 가 가장 가까운 2π로 스냅해 정자세 */
+  const rot = Number(g.rot) || 0;
   ctx.save();
   ctx.translate(cx, cy);
-  ctx.rotate(tilt);
+  ctx.rotate(rot);
   ctx.scale(sx, sy);
 
   const bw = s * 0.92, bh = s * 0.78;       // 몸통(둥근 네모) 크기

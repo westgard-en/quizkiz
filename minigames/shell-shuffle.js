@@ -13,7 +13,7 @@
  *   · 이동 종료 0.2초 후 "어디에 있을까?" + 선택 활성 · 정답=+100+콤보+별 팝업 300ms → 다음 라운드
  *   · 오답=빈 등껍질 공개+진짜 위치 별·"여기!" 라벨 0.45초 + 실수+1 + 콤보 0 → 다음 라운드
  *   · 등껍질 수: 라운드 1~3은 3개, 라운드 4(3판 완료 후)부터 4개 · 3개·4개용 고정 좌표 세트 각 6패턴(좌표 %)
- * · 조작: 등껍질 탭/클릭 + PC 키보드 1/2/3/4(등껍질 번호, 시작 시 무대 왼쪽부터) · 공개·이동·오답 공개 중 입력 잠금
+ * · 조작: 등껍질 탭/클릭 + PC 키보드 1/2/3/4(시작 시 무대 왼쪽부터 · v3.8.0: 등껍질 위 1·2·3·4 시각 번호 표시 삭제, 키보드 입력은 유지) · 공개·이동·오답 공개 중 입력 잠금
  *   · 라운드당 1회 판정 · e.repeat·입력 중 키 무시
  * · 부스터(10초 기준): 완료한 판 3판↑ +6% / 2판 +3% / 1판↓ +0% (30·60초는 기준값 ×3·×6)
  *   · 최종 score = round(baseScore×(1+boosterRate)), baseScore 0이면 0
@@ -195,8 +195,6 @@ var CSS_TEXT=`.ss-root,.ss-root *,.ss-root *::before,.ss-root *::after{box-sizin
 .ss-shell.ss-star.ss-open .ss-starsvg{opacity:1;transform:scale(1)}
 .ss-shell.ss-open .ss-body{transform:translateY(-55%) rotate(-6deg)}
 .ss-shell.ss-win .ss-body{filter:drop-shadow(0 0 14px #FFD76A) drop-shadow(0 4px 5px #7a5a3040)}
-.ss-num{position:absolute;left:50%;top:0;z-index:4;transform:translateX(-50%);min-width:30px;height:30px;padding:0 7px;border-radius:999px;background:#FFFDF4;border:2px solid #B98B5E;box-shadow:0 2px 0 #B98B5E;font-size:clamp(15px,2.2vh,19px);font-weight:900;color:#5B4630;line-height:26px;text-align:center;pointer-events:none}
-.ss-shell.ss-bad .ss-num{background:#FFE4D6;border-color:#E76F51;color:#B2472C;box-shadow:0 2px 0 #E76F51}
 .ss-herelabel{position:absolute;left:50%;bottom:-6px;z-index:5;transform:translate(-50%,4px) scale(.7);padding:2px 9px 3px;border-radius:999px;background:#E76F51;border:2px solid #fff;box-shadow:0 2px 0 #b2472c;font-size:clamp(12px,1.8vh,15px);font-weight:900;color:#fff;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .12s ease,transform .16s ease}
 .ss-shell.ss-show .ss-herelabel{opacity:1;transform:translate(-50%,0) scale(1)}
 .ss-fx{position:absolute;inset:0;z-index:6;pointer-events:none;overflow:hidden;border-radius:22px}
@@ -342,7 +340,6 @@ btn.appendChild(under);
 var body=mk('span','ss-body');body.setAttribute('aria-hidden','true');
 body.appendChild(buildShellSvg());
 btn.appendChild(body);
-btn.appendChild(mk('span','ss-num',String(idx+1)));
 var here=mk('span','ss-herelabel','여기!');here.setAttribute('aria-hidden','true');
 btn.appendChild(here);
 return {idx:idx,el:btn,x:0,y:0,slot:idx,hasStar:false};
