@@ -35,7 +35,7 @@
   var ROCK_W = 0.65, SALMON_W = 0.95;           // 히트박스 폭 배율 (돌멩이 타이트 · 연어 손맛)
   var SILHOUETTE_TOP_FRAC = 0.009;              // bear-idle.webp 알파 실루엣 윗선 (2/220 px)
   var SILHOUETTE_HALF_FRAC = 0.357;             // 얼굴·상체 행(5~62%) 실루엣 반폭 중앙값 (/161px)
-  var BEAR_BOTTOM_PCT = 4;                     // 곰 하반신이 화면 아래로 가려지는 비율 (bottom: -10%)
+  var BEAR_BOTTOM_PCT = 4;                      // 곰 하반신이 화면 아래로 가려지는 비율 (CSS bottom: -4%)
   var VISIBLE_MAX_Y = 99;                       // 화면 밖(하단 가림)에서는 충돌 판정 안 함
   var HINT_FADE_MS = 1000;                      // 안내 문구 1초 뒤 페이드아웃
   var BOOST_PCT = [0, 3, 6];
