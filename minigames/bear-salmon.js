@@ -7,13 +7,18 @@
  *   · onFinish(score, stats)는 자연 종료 때 정확히 1회 (stop()/destroy() 는 0회)
  *   · stats = { caught, pebbles, misses, bestStreak, durationMs, score, boosterPct, tier }
  *
- * 규칙 (v3.3.2 — 옛 똥피하기를 전면 대체 · 우산·무지개·똥·아바타 없음)
- *   · 골판지·펠트 강둑 사이 파란 셀로판지 강물에서 폭신곰을 좌우로 이동 (모바일 드래그/터치 · PC ←/→ · 마우스 이동)
+ * 규칙 (v3.3.3 — 강 폭 확대·속도 일정·히트박스 정밀화)
+ *   · 파란 셀로판지 강물(water-tile 전체 배경)에서 폭신곰을 좌우로 이동 (모바일 드래그/터치 · PC ←/→ · 마우스 이동)
+ *     → 좌우 각 5%만 얇은 골판지·펠트 강둑(bank-edge.webp) · 물길이 화면 폭 약 90% (이동 8~92% · 등장 11~89%)
+ *   · 이동 속도: PC 키보드·모바일 터치/드래그/마우스 모두 같은 최대 SPEED = 95 %/s (지수 보간 없음 · 8→92% 횡단 ≈ 0.88초)
+ *   · 연어 : 돌멩이 = 50 : 50 (isRock = Math.random() < 0.5) · 10초 약 24~26개 (22~26개)
  *   · 내려오는 펠트 연어를 잡으면 +1점 · 종이 물방울 + 기쁨 모션 · 연어는 2컷 꼬리(a/b) 교차 + S자 사행 헤엄
  *   · 굴러오는 골판지 돌멩이에 부딪히면 -1점(최저 0점 바닥) + 0.35초 흔들림/어지럼 + 종이 먼지
+ *   · 곰 하반신은 화면 아래로(bottom: -4% → 허벅지 아래 다리만 가림 · 얼굴·팔·상체·배 보임) · 히트박스는 실제 얼굴·상체 알파 실루엣 실측 기준
+ *     (bear-idle.webp 161×220 알파: 윗선 0.9% · 얼굴·상체 행 5~62% 반폭 중앙값 0.357W) · 돌멩이 ×0.65 · 연어 ×0.95 · 화면 밖(y>99) 판정 없음
  *   · 부스터 3등급(시간 비례 스케일 · 10초 기준): 6점 이상 +6% · 3~5점 +3% · 2점 이하 +0%
  *     → 30초는 18점↑ +6% / 9~17점 +3% · 60초는 36점↑ +6% / 18~35점 +3%
- *   · 에셋: assets/minigames/bear-salmon/*.webp (river-bg · water-tile · bear-idle/happy/dizzy · salmon-a/b · rock)
+ *   · 에셋: assets/minigames/bear-salmon/*.webp (water-tile · bank-edge · bear-idle/happy/dizzy · salmon-a/b · rock)
  */
 'use strict';
 (function (root) {
@@ -23,9 +28,16 @@
   var ASSET_BASE = 'assets/minigames/bear-salmon/';
   var DEFAULT_MS = 10000, MIN_MS = 1000, LOW_MS = 3000;
   var DIZZY_MS = 350, HAPPY_MS = 380;           // 돌멩이 0.35초 흔들림 · 연어 기쁨 모션
-  var LANE_MIN = 33, LANE_MAX = 67;             // 강물 안쪽 이동 범위 (%)
-  var SPAWN_MIN = 37, SPAWN_MAX = 63;           // 등장 x 범위 (%)
-  var KEY_SPEED = 56;                           // PC ←/→ 이동 %/s
+  var LANE_MIN = 8, LANE_MAX = 92;              // 강물 안쪽 이동 범위 (%) — 좌우 강둑 각 5%
+  var SPAWN_MIN = 11, SPAWN_MAX = 89;           // 등장 x 범위 (%)
+  var SPEED = 95;                               // 키보드·터치/드래그·마우스 공통 최대 이동 %/s (8→92% ≈ 0.88초)
+  var ROCK_RATIO = 0.5;                         // 연어 : 돌멩이 = 50 : 50
+  var ROCK_W = 0.65, SALMON_W = 0.95;           // 히트박스 폭 배율 (돌멩이 타이트 · 연어 손맛)
+  var SILHOUETTE_TOP_FRAC = 0.009;              // bear-idle.webp 알파 실루엣 윗선 (2/220 px)
+  var SILHOUETTE_HALF_FRAC = 0.357;             // 얼굴·상체 행(5~62%) 실루엣 반폭 중앙값 (/161px)
+  var BEAR_BOTTOM_PCT = 4;                     // 곰 하반신이 화면 아래로 가려지는 비율 (bottom: -10%)
+  var VISIBLE_MAX_Y = 99;                       // 화면 밖(하단 가림)에서는 충돌 판정 안 함
+  var HINT_FADE_MS = 1000;                      // 안내 문구 1초 뒤 페이드아웃
   var BOOST_PCT = [0, 3, 6];
   var BOOST_BASE_MS = 10000, BOOST_T2 = 6, BOOST_T1 = 3; // 10초 기준 6점↑ +6% · 3점↑ +3%
 
@@ -55,9 +67,11 @@
   var CSS_TEXT = '\n' +
     '.bsal,.bsal *,.bsal *::before,.bsal *::after{box-sizing:border-box}\n' +
     '.bsal{position:relative;width:100%;height:100%;min-height:360px;overflow:hidden;border-radius:18px;background:#2b8fd6;color:#243447;line-height:1.25;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;touch-action:none;font-family:"Pretendard","Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",sans-serif}\n' +
-    '.bsal-stage{position:absolute;inset:0;background:url(' + ASSET_BASE + 'river-bg.webp) center/cover no-repeat;touch-action:none;cursor:ew-resize;overflow:hidden}\n' +
-    '.bsal-water{position:absolute;inset:0;background:url(' + ASSET_BASE + 'water-tile.webp) repeat;background-size:256px 512px;mix-blend-mode:soft-light;opacity:.5;animation:bsalFlow 5.2s linear infinite;pointer-events:none}\n' +
-    '@keyframes bsalFlow{from{background-position:0 0}to{background-position:0 512px}}\n' +
+    '.bsal-stage{position:absolute;inset:0;background:#2b8fd6 url(' + ASSET_BASE + 'water-tile.webp) center/280px 560px repeat;animation:bsalFlow 5.2s linear infinite;touch-action:none;cursor:ew-resize;overflow:hidden}\n' +
+    '@keyframes bsalFlow{from{background-position:0 0}to{background-position:0 560px}}\n' +
+    '.bsal-bank{position:absolute;top:0;bottom:0;width:5%;z-index:1;pointer-events:none;background:url(' + ASSET_BASE + 'bank-edge.webp) center/100% 100% no-repeat;box-shadow:inset 0 0 12px rgba(20,60,90,.18)}\n' +
+    '.bsal-bank-l{left:0}\n' +
+    '.bsal-bank-r{right:0;transform:scaleX(-1)}\n' +
     '.bsal-hud{position:absolute;top:8px;left:0;right:0;z-index:6;display:flex;justify-content:center;align-items:center;gap:6px;flex-wrap:wrap;padding:0 8px;pointer-events:none}\n' +
     '.bsal-chip{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:999px;background:rgba(255,255,255,.92);border:2px solid #e3f2ff;font-size:13px;font-weight:900;color:#23405a;box-shadow:0 2px 0 rgba(30,70,110,.2);white-space:nowrap}\n' +
     '.bsal-chip b{font-size:15px;color:#1c6fb0}\n' +
@@ -69,7 +83,7 @@
     '.bsal-ent{position:absolute;pointer-events:none;will-change:top,left,transform;filter:drop-shadow(0 3px 0 rgba(15,50,80,.22))}\n' +
     '.bsal-salmon{width:clamp(46px,12.5vw,62px);height:auto}\n' +
     '.bsal-rock{width:calc(clamp(42px,11.5vw,56px) * var(--sz,1));height:auto}\n' +
-    '.bsal-bear{position:absolute;bottom:5%;left:50%;width:clamp(76px,21vw,108px);aspect-ratio:161/220;transform:translateX(-50%);z-index:3;pointer-events:none;filter:drop-shadow(0 5px 0 rgba(16,60,95,.28));will-change:left}\n' +
+    '.bsal-bear{position:absolute;bottom:-4%;left:50%;width:clamp(76px,21vw,108px);aspect-ratio:161/220;transform:translateX(-50%);z-index:3;pointer-events:none;filter:drop-shadow(0 5px 0 rgba(16,60,95,.28));will-change:left}\n' +
     '.bsal-bear img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;pointer-events:none;user-select:none;-webkit-user-drag:none}\n' +
     '.bsal-bear[data-state="idle"] .bsal-bear-img[data-pose="idle"]{opacity:1}\n' +
     '.bsal-bear[data-state="happy"] .bsal-bear-img[data-pose="happy"]{opacity:1}\n' +
@@ -88,7 +102,8 @@
     '.bsal-pop.is-plus{color:#ffffff}\n' +
     '.bsal-pop.is-minus{color:#ffe1b0}\n' +
     '@keyframes bsalPop{0%{opacity:0;transform:translate(-50%,-40%) scale(.7)}20%{opacity:1;transform:translate(-50%,-70%) scale(1.1)}100%{opacity:0;transform:translate(-50%,-190%) scale(1)}}\n' +
-    '.bsal-hint{position:absolute;left:50%;bottom:6px;z-index:5;transform:translateX(-50%);margin:0;padding:2px 10px;border-radius:999px;background:rgba(255,255,255,.78);font-size:11px;font-weight:800;color:#2c5670;white-space:nowrap;pointer-events:none}\n' +
+    '.bsal-hint{position:absolute;left:8px;bottom:8px;z-index:5;margin:0;padding:2px 10px;max-width:calc(100% - 16px);overflow:hidden;text-overflow:ellipsis;border-radius:999px;background:rgba(255,255,255,.66);font-size:clamp(9.5px,1.4vw,11px);font-weight:800;color:#2c5670;white-space:nowrap;pointer-events:none;transition:opacity .55s ease;opacity:1}\n' +
+    '.bsal-hint.is-fade{opacity:0}\n' +
     '.bsal-result{position:absolute;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:14px;background:rgba(12,42,72,.55)}\n' +
     '.bsal-result[hidden]{display:none}\n' +
     '.bsal-card{width:min(100%,380px);display:flex;flex-direction:column;align-items:center;gap:6px;padding:16px 16px 14px;border-radius:24px;background:linear-gradient(#ffffff,#eef8ff);border:3px solid #9fd4f2;box-shadow:0 14px 34px rgba(10,40,70,.35);text-align:center}\n' +
@@ -136,8 +151,9 @@
     var startedAt = nowT(), rafId = 0, pending = [], actx = null;
     var bearX = 50, targetX = null, keyDir = 0, dragging = false;
     var happyUntil = 0, dizzyUntil = 0, bearState = 'idle';
-    var entities = [], spawnCount = 0, nextSpawnAt = 0;
+    var entities = [], spawnCount = 0, spawnSalmon = 0, spawnRock = 0, nextSpawnAt = 0;
     var viewW = 0, viewH = 0, bearW = 0, bearH = 0, viewTick = 0;
+    var bearTopY = 60, bearBotY = VISIBLE_MAX_Y, bearHalfW = 4, rockHalfW = 2.6, salmonHalfW = 3.8;
 
     var rootEl = mk('div', 'bsal');
     rootEl.setAttribute('data-qk-game', GAME_ID);
@@ -145,7 +161,8 @@
     rootEl.setAttribute('aria-label', GAME_NAME + ' 미니게임');
 
     var stage = mk('div', 'bsal-stage');
-    var water = mk('div', 'bsal-water'); water.setAttribute('aria-hidden', 'true');
+    var bankL = mk('div', 'bsal-bank bsal-bank-l'); bankL.setAttribute('aria-hidden', 'true');
+    var bankR = mk('div', 'bsal-bank bsal-bank-r'); bankR.setAttribute('aria-hidden', 'true');
     var hud = mk('div', 'bsal-hud');
     var chipScore = add(mk('span', 'bsal-chip'), mk('span', 'bsal-score', '0'), (function () { var s = mk('span', null, '점'); return s; })());
     var chipTimeWrap = mk('span', 'bsal-chip');
@@ -170,9 +187,9 @@
       im.draggable = false;
       bearEl.appendChild(im);
     }
-    var hint = mk('p', 'bsal-hint', '드래그 · ← → 로 이동 — 연어는 잡고, 돌멩이는 피해요!');
+    var hint = mk('p', 'bsal-hint', '드래그 · ← → 이동 — 연어는 잡고, 돌멩이는 피해요!');
 
-    add(stage, water, fx, bearEl, hud, hint);
+    add(stage, bankL, bankR, fx, bearEl, hud, hint);
     add(rootEl, stage);
     container.appendChild(rootEl);
 
@@ -235,6 +252,14 @@
     function measure() {
       viewW = Math.max(1, stage.clientWidth); viewH = Math.max(1, stage.clientHeight);
       bearW = bearEl.offsetWidth || 90; bearH = bearEl.offsetHeight || 120;
+      // 히트박스: 변환(translate/scale 애니메이션)에 영향 없는 레이아웃 실측 + 알파 실루엣 비율
+      var topPx = bearEl.offsetTop + bearH * SILHOUETTE_TOP_FRAC;
+      var botPx = bearEl.offsetTop + bearH;
+      bearTopY = topPx / viewH * 100;
+      bearBotY = Math.min(VISIBLE_MAX_Y, botPx / viewH * 100);
+      bearHalfW = (bearW * SILHOUETTE_HALF_FRAC) / viewW * 100;
+      rockHalfW = bearHalfW * ROCK_W;
+      salmonHalfW = bearHalfW * SALMON_W;
     }
     function remaining() { var r = dur - (nowT() - startedAt); return r > 0 ? r : 0; }
     function setTimer(rem) {
@@ -277,7 +302,7 @@
 
     /* ── 내려오는 것들 (연어 · 돌멩이) ── */
     function spawnEntity(nowMs, progress) {
-      var isRock = Math.random() < 0.28;
+      var isRock = Math.random() < ROCK_RATIO;
       var el = mk('img', 'bsal-ent ' + (isRock ? 'bsal-rock' : 'bsal-salmon'));
       el.draggable = false;
       el.setAttribute('data-kind', isRock ? 'rock' : 'salmon');
@@ -287,12 +312,14 @@
         el.src = ASSET_BASE + 'rock.webp';
         el.alt = '돌멩이';
         el.style.setProperty('--sz', (0.62 + Math.random() * 0.38).toFixed(2));
+        spawnRock += 1;
         e = { type: 'rock', el: el, x: x, y: -9, vy: 27 + progress * 6 + Math.random() * 9, rot: Math.random() * 360, rotV: (Math.random() < 0.5 ? -1 : 1) * (85 + Math.random() * 130), t: 0 };
       } else {
         el.src = ASSET_BASE + 'salmon-a.webp';
         el.alt = '연어';
+        spawnSalmon += 1;
         var amp = 2.5 + Math.random() * 4.0;
-        var baseX = clamp(x, LANE_MIN + amp + 1.5, LANE_MAX - amp - 1.5);
+        var baseX = clamp(x, SPAWN_MIN + amp, SPAWN_MAX - amp);
         e = { type: 'salmon', el: el, x: baseX, baseX: baseX, y: -9, vy: 30 + progress * 7 + Math.random() * 8, t: 0, amp: amp, freq: 1.6 + Math.random() * 1.3, phase: Math.random() * Math.PI * 2, frame: -1, frameOffset: Math.floor(Math.random() * 300) };
       }
       el.style.left = e.x + '%'; el.style.top = e.y + '%';
@@ -321,8 +348,8 @@
       var floor = score <= 0;
       score = Math.max(0, score - 1); // 최저 0점 바닥
       dizzyUntil = now + DIZZY_MS;     // 0.35초 어지럼/흔들림
-      spawnDust(bearX, 78, 5);
-      spawnPop(bearX + 10, 72, floor ? 0 : -1);
+      spawnDust(e.x, clamp(bearTopY + 4, 20, 95), 5);
+      spawnPop(e.x, clamp(bearTopY, 20, 95), floor ? 0 : -1);
       sfxHit();
       updateHud();
       removeEntity(e);
@@ -381,9 +408,13 @@
       if (tick._last) dt = clamp((now - tick._last) / 1000, 0.001, 0.05);
       tick._last = now;
 
-      // 곰 이동
-      if (keyDir) bearX = clamp(bearX + keyDir * KEY_SPEED * dt, LANE_MIN, LANE_MAX);
-      else if (targetX != null) bearX += (targetX - bearX) * Math.min(1, dt * 16);
+      // 곰 이동 — 키보드·터치/드래그·마우스 모두 같은 최대 SPEED (%/s) · 지수 보간 없음
+      if (keyDir) {
+        bearX += keyDir * SPEED * dt;
+      } else if (targetX != null) {
+        var diff = targetX - bearX, maxStep = SPEED * dt;
+        bearX += Math.abs(diff) <= maxStep ? diff : (diff > 0 ? maxStep : -maxStep);
+      }
       bearX = clamp(bearX, LANE_MIN, LANE_MAX);
       bearEl.style.left = bearX.toFixed(2) + '%';
 
@@ -393,22 +424,18 @@
 
       // 등장 타이밍 (진행할수록 조금씩 빨라져요)
       var progress = clamp(1 - rem / dur, 0, 1);
-      if (!nextSpawnAt) nextSpawnAt = now + 320;
+      if (!nextSpawnAt) nextSpawnAt = now + 600;
       if (now >= nextSpawnAt) {
         spawnEntity(now, progress);
-        nextSpawnAt = now + (540 - 170 * progress) + Math.random() * 240;
+        nextSpawnAt = now + (360 - 90 * progress) + Math.random() * 140;
       }
-
-      // 곰 히트박스 (%)
-      var bearTopY = 100 - (bearH * 0.9 / viewH) * 100;
-      var bearXThresh = (bearW * 0.5 / viewW) * 100;
 
       for (var i = entities.length - 1; i >= 0; i--) {
         var e = entities[i];
         e.t += dt;
         e.y += e.vy * dt;
         if (e.type === 'salmon') {
-          e.x = clamp(e.baseX + Math.sin(e.phase + e.t * e.freq) * e.amp, LANE_MIN - 1, LANE_MAX + 1);
+          e.x = clamp(e.baseX + Math.sin(e.phase + e.t * e.freq) * e.amp, SPAWN_MIN, SPAWN_MAX);
           var fr = Math.floor((e.t * 1000 + e.frameOffset) / 140) % 2; // 2컷 꼬리 교차
           if (fr !== e.frame) {
             e.frame = fr;
@@ -417,16 +444,16 @@
           }
           e.el.style.left = e.x.toFixed(2) + '%';
           e.el.style.top = e.y.toFixed(2) + '%';
-          // 잡기 판정: 곰 몸통 폭 안 · 곰 머리 높이 아래
-          if (e.y >= bearTopY - 3 && e.y <= 104 && Math.abs(e.x - bearX) <= bearXThresh * 1.05) { catchSalmon(e, now); continue; }
+          // 잡기 판정: 곰 얼굴·상체 실루엣 폭 ×0.95 · 머리 위쪽 여유 3% · 화면 밖(y>99) 판정 없음
+          if (e.y >= bearTopY - 3 && e.y <= bearBotY && Math.abs(e.x - bearX) <= salmonHalfW) { catchSalmon(e, now); continue; }
           if (e.y > 106) { misses += 1; streak = 0; removeEntity(e); }
         } else {
           e.rot += e.rotV * dt;
           e.el.style.left = e.x.toFixed(2) + '%';
           e.el.style.top = e.y.toFixed(2) + '%';
           e.el.style.transform = 'translate(-50%,-50%) rotate(' + (e.rot % 360).toFixed(1) + 'deg)';
-          // 돌멩이 충돌: 곰 몸통 안 → -1점 · 0.35초 어지럼
-          if (e.y >= bearTopY && e.y <= 104 && Math.abs(e.x - bearX) <= bearXThresh * 0.82) { hitRock(e, now); continue; }
+          // 돌멩이 충돌: 곰 얼굴·상체 실루엣 폭 ×0.65 (타이트) · 화면 밖(y>99) 판정 없음 → -1점 · 0.35초 어지럼
+          if (e.y >= bearTopY && e.y <= bearBotY && Math.abs(e.x - bearX) <= rockHalfW) { hitRock(e, now); continue; }
           if (e.y > 106) removeEntity(e);
         }
       }
@@ -523,7 +550,9 @@
         durationMs: dur, timeLeftMs: active ? Math.max(0, Math.round(remaining())) : 0,
         bearX: Math.round(bearX * 10) / 10, bearState: bearState, dragging: dragging,
         tier: tierFor(score, dur), boosterPct: BOOST_PCT[tierFor(score, dur)],
-        thresholds: boostThresholds(dur), spawnCount: spawnCount, muted: muted,
+        thresholds: boostThresholds(dur), spawnCount: spawnCount, spawnedSalmon: spawnSalmon, spawnedRock: spawnRock, muted: muted,
+        hitbox: { top: Math.round(bearTopY * 10) / 10, bottom: Math.round(bearBotY * 10) / 10, halfW: Math.round(bearHalfW * 100) / 100, rockHalfW: Math.round(rockHalfW * 100) / 100, salmonHalfW: Math.round(salmonHalfW * 100) / 100 },
+        limits: { laneMin: LANE_MIN, laneMax: LANE_MAX, spawnMin: SPAWN_MIN, spawnMax: SPAWN_MAX, speed: SPEED, rockRatio: ROCK_RATIO },
         entities: entities.map(function (e) { return { kind: e.type, x: Math.round(e.x * 10) / 10, y: Math.round(e.y * 10) / 10 }; })
       };
     }
@@ -538,6 +567,7 @@
     startedAt = nowT();
     rafId = root.requestAnimationFrame(tick);
     later(finish, dur);
+    later(function () { hint.classList.add('is-fade'); }, HINT_FADE_MS);
     return ctl;
   }
 
