@@ -14,7 +14,7 @@
 
 
 /* ───────────────────────── 상수 & 유틸 ───────────────────────── */
-const APP_VERSION = '3.3.3'; // v3.3.3: 🐻 폭신곰 연어 캐치! 강 90%·강둑 5%·연어:돌멩이 50:50·일정 속도 95%/s·하반신 가림·히트박스 실측 · 🧺 쓱싹 빨래 분류! 뽀송 코튼 스티커풍 8종 WebP·설명 라벨/부제 삭제
+const APP_VERSION = '3.4.0'; // v3.4.0: 🎲 하트 3개 무한 릴레이(?game=relay · QK_GAMES 자동 편입 · onFinish 판정 어댑터 · 전환 카드 1.4초 · 플래시 0.9초 · 하트 3개 · 오늘 최고 기록)
 const QUIZ_KEY = 'quizkiz.quiz.v1';
 const LIBRARY_KEY = 'quizkiz.library.v1';
 const LIBRARY_FAV_KEY = 'quizkiz.library.favorites.v1'; // v1.5: ★ 즐겨찾기 (퀴즈 ID 목록)

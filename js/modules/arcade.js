@@ -185,6 +185,12 @@
       '<div class="arcade-logo"><span aria-hidden="true">🎮</span> Quizkiz <b>오락실</b></div>' +
       '<p class="arcade-sub">로그인 없이 바로 즐기는 미니게임! 오늘의 내 최고 기록에 도전해 봐요.</p>' +
       '</header>' +
+      /* v3.4.0: 🎲 하트 3개 무한 릴레이 바로가기 */
+      '<a class="arcade-relay-entry" id="arcade-relay-btn" href="' + esc(urlFor('relay')) + '" data-arc-relay-entry>' +
+      '<span class="arc-relay-ico" aria-hidden="true">🎲</span>' +
+      '<span class="arc-relay-txt"><b>하트 3개 무한 릴레이</b><small>10초마다 랜덤 미니게임 · 목표 넘으면 클리어!</small></span>' +
+      '<span class="arc-relay-go" aria-hidden="true">▶</span>' +
+      '</a>' +
       '<section class="arcade-opts" aria-label="오락실 설정">' +
       '<div class="arc-opt-row"><span class="arc-opt-label">⏱ 시간 <small>' + timedCount + '종 미니게임 · 10초 / 30초 / 60초</small></span><div class="arc-chips" role="group" aria-label="시간 선택">' + timeChips + '</div></div>' +
       '<div class="arc-opt-row"><span class="arc-opt-label">⏱ 스톱워치 판수 <small>스톱워치 타이밍!</small></span><div class="arc-chips" role="group" aria-label="스톱워치 판수">' + roundChips + '</div></div>' +
@@ -491,6 +497,11 @@
     const params = new URLSearchParams(location.search);
     const gameParam = params.get('game');
     if (!gameParam) return false;
+    // v3.4.0: ?game=relay → 🎲 하트 3개 무한 릴레이 (js/modules/relay.js)
+    if (gameParam === 'relay') {
+      if (window.QKRelay && typeof window.QKRelay.tryBoot === 'function') return window.QKRelay.tryBoot();
+      return false;
+    }
     const isHome = gameParam === 'arcade';
     const direct = isHome ? null : ((typeof qkGameExact === 'function') ? qkGameExact(gameParam) : null);
     if (!isHome && !direct) return false; // 모르는 값이면 평소 화면 그대로
