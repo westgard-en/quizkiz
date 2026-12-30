@@ -21,6 +21,11 @@
     'laundry-sort': '__qkLaundrySortLast', 'burger-stack': '__qkBurgerStackLast', 'popcorn-pop': '__qkPopcornPopLast',
     'odd-sticker': '__qkOddStickerLast', 'ruler-catch': '__qkRulerCatchLast',
     'bear-salmon': '__qkBearSalmonLast',
+    /* v3.5.0: ID-004 ~ ID-013 신규 10종 */
+    'lilypad-hop': '__qkLilypadHopLast', 'balloon-order': '__qkBalloonOrderLast', 'marble-count': '__qkMarbleCountLast',
+    'shadow-match': '__qkShadowMatchLast', 'chime-memory': '__qkChimeMemoryLast', 'paper-slice': '__qkPaperSliceLast',
+    'mini-pair': '__qkMiniPairLast', 'magnet-tilt': '__qkMagnetTiltLast', 'shell-shuffle': '__qkShellShuffleLast',
+    'rps-flash': '__qkRpsFlashLast',
   };
   function overlay(html) {
     const el = document.createElement('div');

@@ -11,7 +11,7 @@
   const MODULES_KEY = 'quizkiz.home.modules.v1';
   const CATALOG = [
     {
-      id: 'minigame', ico: '🎮', title: '미니게임 테스트', sub: '폭신곰 연어 캐치! · 가시를 피해서 · 한 줄 팡! · 스톱워치 · 과일가게 주문! · 빨래 · 버거 · 팝콘 · 다른 그림 · 자 잡기 10종',
+      id: 'minigame', ico: '🎮', title: '미니게임 테스트', sub: '폭신곰 연어 캐치! · 가시를 피해서 · 한 줄 팡! · 스톱워치 · 과일가게 주문! · 빨래 · 버거 · 팝콘 · 다른 그림 · 자 잡기 · 연잎 퐁당! · 풍선 번호 톡! · 구슬 몇 개? · 그림자 맞추기! · 딩동 순서 기억! · 딱 맞게 자르기! · 짝꿍 카드 뒤집기! · 같은 색 모으기! · 거북이 숨바꼭질! · 신호등 가위바위보! 20종',
       run: function () { if (window.QKHomeTools) window.QKHomeTools.openMiniTest(); },
     },
     {

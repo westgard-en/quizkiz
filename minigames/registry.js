@@ -50,6 +50,17 @@ function qkBearSalmonThresholds(durationMs) {
   const scale = Math.max(0.1, (Number(durationMs) || 10000) / 10000);
   return { t2: Math.ceil(6 * scale), t1: Math.ceil(3 * scale) };
 }
+/* v3.5.0: ID-004 ~ ID-013 신규 10종 부스터 문계 — 각 게임 내부 문계와 같은 비례 (×durationMs/10000 반올림·최소 1) */
+function qkCountBoostTier(r, field, hi10, mid10) {
+  if (!r) return -1;
+  const v = r[field];
+  if (v == null || v === '' || !isFinite(Number(v))) return -1;
+  const scale = Math.max(0.1, (Number(r.durationMs) || 10000) / 10000);
+  const hi = Math.max(1, Math.round(hi10 * scale));
+  const mid = Math.max(1, Math.round(mid10 * scale));
+  const n = Math.max(0, Math.round(Number(v) || 0));
+  return n >= hi ? 2 : (n >= mid ? 1 : 0);
+}
 function qkBoostM(tier) { return QK_BOOST_M[qkClampTier(tier)]; }
 function qkBoostLabel(tier) {
   const t = qkClampTier(tier);
@@ -71,6 +82,17 @@ const QK_SOLO_GLOBALS = {
   'odd-sticker': 'OddStickerGame',
   'ruler-catch': 'RulerCatchGame',
   'bear-salmon': 'BearSalmonGame',
+  /* v3.5.0: ID-004 ~ ID-013 신규 10종 (호닝님·피클 니니 제출) */
+  'lilypad-hop': 'LilypadHopGame',
+  'balloon-order': 'BalloonOrderGame',
+  'marble-count': 'MarbleCountGame',
+  'shadow-match': 'ShadowMatchGame',
+  'chime-memory': 'ChimeMemoryGame',
+  'paper-slice': 'PaperSliceGame',
+  'mini-pair': 'MiniPairGame',
+  'magnet-tilt': 'MagnetTiltGame',
+  'shell-shuffle': 'ShellShuffleGame',
+  'rps-flash': 'RpsFlashGame',
 };
 function qkRoomTiming(meta, fallbackMs) {
   const startAt = Number(meta && meta.miniStartedAt) || Date.now();
@@ -116,6 +138,37 @@ function qkPayloadOfResult(gameId, result, key, at) {
   }
   if (gameId === 'bear-salmon') {
     return Object.assign(base, { score: Math.max(0, Math.round(Number(r.score) || 0)), caught: Math.max(0, Math.round(Number(r.caught) || 0)), pebbles: Math.max(0, Math.round(Number(r.pebbles) || 0)), misses: Math.max(0, Math.round(Number(r.misses) || 0)), bestStreak: Math.max(0, Math.round(Number(r.bestStreak) || 0)), durationMs: Math.max(0, Math.round(Number(r.durationMs) || 10000)) });
+  }
+  /* v3.5.0: ID-004 ~ ID-013 신규 10종 — 각 게임 onFinish(score, stats) 실측 필드 그대로 */
+  if (gameId === 'lilypad-hop') {
+    return Object.assign(base, { score: Math.round(Number(r.score) || 0), baseScore: Math.round(Number(r.baseScore) || 0), jumps: Math.max(0, Math.round(Number(r.jumps) || 0)), hits: Math.max(0, Math.round(Number(r.hits) || 0)), misses: Math.max(0, Math.round(Number(r.misses) || 0)), maxCombo: Math.max(0, Math.round(Number(r.maxCombo) || 0)), durationMs: Math.max(0, Math.round(Number(r.durationMs) || 10000)) });
+  }
+  if (gameId === 'balloon-order') {
+    return Object.assign(base, { score: Math.round(Number(r.score) || 0), baseScore: Math.round(Number(r.baseScore) || 0), popped: Math.max(0, Math.round(Number(r.popped) || 0)), errors: Math.max(0, Math.round(Number(r.errors) || 0)), boardsCleared: Math.max(0, Math.round(Number(r.boardsCleared) || 0)), maxCombo: Math.max(0, Math.round(Number(r.maxCombo) || 0)), durationMs: Math.max(0, Math.round(Number(r.durationMs) || 10000)) });
+  }
+  if (gameId === 'marble-count') {
+    return Object.assign(base, { score: Math.round(Number(r.score) || 0), baseScore: Math.round(Number(r.baseScore) || 0), problems: Math.max(0, Math.round(Number(r.problems) || 0)), correct: Math.max(0, Math.round(Number(r.correct) || 0)), misses: Math.max(0, Math.round(Number(r.misses) || 0)), variantCount: Math.max(0, Math.round(Number(r.variantCount) || 0)), maxCombo: Math.max(0, Math.round(Number(r.maxCombo) || 0)), durationMs: Math.max(0, Math.round(Number(r.durationMs) || 10000)) });
+  }
+  if (gameId === 'shadow-match') {
+    return Object.assign(base, { score: Math.round(Number(r.score) || 0), baseScore: Math.round(Number(r.baseScore) || 0), questions: Math.max(0, Math.round(Number(r.questions) || 0)), correct: Math.max(0, Math.round(Number(r.correct) || 0)), misses: Math.max(0, Math.round(Number(r.misses) || 0)), flippedTraps: Math.max(0, Math.round(Number(r.flippedTraps) || 0)), maxCombo: Math.max(0, Math.round(Number(r.maxCombo) || 0)), durationMs: Math.max(0, Math.round(Number(r.durationMs) || 10000)) });
+  }
+  if (gameId === 'chime-memory') {
+    return Object.assign(base, { score: Math.round(Number(r.score) || 0), baseScore: Math.round(Number(r.baseScore) || 0), roundsCleared: Math.max(0, Math.round(Number(r.roundsCleared) || 0)), misses: Math.max(0, Math.round(Number(r.misses) || 0)), maxCombo: Math.max(0, Math.round(Number(r.maxCombo) || 0)), maxLength: Math.max(0, Math.round(Number(r.maxLength) || 0)), durationMs: Math.max(0, Math.round(Number(r.durationMs) || 10000)) });
+  }
+  if (gameId === 'paper-slice') {
+    return Object.assign(base, { score: Math.round(Number(r.score) || 0), baseScore: Math.round(Number(r.baseScore) || 0), cuts: Math.max(0, Math.round(Number(r.cuts) || 0)), perfect: Math.max(0, Math.round(Number(r.perfect) || 0)), good: Math.max(0, Math.round(Number(r.good) || 0)), misses: Math.max(0, Math.round(Number(r.misses) || 0)), maxCombo: Math.max(0, Math.round(Number(r.maxCombo) || 0)), durationMs: Math.max(0, Math.round(Number(r.durationMs) || 10000)) });
+  }
+  if (gameId === 'mini-pair') {
+    return Object.assign(base, { score: Math.round(Number(r.score) || 0), baseScore: Math.round(Number(r.baseScore) || 0), pairsFound: Math.max(0, Math.round(Number(r.pairsFound) || 0)), boardsCleared: Math.max(0, Math.round(Number(r.boardsCleared) || 0)), misses: Math.max(0, Math.round(Number(r.misses) || 0)), maxCombo: Math.max(0, Math.round(Number(r.maxCombo) || 0)), durationMs: Math.max(0, Math.round(Number(r.durationMs) || 10000)) });
+  }
+  if (gameId === 'magnet-tilt') {
+    return Object.assign(base, { score: Math.round(Number(r.score) || 0), baseScore: Math.round(Number(r.baseScore) || 0), marbles: Math.max(0, Math.round(Number(r.marbles) || 0)), received: Math.max(0, Math.round(Number(r.received) || 0)), misses: Math.max(0, Math.round(Number(r.misses) || 0)), maxCombo: Math.max(0, Math.round(Number(r.maxCombo) || 0)), durationMs: Math.max(0, Math.round(Number(r.durationMs) || 10000)) });
+  }
+  if (gameId === 'shell-shuffle') {
+    return Object.assign(base, { score: Math.round(Number(r.score) || 0), baseScore: Math.round(Number(r.baseScore) || 0), rounds: Math.max(0, Math.round(Number(r.rounds) || 0)), correct: Math.max(0, Math.round(Number(r.correct) || 0)), misses: Math.max(0, Math.round(Number(r.misses) || 0)), maxCombo: Math.max(0, Math.round(Number(r.maxCombo) || 0)), durationMs: Math.max(0, Math.round(Number(r.durationMs) || 10000)) });
+  }
+  if (gameId === 'rps-flash') {
+    return Object.assign(base, { score: Math.round(Number(r.score) || 0), baseScore: Math.round(Number(r.baseScore) || 0), questions: Math.max(0, Math.round(Number(r.questions) || 0)), correct: Math.max(0, Math.round(Number(r.correct) || 0)), misses: Math.max(0, Math.round(Number(r.misses) || 0)), maxCombo: Math.max(0, Math.round(Number(r.maxCombo) || 0)), durationMs: Math.max(0, Math.round(Number(r.durationMs) || 10000)) });
   }
   return Object.assign(base, r);
 }
@@ -256,6 +309,58 @@ function qkRenderRoomDone(gameId, room, key, payload) {
     emoji = tierIdx >= 2 ? '🌟' : (tierIdx >= 1 ? '🐻' : '🥺');
     title = caught + '마리! · ' + sc + '점';
     detail = (p.pebbles ? ('돌멩이 ' + p.pebbles + '번 · ') : '') + (p.bestStreak ? ('최고 ' + p.bestStreak + '콤보 · ') : '') + '부스터 <b>+' + pct + '% (+' + bm + 'm)</b> ' + (pct > 0 ? '적립!' : '— 다음엔 더 잘할 수 있어요!');
+  } else if (gameId === 'lilypad-hop') {
+    const jumps = Math.max(0, Math.round(Number(p.jumps) || 0));
+    emoji = jumps >= 14 ? '🌟' : (jumps >= 8 ? '🐸' : '🥺');
+    title = jumps + '번! · ' + Math.round(Number(p.score) || 0) + '점';
+    detail = (p.maxCombo ? ('최고 ' + p.maxCombo + '콤보 · ') : '') + '부스터 <b>+' + pct + '% (+' + bm + 'm)</b> ' + (pct > 0 ? '적립!' : '— 다음엔 더 잘할 수 있어요!');
+  } else if (gameId === 'balloon-order') {
+    const popped = Math.max(0, Math.round(Number(p.popped) || 0));
+    emoji = popped >= 12 ? '🌟' : (popped >= 7 ? '🎈' : '🥺');
+    title = popped + '개! · ' + Math.round(Number(p.score) || 0) + '점';
+    detail = (p.boardsCleared ? ('판 클리어 ' + p.boardsCleared + '번 · ') : '') + '부스터 <b>+' + pct + '% (+' + bm + 'm)</b> ' + (pct > 0 ? '적립!' : '— 다음엔 더 잘할 수 있어요!');
+  } else if (gameId === 'marble-count') {
+    const correct = Math.max(0, Math.round(Number(p.correct) || 0));
+    emoji = correct >= 4 ? '🌟' : (correct >= 2 ? '🫙' : '🥺');
+    title = correct + '문제! · ' + Math.round(Number(p.score) || 0) + '점';
+    detail = (p.maxCombo ? ('최고 ' + p.maxCombo + '콤보 · ') : '') + '부스터 <b>+' + pct + '% (+' + bm + 'm)</b> ' + (pct > 0 ? '적립!' : '— 다음엔 더 잘할 수 있어요!');
+  } else if (gameId === 'shadow-match') {
+    const correct = Math.max(0, Math.round(Number(p.correct) || 0));
+    emoji = correct >= 7 ? '🌟' : (correct >= 4 ? '🧩' : '🥺');
+    title = correct + '문제! · ' + Math.round(Number(p.score) || 0) + '점';
+    detail = (p.maxCombo ? ('최고 ' + p.maxCombo + '콤보 · ') : '') + '부스터 <b>+' + pct + '% (+' + bm + 'm)</b> ' + (pct > 0 ? '적립!' : '— 다음엔 더 잘할 수 있어요!');
+  } else if (gameId === 'chime-memory') {
+    const roundsCleared = Math.max(0, Math.round(Number(p.roundsCleared) || 0));
+    emoji = roundsCleared >= 3 ? '🌟' : (roundsCleared >= 2 ? '🔔' : '🥺');
+    title = roundsCleared + '판! · ' + Math.round(Number(p.score) || 0) + '점';
+    detail = (p.maxLength ? ('최대 길이 ' + p.maxLength + ' · ') : '') + '부스터 <b>+' + pct + '% (+' + bm + 'm)</b> ' + (pct > 0 ? '적립!' : '— 다음엔 더 잘할 수 있어요!');
+  } else if (gameId === 'paper-slice') {
+    const baseScore = Math.max(0, Math.round(Number(p.baseScore) || 0));
+    const perfect = Math.max(0, Math.round(Number(p.perfect) || 0));
+    const good = Math.max(0, Math.round(Number(p.good) || 0));
+    emoji = baseScore >= 10 ? '🌟' : (baseScore >= 5 ? '✂️' : '🥺');
+    title = '성공 ' + (perfect + good) + '번! · ' + Math.round(Number(p.score) || 0) + '점';
+    detail = 'PERFECT ' + perfect + ' · GOOD ' + good + ' · 부스터 <b>+' + pct + '% (+' + bm + 'm)</b> ' + (pct > 0 ? '적립!' : '— 다음엔 더 잘할 수 있어요!');
+  } else if (gameId === 'mini-pair') {
+    const pairsFound = Math.max(0, Math.round(Number(p.pairsFound) || 0));
+    emoji = pairsFound >= 6 ? '🌟' : (pairsFound >= 3 ? '🔍' : '🥺');
+    title = pairsFound + '쌍! · ' + Math.round(Number(p.score) || 0) + '점';
+    detail = (p.maxCombo ? ('최고 ' + p.maxCombo + '콤보 · ') : '') + '부스터 <b>+' + pct + '% (+' + bm + 'm)</b> ' + (pct > 0 ? '적립!' : '— 다음엔 더 잘할 수 있어요!');
+  } else if (gameId === 'magnet-tilt') {
+    const received = Math.max(0, Math.round(Number(p.received) || 0));
+    emoji = received >= 9 ? '🌟' : (received >= 5 ? '🧲' : '🥺');
+    title = received + '개! · ' + Math.round(Number(p.score) || 0) + '점';
+    detail = (p.maxCombo ? ('최고 ' + p.maxCombo + '콤보 · ') : '') + '부스터 <b>+' + pct + '% (+' + bm + 'm)</b> ' + (pct > 0 ? '적립!' : '— 다음엔 더 잘할 수 있어요!');
+  } else if (gameId === 'shell-shuffle') {
+    const rounds = Math.max(0, Math.round(Number(p.rounds) || 0));
+    emoji = rounds >= 3 ? '🌟' : (rounds >= 2 ? '🐢' : '🥺');
+    title = rounds + '판! · ' + Math.round(Number(p.score) || 0) + '점';
+    detail = (p.maxCombo ? ('최고 ' + p.maxCombo + '콤보 · ') : '') + '부스터 <b>+' + pct + '% (+' + bm + 'm)</b> ' + (pct > 0 ? '적립!' : '— 다음엔 더 잘할 수 있어요!');
+  } else if (gameId === 'rps-flash') {
+    const correct = Math.max(0, Math.round(Number(p.correct) || 0));
+    emoji = correct >= 8 ? '🌟' : (correct >= 5 ? '⚡' : '🥺');
+    title = correct + '문제! · ' + Math.round(Number(p.score) || 0) + '점';
+    detail = (p.maxCombo ? ('최고 ' + p.maxCombo + '콤보 · ') : '') + '부스터 <b>+' + pct + '% (+' + bm + 'm)</b> ' + (pct > 0 ? '적립!' : '— 다음엔 더 잘할 수 있어요!');
   }
   root.innerHTML = miniShellHTML(room || S.room || {}, g.miniKind,
     '<div class="mini-done qk-room-done" id="qk-room-done" data-mini-game="' + esc(gameId) + '" data-tier="' + tierIdx + '" data-boost="' + pct + '" data-lines="' + (p.lines != null ? p.lines : '') + '" data-score="' + (p.score != null ? p.score : '') + '">' +
@@ -453,6 +558,179 @@ const QK_GAMES = [
     startSolo: function (container, opts) {
       if (typeof window === 'undefined' || !window.RulerCatchGame || typeof window.RulerCatchGame.start !== 'function') return null;
       return window.RulerCatchGame.start(container, opts);
+    },
+  },
+  /* ── v3.5.0: ID-004 ~ ID-013 신규 미니게임 10종 (호닝님·피클 니니 제출 원문 · minigames/*.js) ── */
+  {
+    id: 'lilypad-hop', emoji: '🐸', name: '연잎 퐁당!', sub: '다음 줄 초록 연잎을 골라 퐁당 점프!',
+    miniKind: 'lilypad-hop', scoreKind: 'boost', keyPrefix: 'h', mode: 0,
+    quizrunMs: 10000, soloMs: 10000, soloTimes: [10, 30, 60],
+    boostDesc: '점프 14번↑ +6% · 8~13번 +3% · 7번↓ +0% (30초 42/24 · 60초 84/48)',
+    boostTier: function (r) {
+      const t = qkCountBoostTier(r, 'jumps', 14, 8);
+      if (t >= 0) return t;
+      const ti = (r && r.tierIndex != null) ? r.tierIndex : (r && r.coins);
+      return qkClampTier(ti);
+    },
+    startRoom: function (room, meta, q, qIndex, key, opts) { return qkStartContainerRoomGame('lilypad-hop', room, meta, q, qIndex, key, opts); },
+    startSolo: function (container, opts) {
+      if (typeof window === 'undefined' || !window.LilypadHopGame || typeof window.LilypadHopGame.start !== 'function') return null;
+      return window.LilypadHopGame.start(container, opts);
+    },
+  },
+  {
+    id: 'balloon-order', emoji: '🎈', name: '풍선 번호 톡!', sub: '1부터 차례로 풍선을 터뜨려요!',
+    miniKind: 'balloon-order', scoreKind: 'boost', keyPrefix: 'a', mode: 0,
+    quizrunMs: 10000, soloMs: 10000, soloTimes: [10, 30, 60],
+    boostDesc: '풍선 12개↑ +6% · 7~11개 +3% · 6개↓ +0% (30초 36/21 · 60초 72/42)',
+    boostTier: function (r) {
+      const t = qkCountBoostTier(r, 'popped', 12, 7);
+      if (t >= 0) return t;
+      const ti = (r && r.tierIndex != null) ? r.tierIndex : (r && r.coins);
+      return qkClampTier(ti);
+    },
+    startRoom: function (room, meta, q, qIndex, key, opts) { return qkStartContainerRoomGame('balloon-order', room, meta, q, qIndex, key, opts); },
+    startSolo: function (container, opts) {
+      if (typeof window === 'undefined' || !window.BalloonOrderGame || typeof window.BalloonOrderGame.start !== 'function') return null;
+      return window.BalloonOrderGame.start(container, opts);
+    },
+  },
+  {
+    id: 'marble-count', emoji: '🫙', name: '구슬 몇 개?', sub: '병에 든 구슬 개수를 세어 맞혀요!',
+    miniKind: 'marble-count', scoreKind: 'boost', keyPrefix: 'm', mode: 0,
+    quizrunMs: 10000, soloMs: 10000, soloTimes: [10, 30, 60],
+    boostDesc: '정답 4개↑ +6% · 2~3개 +3% · 1개↓ +0% (30초 12/6 · 60초 24/12)',
+    boostTier: function (r) {
+      const t = qkCountBoostTier(r, 'correct', 4, 2);
+      if (t >= 0) return t;
+      const ti = (r && r.tierIndex != null) ? r.tierIndex : (r && r.coins);
+      return qkClampTier(ti);
+    },
+    startRoom: function (room, meta, q, qIndex, key, opts) { return qkStartContainerRoomGame('marble-count', room, meta, q, qIndex, key, opts); },
+    startSolo: function (container, opts) {
+      if (typeof window === 'undefined' || !window.MarbleCountGame || typeof window.MarbleCountGame.start !== 'function') return null;
+      return window.MarbleCountGame.start(container, opts);
+    },
+  },
+  {
+    id: 'shadow-match', emoji: '🧩', name: '그림자 맞추기!', sub: '그림자와 똑같은 스티커를 골라요!',
+    miniKind: 'shadow-match', scoreKind: 'boost', keyPrefix: 'w', mode: 0,
+    quizrunMs: 10000, soloMs: 10000, soloTimes: [10, 30, 60],
+    boostDesc: '정답 7개↑ +6% · 4~6개 +3% · 3개↓ +0% (30초 21/12 · 60초 42/24)',
+    boostTier: function (r) {
+      const t = qkCountBoostTier(r, 'correct', 7, 4);
+      if (t >= 0) return t;
+      const ti = (r && r.tierIndex != null) ? r.tierIndex : (r && r.coins);
+      return qkClampTier(ti);
+    },
+    startRoom: function (room, meta, q, qIndex, key, opts) { return qkStartContainerRoomGame('shadow-match', room, meta, q, qIndex, key, opts); },
+    startSolo: function (container, opts) {
+      if (typeof window === 'undefined' || !window.ShadowMatchGame || typeof window.ShadowMatchGame.start !== 'function') return null;
+      return window.ShadowMatchGame.start(container, opts);
+    },
+  },
+  {
+    id: 'chime-memory', emoji: '🔔', name: '딩동 순서 기억!', sub: '들려주는 종소리 순서를 그대로 눌러요!',
+    miniKind: 'chime-memory', scoreKind: 'boost', keyPrefix: 'e', mode: 0,
+    quizrunMs: 10000, soloMs: 10000, soloTimes: [10, 30, 60],
+    boostDesc: '3판↑ +6% · 2판 +3% · 1판↓ +0% (30초 9/6 · 60초 18/12)',
+    boostTier: function (r) {
+      const t = qkCountBoostTier(r, 'roundsCleared', 3, 2);
+      if (t >= 0) return t;
+      const ti = (r && r.tierIndex != null) ? r.tierIndex : (r && r.coins);
+      return qkClampTier(ti);
+    },
+    startRoom: function (room, meta, q, qIndex, key, opts) { return qkStartContainerRoomGame('chime-memory', room, meta, q, qIndex, key, opts); },
+    startSolo: function (container, opts) {
+      if (typeof window === 'undefined' || !window.ChimeMemoryGame || typeof window.ChimeMemoryGame.start !== 'function') return null;
+      return window.ChimeMemoryGame.start(container, opts);
+    },
+  },
+  {
+    id: 'paper-slice', emoji: '✂️', name: '딱 맞게 자르기!', sub: '가위가 한가운데 올 때 딱 잘라요!',
+    miniKind: 'paper-slice', scoreKind: 'boost', keyPrefix: 'u', mode: 0,
+    quizrunMs: 10000, soloMs: 10000, soloTimes: [10, 30, 60],
+    boostDesc: '점수 10점↑ +6% · 5~9점 +3% · 4점↓ +0% (30초 30/15 · 60초 60/30)',
+    boostTier: function (r) {
+      const t = qkCountBoostTier(r, 'baseScore', 10, 5);
+      if (t >= 0) return t;
+      const ti = (r && r.tierIndex != null) ? r.tierIndex : (r && r.coins);
+      return qkClampTier(ti);
+    },
+    startRoom: function (room, meta, q, qIndex, key, opts) { return qkStartContainerRoomGame('paper-slice', room, meta, q, qIndex, key, opts); },
+    startSolo: function (container, opts) {
+      if (typeof window === 'undefined' || !window.PaperSliceGame || typeof window.PaperSliceGame.start !== 'function') return null;
+      return window.PaperSliceGame.start(container, opts);
+    },
+  },
+  {
+    id: 'mini-pair', emoji: '🔍', name: '짝꿍 카드 뒤집기!', sub: '카드를 뒤집어 같은 짝꿍을 찾아요!',
+    miniKind: 'mini-pair', scoreKind: 'boost', keyPrefix: 'n', mode: 0,
+    quizrunMs: 10000, soloMs: 10000, soloTimes: [10, 30, 60],
+    boostDesc: '6쌍↑ +6% · 3~5쌍 +3% · 2쌍↓ +0% (30초 18/9 · 60초 36/18)',
+    boostTier: function (r) {
+      const t = qkCountBoostTier(r, 'pairsFound', 6, 3);
+      if (t >= 0) return t;
+      const ti = (r && r.tierIndex != null) ? r.tierIndex : (r && r.coins);
+      return qkClampTier(ti);
+    },
+    startRoom: function (room, meta, q, qIndex, key, opts) { return qkStartContainerRoomGame('mini-pair', room, meta, q, qIndex, key, opts); },
+    startSolo: function (container, opts) {
+      if (typeof window === 'undefined' || !window.MiniPairGame || typeof window.MiniPairGame.start !== 'function') return null;
+      return window.MiniPairGame.start(container, opts);
+    },
+  },
+  {
+    id: 'magnet-tilt', emoji: '🧲', name: '같은 색 모으기!', sub: '바구니를 돌려 같은 색 구슬을 받아요!',
+    miniKind: 'magnet-tilt', scoreKind: 'boost', keyPrefix: 'g', mode: 0,
+    quizrunMs: 10000, soloMs: 10000, soloTimes: [10, 30, 60],
+    boostDesc: '받은 구슬 9개↑ +6% · 5~8개 +3% · 4개↓ +0% (30초 27/15 · 60초 54/30)',
+    boostTier: function (r) {
+      const t = qkCountBoostTier(r, 'received', 9, 5);
+      if (t >= 0) return t;
+      const ti = (r && r.tierIndex != null) ? r.tierIndex : (r && r.coins);
+      return qkClampTier(ti);
+    },
+    startRoom: function (room, meta, q, qIndex, key, opts) { return qkStartContainerRoomGame('magnet-tilt', room, meta, q, qIndex, key, opts); },
+    startSolo: function (container, opts) {
+      if (typeof window === 'undefined') return null;
+      const G = window.MagnetTiltGame || window.MarbleTrackGame;
+      if (!G || typeof G.start !== 'function') return null;
+      return G.start(container, opts);
+    },
+  },
+  {
+    id: 'shell-shuffle', emoji: '🐢', name: '거북이 숨바꼭질!', sub: '섞인 등껍질 속 별을 찾아요!',
+    miniKind: 'shell-shuffle', scoreKind: 'boost', keyPrefix: 'k', mode: 0,
+    quizrunMs: 10000, soloMs: 10000, soloTimes: [10, 30, 60],
+    boostDesc: '3판↑ +6% · 2판 +3% · 1판↓ +0% (30초 9/6 · 60초 18/12)',
+    boostTier: function (r) {
+      const t = qkCountBoostTier(r, 'rounds', 3, 2);
+      if (t >= 0) return t;
+      const ti = (r && r.tierIndex != null) ? r.tierIndex : (r && r.coins);
+      return qkClampTier(ti);
+    },
+    startRoom: function (room, meta, q, qIndex, key, opts) { return qkStartContainerRoomGame('shell-shuffle', room, meta, q, qIndex, key, opts); },
+    startSolo: function (container, opts) {
+      if (typeof window === 'undefined' || !window.ShellShuffleGame || typeof window.ShellShuffleGame.start !== 'function') return null;
+      return window.ShellShuffleGame.start(container, opts);
+    },
+  },
+  {
+    id: 'rps-flash', emoji: '⚡', name: '신호등 가위바위보!', sub: '신호등 지시에 맞는 손을 내요!',
+    miniKind: 'rps-flash', scoreKind: 'boost', keyPrefix: 'q', mode: 0,
+    quizrunMs: 10000, soloMs: 10000, soloTimes: [10, 30, 60],
+    boostDesc: '정답 8개↑ +6% · 5~7개 +3% · 4개↓ +0% (30초 24/15 · 60초 48/30)',
+    boostTier: function (r) {
+      const t = qkCountBoostTier(r, 'correct', 8, 5);
+      if (t >= 0) return t;
+      const ti = (r && r.tierIndex != null) ? r.tierIndex : (r && r.coins);
+      return qkClampTier(ti);
+    },
+    startRoom: function (room, meta, q, qIndex, key, opts) { return qkStartContainerRoomGame('rps-flash', room, meta, q, qIndex, key, opts); },
+    startSolo: function (container, opts) {
+      if (typeof window === 'undefined' || !window.RpsFlashGame || typeof window.RpsFlashGame.start !== 'function') return null;
+      return window.RpsFlashGame.start(container, opts);
     },
   },
 ];

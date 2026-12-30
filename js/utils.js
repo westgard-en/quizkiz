@@ -14,7 +14,7 @@
 
 
 /* ───────────────────────── 상수 & 유틸 ───────────────────────── */
-const APP_VERSION = '3.4.0'; // v3.4.0: 🎲 하트 3개 무한 릴레이(?game=relay · QK_GAMES 자동 편입 · onFinish 판정 어댑터 · 전환 카드 1.4초 · 플래시 0.9초 · 하트 3개 · 오늘 최고 기록)
+const APP_VERSION = '3.5.0'; // v3.5.0: 🎮 신규 미니게임 10종 통합 (ID-004 ~ ID-013 · QK_GAMES 20종 · shadow-match .sm→.shm 패치 · relay 힌트/목표 20종)
 const QUIZ_KEY = 'quizkiz.quiz.v1';
 const LIBRARY_KEY = 'quizkiz.library.v1';
 const LIBRARY_FAV_KEY = 'quizkiz.library.favorites.v1'; // v1.5: ★ 즐겨찾기 (퀴즈 ID 목록)

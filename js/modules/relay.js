@@ -9,9 +9,9 @@
      → QK_GAMES 에 새 미니게임이 추가되면 (startSolo 컨테이너형 · 또는 startRoom) 이 파일 수정 0줄로 자동 편입.
    · 판정: 게임 onFinish(score, stats) 의 stats.tier >= 1 → stats.boosterPct >= 3
            → registry.js qkBoostTierOfResult(gameId, stats) >= 1 순서(최우선 → 폴백).
-     미니게임 파일은 한 줄도 고치지 않고 이 파일의 어댑터만으로 10종 전부를 판정해요.
+     미니게임 파일은 한 줄도 고치지 않고 이 파일의 어댑터만으로 20종 전부를 판정해요.
    · 판정 어댑터:
-       - 컨테이너형(startSolo) 8종: start(container,{durationMs,onFinish(score,stats)})
+       - 컨테이너형(startSolo) 18종: start(container,{durationMs,onFinish(score,stats)})
          · retro-stopwatch: start(container,{onFinish(result)}) — 1판 단위(성공 ±0.50초 이내)
        - 방(Room)형 (가시를 피해서 등): registry qkStartRoomGame → S.miniDoneKey/S.miniLocal 폴링(미니게임 무수정)
    · onFinish 가 오면 0.9초 플래시(✅ 클리어! / 💔 아쉽! 하트 -1) → 게임 destroy() → 1.4초 전환 카드 → 다음 게임.
@@ -43,7 +43,18 @@
     'burger-stack': '버거 쌓아!',
     'popcorn-pop': '팝콘 톡!',
     'odd-sticker': '다른 거 찾아!',
-    'ruler-catch': '자 잡아!'
+    'ruler-catch': '자 잡아!',
+    /* v3.5.0: ID-004 ~ ID-013 신규 10종 */
+    'lilypad-hop': '연잎 골라!',
+    'balloon-order': '번호대로 톡!',
+    'marble-count': '구슬 세어!',
+    'shadow-match': '그림자 찾아!',
+    'chime-memory': '순서 따라!',
+    'paper-slice': '가운데 자르!',
+    'mini-pair': '짝 찾아!',
+    'magnet-tilt': '같은 색 받아!',
+    'shell-shuffle': '별 찾아!',
+    'rps-flash': '지시대로 내!'
   };
   const DEFAULT_HINT = '목표를 넘겨!';
   const DEFAULT_GOAL = '목표: +3% 부스터 이상';
@@ -61,7 +72,18 @@
     'burger-stack': function () { return '목표: 5층 이상 (+3%)'; },
     'popcorn-pop': function () { return '목표: 5개 이상 (+3%)'; },
     'odd-sticker': function () { return '목표: 3판 이상 (+3%)'; },
-    'ruler-catch': function () { return '목표: 최고 12cm 이내 (+3%)'; }
+    'ruler-catch': function () { return '목표: 최고 12cm 이내 (+3%)'; },
+    /* v3.5.0: ID-004 ~ ID-013 신규 10종 — 1등급(+3%) 문턱을 제한시간에 비례해 반올림(각 게임 내부 문턱과 동일) */
+    'lilypad-hop': function (sec) { return '목표: 점프 ' + Math.max(1, Math.round(8 * sec / 10)) + '번 이상 (+3%)'; },
+    'balloon-order': function (sec) { return '목표: 풍선 ' + Math.max(1, Math.round(7 * sec / 10)) + '개 이상 (+3%)'; },
+    'marble-count': function (sec) { return '목표: 정답 ' + Math.max(1, Math.round(2 * sec / 10)) + '문제 이상 (+3%)'; },
+    'shadow-match': function (sec) { return '목표: 정답 ' + Math.max(1, Math.round(4 * sec / 10)) + '문제 이상 (+3%)'; },
+    'chime-memory': function (sec) { return '목표: ' + Math.max(1, Math.round(2 * sec / 10)) + '판 이상 (+3%)'; },
+    'paper-slice': function (sec) { return '목표: ' + Math.max(1, Math.round(5 * sec / 10)) + '점 이상 (+3%)'; },
+    'mini-pair': function (sec) { return '목표: ' + Math.max(1, Math.round(3 * sec / 10)) + '쌍 이상 (+3%)'; },
+    'magnet-tilt': function (sec) { return '목표: 구슬 ' + Math.max(1, Math.round(5 * sec / 10)) + '개 이상 (+3%)'; },
+    'shell-shuffle': function (sec) { return '목표: ' + Math.max(1, Math.round(2 * sec / 10)) + '판 이상 (+3%)'; },
+    'rps-flash': function (sec) { return '목표: 정답 ' + Math.max(1, Math.round(5 * sec / 10)) + '문제 이상 (+3%)'; }
   };
 
   let root = null, stageEl = null, hostEl = null, roomEl = null, hudEl = null;
@@ -182,6 +204,17 @@
       var cm = (s.bestCm != null && isFinite(Number(s.bestCm))) ? Number(s.bestCm) : null;
       return cm != null ? ('최고 ' + cm.toFixed(1) + 'cm') : '놓침';
     }
+    /* v3.5.0: ID-004 ~ ID-013 신규 10종 플래시 요약 */
+    if (gameId === 'lilypad-hop') return '점프 ' + Math.max(0, Math.round(Number(s.jumps || 0))) + '번';
+    if (gameId === 'balloon-order') return '풍선 ' + Math.max(0, Math.round(Number(s.popped || 0))) + '개';
+    if (gameId === 'marble-count') return '정답 ' + Math.max(0, Math.round(Number(s.correct || 0))) + '문제';
+    if (gameId === 'shadow-match') return '정답 ' + Math.max(0, Math.round(Number(s.correct || 0))) + '문제';
+    if (gameId === 'chime-memory') return Math.max(0, Math.round(Number(s.roundsCleared || 0))) + '판';
+    if (gameId === 'paper-slice') return Math.max(0, Math.round(Number(s.baseScore || 0))) + '점';
+    if (gameId === 'mini-pair') return Math.max(0, Math.round(Number(s.pairsFound || 0))) + '쌍';
+    if (gameId === 'magnet-tilt') return '구슬 ' + Math.max(0, Math.round(Number(s.received || 0))) + '개';
+    if (gameId === 'shell-shuffle') return Math.max(0, Math.round(Number(s.rounds || 0))) + '판';
+    if (gameId === 'rps-flash') return '정답 ' + Math.max(0, Math.round(Number(s.correct || 0))) + '문제';
     return scoreOf(score, s) + '점';
   }
 
