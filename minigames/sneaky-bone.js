@@ -15,6 +15,7 @@
  * · Web Audio 합성(살금살금 발소리 틱·...? 의심 차임·컹! 코믹 멍멍·성공 띠링 팡파르·종료 차임) + HUD 🔊/🔇(aria-pressed) · prefers-reduced-motion 대응
  * · 아트: 따뜻한 동화 수채화/파스텔 벡터(노랑 #fff3d1·민트 #d6f3e8·따뜻한 갈색 #a8764f, 수채 얼룩·종이결) · data-art 부착
  * · v3.10.1 디자인 전면 수정: 무서운 불독(얼굴 위쪽=눈 위는 울타리 가림막 뒤로 숨고 입·아랫니·침이 보임 · 침 뚝뚝) · 손은 개 쪽이 아니라 아래쪽(플레이어 쪽)에서 뼈다귀를 잡는 깔끔한 둥근 만화 손
+ * · v3.10.2: 불독·손을 투명 WebP 스프라이트로 교체 — assets/minigames/sneaky-bone/{bulldog-closed,bulldog-bark,hand-reach}.webp (같은 캔버스 512×512 · 잘 때↔으르렁 전환 점프 0 · 로드 실패 시 기존 SVG 폴백)
  */
 (function(root){
 'use strict';
@@ -27,8 +28,20 @@ var DIST_PTS=60,SPEED_PTS=40,COMBO_PTS=5,COMBO_CAP=4;
 var RESET_MS=260,STUN_MS=520,BARK_MS=680,STEP_MS=130;
 var BOOST_HI10=330,BOOST_MID10=150,SHORT_HI=88,SHORT_MID=72;
 var B_X0=63,B_Y0=45,B_X1=46,B_Y1=80;
+var ASSET_BASE='./assets/minigames/sneaky-bone/',IMG_DOG_CLOSED=ASSET_BASE+'bulldog-closed.webp',IMG_DOG_BARK=ASSET_BASE+'bulldog-bark.webp',IMG_HAND=ASSET_BASE+'hand-reach.webp';
 
 function mk(tag,cls,text){var n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=String(text);return n;}
+function mkImg(cls,src){var im=document.createElement('img');im.className=cls;im.alt='';im.setAttribute('aria-hidden','true');im.setAttribute('draggable','false');im.decoding='async';im.src=src;return im;}
+function guardImg(list,onFail){
+var failed=false;
+function fail(){if(failed)return;failed=true;onFail();}
+for(var i=0;i<list.length;i++)(function(im){
+function chk(){if(!(im.complete&&im.naturalWidth>0))fail();}
+im.addEventListener('load',chk);
+im.addEventListener('error',function(){fail();});
+if(im.complete)chk();
+})(list[i]);
+}
 function sv(tag,a){var n=document.createElementNS(SVGNS,tag);if(a)for(var k in a)if(Object.prototype.hasOwnProperty.call(a,k)&&a[k]!=null)n.setAttribute(k,String(a[k]));return n;}
 function sc(p,tag,a){var n=sv(tag,a);p.appendChild(n);return n;}
 function clamp(v,lo,hi){return v<lo?lo:(v>hi?hi:v);}
@@ -95,8 +108,8 @@ var s=sv('svg',{class:'snb-guide','data-art':'pull-guide',viewBox:'0 0 100 100',
 sc(s,'path',{d:'M63 45 Q68 63 46 80',fill:'none',stroke:'#a8764f','stroke-width':3,'stroke-dasharray':'1 6','stroke-linecap':'round',opacity:'0.35','vector-effect':'non-scaling-stroke'});
 return s;
 }
-/* ── 인라인 SVG: 무서운 불독 (v3.10.1) — 눈 위는 울타리 가림막 뒤, 입·아랫니·침이 보임 ── */
-function dogSvg(){
+/* ── 인라인 SVG 폴백: 무서운 불독 (v3.10.2: 스프라이트 로드 실패 시에만 표시) ── */
+function dogFallbackSvg(){
 var s=sv('svg',{class:'snb-dogsvg',viewBox:'0 0 260 230','aria-hidden':'true',focusable:'false'});
 /* 목줄+가슴 */
 var co=sc(s,'g',{'data-art':'dog-collar'});
@@ -194,8 +207,8 @@ sc(s,'circle',{cx:20,cy:19,r:2.6,fill:'#fff',opacity:'0.9'});
 sc(s,'circle',{cx:120,cy:19,r:2.6,fill:'#fff',opacity:'0.9'});
 return s;
 }
-/* ── 인라인 SVG: 살금살금 손 (v3.10.1: 아래쪽 플레이어 쪽에서 뼈다귀를 잡는 깔끔한 둥근 만화 손) ── */
-function handSvg(){
+/* ── 인라인 SVG 폴백: 살금살금 손 (v3.10.2: 스프라이트 로드 실패 시에만 표시) ── */
+function handFallbackSvg(){
 var s=sv('svg',{class:'snb-handsvg',viewBox:'0 0 120 112','aria-hidden':'true',focusable:'false'});
 function cap(d,w,col){sc(s,'path',{d:d,fill:'none',stroke:'#c98f6b','stroke-width':w+5.5,'stroke-linecap':'round'});sc(s,'path',{d:d,fill:'none',stroke:col||'#f7d2b1','stroke-width':w,'stroke-linecap':'round'});}
 /* 소매 → 손목 → 손바닥 */
@@ -229,7 +242,19 @@ var CSS_TEXT=`.snb-root,.snb-root *,.snb-root *::before,.snb-root *::after{box-s
 .snb-bg{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;z-index:0}
 .snb-guide{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;z-index:1}
 .snb-goal{position:absolute;z-index:2;left:46%;top:81%;width:31%;height:13%;transform:translate(-50%,-50%);border-radius:14px;border:2.5px dashed rgba(112,178,150,.9);background:rgba(214,243,232,.55);display:flex;align-items:center;justify-content:center;font-size:clamp(9px,1.4vh,12px);font-weight:900;color:#4f8f77;letter-spacing:-.02em;pointer-events:none}
-.snb-dog{position:absolute;z-index:2;left:56%;top:-10.5%;width:60%;transform:translate(-50%,0);pointer-events:none}
+.snb-dog{position:absolute;z-index:2;left:55%;top:0.6%;width:72%;aspect-ratio:1/1;transform:translate(-50%,0);pointer-events:none}
+.snb-dogimg{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:contain;pointer-events:none;filter:drop-shadow(0 6px 8px rgba(120,82,48,.22))}
+.snb-dog-bark{display:none}
+.snb-dogfb{display:none}
+.snb-root[data-dog="awake"] .snb-dog-closed,.snb-root[data-dog="bark"] .snb-dog-closed{display:none}
+.snb-root[data-dog="awake"] .snb-dog-bark,.snb-root[data-dog="bark"] .snb-dog-bark{display:block}
+.snb-root[data-dog="warn"] .snb-dog-closed{animation:snb-dogjig .26s ease-in-out infinite alternate}
+.snb-root[data-dog="happy"] .snb-dog{animation:snb-doghappy .34s ease}
+.snb-root[data-dog="bark"] .snb-dog{animation:snb-doglunge .34s ease}
+.snb-root[data-dog="stun"] .snb-dog{animation:snb-dogstun .52s ease}
+.snb-root[data-dog-img="fail"] .snb-dogimg{display:none}
+.snb-root[data-dog-img="fail"] .snb-dogfb{display:block}
+.snb-root[data-dog-img="fail"] .snb-dog{left:56%;top:-10.5%;width:60%}
 .snb-ledge{position:absolute;left:0;right:0;top:0;height:6%;z-index:3;pointer-events:none}
 .snb-ledgesvg{display:block;width:100%;height:100%}
 .snb-drool-strand{transform-box:fill-box;transform-origin:50% 0;animation:snb-drool-stretch 2.4s ease-in-out infinite}
@@ -256,21 +281,26 @@ var CSS_TEXT=`.snb-root,.snb-root *,.snb-root *::before,.snb-root *::after{box-s
 .snb-root[data-dog="warn"] .snb-esleep{animation:snb-twitch .3s ease-in-out infinite alternate}
 .snb-pupil{transform-box:fill-box;transform-origin:50% 50%;transition:transform .1s ease-out}
 .snb-root[data-dog="bark"] .snb-pupil{transform:scale(.66)}
-.snb-zzz{position:absolute;z-index:4;left:76%;top:10%;color:#b48a5e;font-weight:900;pointer-events:none;display:none;text-shadow:0 1px 0 #fff,0 0 6px #fff}
+.snb-zzz{position:absolute;z-index:4;left:77%;top:5%;color:#b48a5e;font-weight:900;pointer-events:none;display:none;text-shadow:0 1px 0 #fff,0 0 6px #fff}
 .snb-root[data-dog="sleep"] .snb-zzz{display:block}
 .snb-zzz span{display:inline-block;animation:snb-zzz 1.5s ease-in-out infinite alternate}
 .snb-z1{font-size:clamp(18px,3vh,24px)}
 .snb-z2{font-size:clamp(14px,2.2vh,18px);animation-delay:.25s}
 .snb-z3{font-size:clamp(11px,1.7vh,14px);animation-delay:.5s}
-.snb-say{position:absolute;z-index:5;left:70%;top:15%;padding:4px 10px 5px;border-radius:14px 14px 14px 4px;background:#fffdf5;border:2px solid #a8764f;color:#8a5a38;font-weight:900;font-size:clamp(16px,2.8vh,22px);white-space:nowrap;pointer-events:none;display:none;box-shadow:0 2px 0 rgba(168,118,79,.35)}
+.snb-say{position:absolute;z-index:5;left:71%;top:5%;padding:4px 10px 5px;border-radius:14px 14px 14px 4px;background:#fffdf5;border:2px solid #a8764f;color:#8a5a38;font-weight:900;font-size:clamp(16px,2.8vh,22px);white-space:nowrap;pointer-events:none;display:none;box-shadow:0 2px 0 rgba(168,118,79,.35)}
 .snb-root[data-dog="warn"] .snb-say{display:block;animation:snb-pop .28s cubic-bezier(.2,1.5,.4,1) both}
-.snb-bang{position:absolute;z-index:5;left:20%;top:16%;font-size:clamp(34px,6.6vh,56px);font-weight:900;line-height:1;color:#d2553f;text-shadow:0 0 6px #fff,0 0 12px #fff,0 3px 0 #fff;display:none;pointer-events:none}
+.snb-bang{position:absolute;z-index:5;left:8%;top:7%;font-size:clamp(34px,6.6vh,56px);font-weight:900;line-height:1;color:#d2553f;text-shadow:0 0 6px #fff,0 0 12px #fff,0 3px 0 #fff;display:none;pointer-events:none}
 .snb-root[data-dog="awake"] .snb-bang,.snb-root[data-dog="bark"] .snb-bang{display:block;animation:snb-pop .26s cubic-bezier(.2,1.6,.4,1) both}
 .snb-bone{position:absolute;z-index:5;left:63%;top:45%;width:clamp(104px,28%,150px);transform:translate(-50%,-50%) rotate(-14deg);pointer-events:none;will-change:transform;filter:drop-shadow(0 4px 4px rgba(120,82,48,.28))}
 .snb-bonesvg{display:block;width:100%;height:auto}
 .snb-bone-fly{animation:snb-bonefly .64s cubic-bezier(.2,.7,.4,1) both}
 .snb-bone-got{animation:snb-bonegot .34s ease-out both}
-.snb-hand{position:absolute;left:56%;top:50%;width:58%;transform:translate(-50%,0) rotate(-4deg);transform-origin:50% 100%;opacity:0;transition:opacity .08s ease}
+.snb-hand{position:absolute;left:54%;top:-14%;width:104%;transform:translate(-50%,0) rotate(-4deg);transform-origin:50% 100%;opacity:0;transition:opacity .08s ease;pointer-events:none}
+.snb-handimg{display:block;width:100%;height:auto;pointer-events:none}
+.snb-handfb{display:none}
+.snb-root[data-hand-img="fail"] .snb-handimg{display:none}
+.snb-root[data-hand-img="fail"] .snb-handfb{display:block}
+.snb-root[data-hand-img="fail"] .snb-hand{left:56%;top:50%;width:58%}
 .snb-handsvg{display:block;width:100%;height:auto}
 .snb-root[data-hold="1"] .snb-hand{opacity:1;animation:snb-hand .28s ease-in-out infinite alternate}
 .snb-bark{position:absolute;z-index:7;left:50%;top:57%;transform:translate(-50%,-50%);font-size:clamp(42px,9.4vh,70px);font-weight:900;color:#c94b35;letter-spacing:-.03em;text-shadow:0 3px 0 #fff,0 -3px 0 #fff,3px 0 0 #fff,-3px 0 0 #fff,0 0 16px #fff3d1,0 8px 14px rgba(120,60,40,.35);display:none;pointer-events:none;white-space:nowrap}
@@ -301,6 +331,10 @@ var CSS_TEXT=`.snb-root,.snb-root *,.snb-root *::before,.snb-root *::after{box-s
 .snb-rnote{margin-top:4px;font-size:clamp(10px,1.4vh,12px);font-weight:700;color:#9c7c5c}
 .snb-rdet{margin-top:3px;font-size:clamp(10px,1.4vh,12px);font-weight:700;color:#9c7c5c}
 @keyframes snb-twitch{0%{transform:translateY(0)}100%{transform:translateY(-2.5px) scaleY(.82)}}
+@keyframes snb-dogjig{0%{transform:translate(0,0)}100%{transform:translate(1.5px,-2px)}}
+@keyframes snb-doghappy{0%{transform:translate(-50%,0)}45%{transform:translate(-50%,2.4%) scale(1.02)}100%{transform:translate(-50%,0)}}
+@keyframes snb-doglunge{0%{transform:translate(-50%,0)}35%{transform:translate(-50%,2.4%) scale(1.03)}100%{transform:translate(-50%,0)}}
+@keyframes snb-dogstun{0%{transform:translate(-50%,0) rotate(0)}30%{transform:translate(-50%,0) rotate(-2.4deg)}65%{transform:translate(-50%,0) rotate(2deg)}100%{transform:translate(-50%,0) rotate(0)}}
 @keyframes snb-zzz{0%{transform:translate(0,0) rotate(-6deg);opacity:.55}100%{transform:translate(10px,-10px) rotate(8deg);opacity:1}}
 @keyframes snb-pop{0%{transform:scale(.4) rotate(-10deg);opacity:0}70%{transform:scale(1.14) rotate(2deg);opacity:1}100%{transform:scale(1) rotate(0);opacity:1}}
 @keyframes snb-shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-6px)}45%{transform:translateX(5px)}70%{transform:translateX(-3px)}}
@@ -369,7 +403,11 @@ stage=mk('div','snb-stage');
 var bgEl=bgSvg();bgEl.setAttribute('data-art','bg-watercolor');stage.appendChild(bgEl);
 stage.appendChild(guideSvg());
 var goalEl=mk('div','snb-goal','목표');goalEl.setAttribute('data-art','goal-marker');stage.appendChild(goalEl);
-var dogEl=mk('div','snb-dog');dogEl.setAttribute('data-art','dog');dogEl.appendChild(dogSvg());stage.appendChild(dogEl);
+var dogEl=mk('div','snb-dog');dogEl.setAttribute('data-art','dog');dogEl.setAttribute('aria-hidden','true');
+var dogClosedImg=mkImg('snb-dogimg snb-dog-closed',IMG_DOG_CLOSED),dogBarkImg=mkImg('snb-dogimg snb-dog-bark',IMG_DOG_BARK);
+dogEl.appendChild(dogClosedImg);dogEl.appendChild(dogBarkImg);
+guardImg([dogClosedImg,dogBarkImg],function(){if(rootEl.getAttribute('data-dog-img')==='fail')return;rootEl.setAttribute('data-dog-img','fail');var fb=dogFallbackSvg();fb.setAttribute('class',(fb.getAttribute('class')||'')+' snb-dogfb');dogEl.appendChild(fb);});
+stage.appendChild(dogEl);
 var ledgeEl=mk('div','snb-ledge');ledgeEl.setAttribute('data-art','top-ledge');ledgeEl.setAttribute('aria-hidden','true');ledgeEl.appendChild(ledgeSvg());stage.appendChild(ledgeEl);
 var zzz=mk('div','snb-zzz');zzz.setAttribute('data-art','zzz');zzz.setAttribute('aria-hidden','true');
 zzz.appendChild(mk('span','snb-z1','Z'));zzz.appendChild(mk('span','snb-z2','z'));zzz.appendChild(mk('span','snb-z3','z'));
@@ -378,7 +416,10 @@ var sayEl=mk('div','snb-say','...?');sayEl.setAttribute('data-art','suspicion-bu
 var bangEl=mk('div','snb-bang','!');bangEl.setAttribute('data-art','awake-mark');bangEl.setAttribute('aria-hidden','true');stage.appendChild(bangEl);
 var boneEl=mk('div','snb-bone');boneEl.setAttribute('data-art','bone-item');boneEl.setAttribute('aria-hidden','true');
 boneEl.appendChild(boneSvg());
-var handEl=mk('div','snb-hand');handEl.setAttribute('data-art','sneak-hand');handEl.setAttribute('aria-hidden','true');handEl.appendChild(handSvg());boneEl.appendChild(handEl);
+var handEl=mk('div','snb-hand');handEl.setAttribute('data-art','sneak-hand');handEl.setAttribute('aria-hidden','true');
+var handImg=mkImg('snb-handimg',IMG_HAND);handEl.appendChild(handImg);
+guardImg([handImg],function(){if(rootEl.getAttribute('data-hand-img')==='fail')return;rootEl.setAttribute('data-hand-img','fail');var fb=handFallbackSvg();fb.setAttribute('class',(fb.getAttribute('class')||'')+' snb-handfb');handEl.appendChild(fb);});
+boneEl.appendChild(handEl);
 stage.appendChild(boneEl);
 var barkEl=mk('div','snb-bark','컹!');barkEl.setAttribute('data-art','bark-text');barkEl.setAttribute('aria-hidden','true');stage.appendChild(barkEl);
 var fxEl=mk('div','snb-fx');fxEl.setAttribute('aria-hidden','true');stage.appendChild(fxEl);

@@ -9,6 +9,7 @@
 * 판정: 입구 높이 통과 x가 중심 ±0.065su 클린 +3 / ±0.125su 튕김 +2 / 그 외 0 · 골인마다 휴지통 이동 · 2골부터 창가 미풍
 * 부스터(10초): 15점↑ +6% / 9~14점 +3% / 그 외 0 (30초 45/27 · 60초 90/54) · 아트: 크래프트 종이 콜라주 교실(data-art)
 * v3.10.0: ① 포물선 궤적 점선은 올라가는 구간(상향)만 표시 — 꼭짓점 이후 하향은 숨김 ② 칠판의 '골인!'·'슛!'·화살표 낙서 제거 → 현재 점수만 크게 기록(.ppt-chalk-score)
+* v3.10.2: 휴지 든 손을 투명 WebP 스프라이트(./assets/minigames/paper-toss/hand-toss.webp · 512×512)로 교체 — 손 안의 종이 뭉치 위치를 공 중심(12%·77.5%)에 맞추고, 날아가는 동안 손은 스냅 후 숨김 · 로드 실패 시 기존 SVG 폴백
 */
 (function(root){
 'use strict';
@@ -21,10 +22,22 @@ var X0=0.12,V_FLOOR=0.60,V_DESK=0.76,V_BALL=0.775,BIN_H=0.21;
 var BIN_MIN=0.50,BIN_MAX=0.82,BIN_INIT=0.63;
 var CLEAN_HALF=0.065,BANK_HALF=0.125;
 var WIND_A=[0,0.11,0.22,0.33],WIND_LAB=['','미풍','바람','센바람'];
+var HAND_IMG='./assets/minigames/paper-toss/hand-toss.webp';
 function boostTh(dur){return{hi:Math.max(1,Math.round(15*dur/10000)),mid:Math.max(1,Math.round(9*dur/10000))};}
 function boosterFor(base,dur){var t=boostTh(dur);return base>=t.hi?0.06:(base>=t.mid?0.03:0);}
 function tierFor(r){return r>=0.06?'high':(r>=0.03?'mid':'none');}
 function mk(tag,cls,text){var n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=String(text);return n;}
+function mkImg(cls,src){var im=document.createElement('img');im.className=cls;im.alt='';im.setAttribute('aria-hidden','true');im.setAttribute('draggable','false');im.decoding='async';im.src=src;return im;}
+function guardImg(list,onFail){
+var failed=false;
+function fail(){if(failed)return;failed=true;onFail();}
+for(var i=0;i<list.length;i++)(function(im){
+function chk(){if(!(im.complete&&im.naturalWidth>0))fail();}
+im.addEventListener('load',chk);
+im.addEventListener('error',function(){fail();});
+if(im.complete)chk();
+})(list[i]);
+}
 function sv(tag,a){var n=document.createElementNS(SVGNS,tag);if(a)for(var k in a)if(Object.prototype.hasOwnProperty.call(a,k)&&a[k]!=null)n.setAttribute(k,String(a[k]));return n;}
 function sc(p,tag,a){var n=sv(tag,a);p.appendChild(n);return n;}
 function clear(node){while(node.firstChild)node.removeChild(node.firstChild);}
@@ -121,8 +134,8 @@ sc(s,'polygon',{points:'30,44 42,36 57,34 50,48 38,56 24,57',fill:'#EFE5D1'});
 sc(s,'path',{d:'M22 20 L36 22 L42 36 M30 44 L36 22 M16 34 L22 20',fill:'none',stroke:'#B9AB90','stroke-width':1.6,'stroke-linecap':'round',opacity:'0.8'});
 return s;
 }
-/* ── 인라인 SVG: 휴지를 든 깔끔한 만화 손 (플레이어 쪽 아래에서, 공 중심 70,70) ── */
-function buildHand(){
+/* ── 인라인 SVG 폴백: 휴지를 든 깔끔한 만화 손 (v3.10.2: 스프라이트 로드 실패 시에만 표시 · 공 중심 70,70) ── */
+function buildHandFallback(){
 var s=sv('svg',{class:'ppt-handsvg',viewBox:'0 0 140 140','aria-hidden':'true',focusable:'false'});
 function cap(d,w,col,edge){sc(s,'path',{d:d,fill:'none',stroke:edge||'#C98F6B','stroke-width':w+5,'stroke-linecap':'round'});sc(s,'path',{d:d,fill:'none',stroke:col||'#F6CBA8','stroke-width':w,'stroke-linecap':'round'});}
 /* 소매 → 팔 → 손바닥 */
@@ -192,12 +205,17 @@ var CSS_TEXT=`.ppt,.ppt *,.ppt *::before,.ppt *::after{box-sizing:border-box}
 .ppt-arc{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;opacity:0;transition:opacity .12s}
 .ppt-arc.ppt-arc-on{opacity:1}
 .ppt-arc-p{fill:none;stroke:#7A5A3A;stroke-width:3;stroke-linecap:round;stroke-dasharray:5 6;vector-effect:non-scaling-stroke;opacity:.6}
-.ppt-hand{position:absolute;left:12%;top:77.5%;width:34%;aspect-ratio:1;z-index:3;pointer-events:none;transform-origin:20% 86%;transform:translate(-50%,-50%) translate(calc(var(--ppt-pull,0) * -12px),calc(var(--ppt-pull,0) * 9px)) rotate(calc(var(--ppt-pull,0) * -9deg));will-change:transform;filter:drop-shadow(0 3px 4px rgba(60,40,20,.25))}
+.ppt-hand{position:absolute;left:12%;top:77.5%;width:56%;aspect-ratio:1;z-index:3;pointer-events:none;transform-origin:20% 86%;transform:translate(-50%,-50%) translate(calc(var(--ppt-pull,0) * -12px),calc(var(--ppt-pull,0) * 9px)) rotate(calc(var(--ppt-pull,0) * -7deg));will-change:transform;filter:drop-shadow(0 3px 4px rgba(60,40,20,.25))}
+.ppt-handimg{position:absolute;left:-23.2%;top:20.3%;width:100%;height:100%;display:block;pointer-events:none}
+.ppt-handfb{display:none;position:absolute;left:0;top:0;width:100%;height:100%}
+.ppt[data-hand-img="fail"] .ppt-handimg{display:none}
+.ppt[data-hand-img="fail"] .ppt-handfb{display:block}
+.ppt[data-hand-img="fail"] .ppt-hand{width:34%}
 .ppt-charging .ppt-hand{transition:transform 70ms ease-out}
 .ppt-hand.ppt-throw{animation:ppt-handsnap 250ms cubic-bezier(.2,.85,.3,1) both}
 .ppt-handsvg{display:block;width:100%;height:100%;overflow:visible}
-@keyframes ppt-handsnap{0%{transform:translate(-50%,-50%) translate(-12px,9px) rotate(-9deg)}42%{transform:translate(-50%,-50%) translate(20px,-18px) rotate(17deg) scale(1.03)}100%{transform:translate(-50%,-50%) translate(5px,-3px) rotate(3deg)}}
-.ppt-ball{position:absolute;left:12%;top:77.5%;width:9.5%;aspect-ratio:1;z-index:4;pointer-events:none;transform:translate(-50%,-50%) translate(calc(var(--ppt-pull,0) * -9px),calc(var(--ppt-pull,0) * 7px)) rotate(var(--ppt-rot,0deg));filter:drop-shadow(0 3px 3px rgba(60,40,20,.4))}
+@keyframes ppt-handsnap{0%{transform:translate(-50%,-50%) translate(-12px,9px) rotate(-7deg);opacity:1}24%{transform:translate(-50%,-50%) translate(10px,-9px) rotate(8deg) scale(1.02);opacity:.7}45%{transform:translate(-50%,-50%) translate(20px,-18px) rotate(15deg) scale(1.03);opacity:0}100%{transform:translate(-50%,-50%) translate(5px,-3px) rotate(3deg);opacity:0}}
+.ppt-ball{position:absolute;left:12%;top:77.5%;width:9.5%;aspect-ratio:1;z-index:4;pointer-events:none;opacity:0;transform:translate(-50%,-50%) translate(calc(var(--ppt-pull,0) * -9px),calc(var(--ppt-pull,0) * 7px)) rotate(var(--ppt-rot,0deg));filter:drop-shadow(0 3px 3px rgba(60,40,20,.4))}
 .ppt-charging .ppt-ball{transition:transform 70ms ease-out}
 .ppt-ball-svg{display:block;width:100%;height:100%}
 .ppt-ball.ppt-ball-in{animation:ppt-ballin 260ms ease-out}
@@ -293,7 +311,9 @@ arcEl.setAttribute('data-art','trajectory-hint');
 var arcPath=sc(arcEl,'path',{class:'ppt-arc-p',d:'M0 0'});
 var binEl=mk('div','ppt-bin');binEl.setAttribute('data-art','trash-bin');binEl.appendChild(buildBin());
 var fxEl=mk('div','ppt-fx');fxEl.setAttribute('aria-hidden','true');
-var handEl=mk('div','ppt-hand');handEl.setAttribute('data-art','throw-hand');handEl.setAttribute('aria-hidden','true');handEl.appendChild(buildHand());
+var handEl=mk('div','ppt-hand');handEl.setAttribute('data-art','throw-hand');handEl.setAttribute('aria-hidden','true');
+var handImg=mkImg('ppt-handimg',HAND_IMG);handEl.appendChild(handImg);
+guardImg([handImg],function(){if(rootEl.getAttribute('data-hand-img')==='fail')return;rootEl.setAttribute('data-hand-img','fail');var fb=buildHandFallback();fb.setAttribute('class',(fb.getAttribute('class')||'')+' ppt-handfb');handEl.appendChild(fb);if(ballEl)ballEl.style.opacity='1';});
 var ballEl=mk('div','ppt-ball');ballEl.setAttribute('data-art','paper-ball');ballEl.appendChild(buildBall());
 stageEl.appendChild(windEl);stageEl.appendChild(arcEl);stageEl.appendChild(binEl);stageEl.appendChild(handEl);stageEl.appendChild(fxEl);stageEl.appendChild(ballEl);
 var promptEl=mk('div','ppt-prompt');promptEl.setAttribute('data-art','hint-card');
@@ -494,9 +514,8 @@ resetTimer=0;
 if(!runningNow())return;
 if(lastVerdict==='clean'||lastVerdict==='bank')pickNext();
 fly=null;phase='idle';rootEl.setAttribute('data-phase','idle');
-ballEl.style.opacity='1';
+ballEl.style.opacity=rootEl.getAttribute('data-hand-img')==='fail'?'1':'0';
 placeBallRot(X0,V_BALL*ar,0);
-ballEl.classList.remove('ppt-ball-in');void ballEl.offsetWidth;ballEl.classList.add('ppt-ball-in');
 power=0;predX=-1;
 setPull(0);handEl.classList.remove('ppt-throw');
 arcEl.classList.remove('ppt-arc-on');
@@ -526,8 +545,9 @@ if(phase!=='charging'||!runningNow())return;
 power=powerAt(nowT());
 rootEl.classList.remove('ppt-charging');shootBtn.classList.remove('ppt-shoot-on');
 arcEl.classList.remove('ppt-arc-on');
+ballEl.style.opacity='1';
 handEl.classList.remove('ppt-throw');void handEl.offsetWidth;handEl.classList.add('ppt-throw');
-setPull(0);cancelT(pullTimer);pullTimer=later(function(){pullTimer=0;handEl.classList.remove('ppt-throw');},PULL_MS);
+setPull(0);cancelT(pullTimer);pullTimer=0;
 stopHum();
 var S=sMin+power*(smax-sMin);
 fly={S:S,w:windA,t0:nowT(),tHit:flightTime(S),phase:'air',spin:(power>0.5?-1:1),res:null,fromX:X0,fromY:V_BALL*ar};
