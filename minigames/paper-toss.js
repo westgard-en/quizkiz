@@ -3,8 +3,9 @@
 * 🗑️ 교실 휴지통 골인! (paper-toss) · Quizkiz 10초 미니게임 · 단일 JS(인라인 CSS·SVG, 외부 요청 0)
 * window.PaperTossGame = { id:'paper-toss', name:'🗑️ 교실 휴지통 골인!', emoji:'🗑️', start } · module.exports
 * start(container,{durationMs,onFinish(score,stats)}) → {stop(),destroy(),getState()} · 비DOM → 경고+no-op · 비유효 durationMs → 10000
+* v3.10.1: ① 하단 파워 게이지(골인 sweet 바) 삭제 ② 도착지점 동그라미 삭제 ③ 벽시계를 상단 빈 벽 중앙으로 ④ 포물선 각도 68°→74°(더 높게) ⑤ 휴지 든 손 백스윙→스냅 모션 + 교실 디자인 보강
 * stats={score,baseScore,boosterRate,boosterTier,clean,bank,misses,shots,combo,maxCombo,goals,durationMs} · 자연 종료 onFinish 1회(stop/destroy 0회)
-* 조작: 화면/슛 버튼 꾹 누르기 · Space/Enter 홀드(파워 0→100→0% 왕복, 편도 800ms) → 떼면 포물선 슛(68°, 중력 2.5su/s²)
+* 조작: 화면/슛 버튼 꾹 누르기 · Space/Enter 홀드(파워 0→100→0% 왕복, 편도 800ms) → 떼면 포물선 슛(74°, 중력 2.5su/s²)
 * 판정: 입구 높이 통과 x가 중심 ±0.065su 클린 +3 / ±0.125su 튕김 +2 / 그 외 0 · 골인마다 휴지통 이동 · 2골부터 창가 미풍
 * 부스터(10초): 15점↑ +6% / 9~14점 +3% / 그 외 0 (30초 45/27 · 60초 90/54) · 아트: 크래프트 종이 콜라주 교실(data-art)
 * v3.10.0: ① 포물선 궤적 점선은 올라가는 구간(상향)만 표시 — 꼭짓점 이후 하향은 숨김 ② 칠판의 '골인!'·'슛!'·화살표 낙서 제거 → 현재 점수만 크게 기록(.ppt-chalk-score)
@@ -14,7 +15,7 @@
 var GID='paper-toss',GNAME='🗑️ 교실 휴지통 골인!',GEMO='🗑️';
 var SATTR='data-qk-style',SVALUE='paper-toss',SVGNS='http://www.w3.org/2000/svg';
 var FF='"Jua","Pretendard","Apple SD Gothic Neo","Noto Sans KR",sans-serif';
-var DEFMS=10000,CHARGE_MS=800,G_ACC=2.5,THETA=68*Math.PI/180,RESET_MS=330,MISS_MS=230;
+var DEFMS=10000,CHARGE_MS=800,G_ACC=2.5,THETA=74*Math.PI/180,RESET_MS=330,MISS_MS=230,PULL_MS=260;
 var SIN=Math.sin(THETA),COS=Math.cos(THETA);
 var X0=0.12,V_FLOOR=0.60,V_DESK=0.76,V_BALL=0.775,BIN_H=0.21;
 var BIN_MIN=0.50,BIN_MAX=0.82,BIN_INIT=0.63;
@@ -65,7 +66,7 @@ sc(dg,'rect',{x:0,y:Y(V_DESK)+9,width:400,height:6,fill:'#7A4F2A',opacity:'0.14'
 ln(dg,0,Y(V_DESK),400,Y(V_DESK),'#8F653E',2.5);
 sc(dg,'path',{d:'M28 '+Y(0.86)+' q64 -8 136 -2 M210 '+Y(0.92)+' q70 -9 150 0',fill:'none',stroke:'#B9885A','stroke-width':1.6,opacity:'0.55'});
 // 창문(하늘·해·구름·커튼)
-var wy0=Y(0.06),wy1=Y(0.31),wh=d1(wy1-wy0-18);
+var wy0=Y(0.10),wy1=Y(0.325),wh=d1(wy1-wy0-18);
 var wg=gr(s,'window');
 sc(wg,'rect',{x:18,y:wy0,width:126,height:d1(wy1-wy0),fill:'#FFF9EC',stroke:'#D9C3A0','stroke-width':3});
 sc(wg,'rect',{x:27,y:wy0+9,width:108,height:wh,fill:'#BFE4F1'});
@@ -80,7 +81,7 @@ sc(wg,'rect',{x:12,y:wy1,width:138,height:9,rx:2,fill:'#D9C3A0'});
 sc(wg,'rect',{x:30,y:wy0-9,width:34,height:12,fill:'#F2E2B0',opacity:'0.85',transform:'rotate(-14 47 '+d1(wy0-3)+')'});
 sc(wg,'rect',{x:98,y:wy1+2,width:34,height:12,fill:'#F2E2B0',opacity:'0.85',transform:'rotate(9 115 '+d1(wy1+8)+')'});
 // 칠판(분필 글씨·분필통·테이프)
-var by0=Y(0.05),by1=Y(0.30);
+var by0=Y(0.105),by1=Y(0.315);
 var bg=gr(s,'chalkboard');
 sc(bg,'rect',{x:158,y:by0,width:228,height:d1(by1-by0),rx:4,fill:'#C89B6A',stroke:'#8F653E','stroke-width':3});
 sc(bg,'rect',{x:167,y:by0+9,width:210,height:d1(by1-by0-22),fill:'#3E6B58'});
@@ -91,11 +92,22 @@ sc(bg,'rect',{x:162,y:by1,width:220,height:9,rx:2,fill:'#A97B4F'});
 sc(bg,'rect',{x:190,y:by1-5,width:24,height:6,rx:3,fill:'#FFFDF5'});
 sc(bg,'rect',{x:302,y:by1-5,width:18,height:6,rx:3,fill:'#F7B7C8'});
 sc(bg,'rect',{x:246,y:by0-7,width:38,height:12,fill:'#F2E2B0',opacity:'0.85',transform:'rotate(5 265 '+d1(by0-1)+')'});
-// 벽시계(종이 오려 붙이기)
+// 벽시계 (v3.10.1: 상단 빈 벽 중앙 · 교실 앞벽 한가운데 매단 둥근 시계)
 var ck=gr(s,'wall-clock');
-sc(ck,'circle',{cx:70,cy:Y(0.45),r:21,fill:'#FFF9EC',stroke:'#C89B6A','stroke-width':4});
-ln(ck,70,Y(0.45),70,d1(Y(0.45)-13),'#5A4633',3);ln(ck,70,Y(0.45),81,d1(Y(0.45)+6),'#5A4633',2.4);
-sc(ck,'circle',{cx:70,cy:Y(0.45),r:2.4,fill:'#5A4633'});
+sc(ck,'line',{x1:200,y1:0,x2:200,y2:d1(Y(0.047)-19),stroke:'#A97B4F','stroke-width':2.4,opacity:'0.8'});
+sc(ck,'circle',{cx:200,cy:Y(0.047),r:23,fill:'#8F653E',opacity:'0.28'});
+sc(ck,'circle',{cx:199,cy:d1(Y(0.047)-1.5),r:21,fill:'#C89B6A'});
+sc(ck,'circle',{cx:199,cy:d1(Y(0.047)-1.5),r:17.5,fill:'#FFF9EC'});
+for(i=0;i<12;i++){var ca=i*Math.PI/6,cx1=199+Math.sin(ca)*13.2,cy1=d1(Y(0.047)-1.5)-Math.cos(ca)*13.2,cx2=199+Math.sin(ca)*15.2,cy2=d1(Y(0.047)-1.5)-Math.cos(ca)*15.2;ln(ck,d1(cx1),d1(cy1),d1(cx2),d1(cy2),'#B08D63',i%3===0?1.8:1,i%3===0?0.9:0.55);}
+ln(ck,199,d1(Y(0.047)-1.5),199,d1(Y(0.047)-1.5-9.5),'#5A4633',2.6);ln(ck,199,d1(Y(0.047)-1.5),207,d1(Y(0.047)-1.5+5),'#5A4633',2.2);
+sc(ck,'circle',{cx:199,cy:d1(Y(0.047)-1.5),r:2.4,fill:'#5A4633'});
+// 창턱 화분 (디자인 보강)
+var pl=gr(s,'windowsill-plant');
+sc(pl,'rect',{x:32,y:d1(wy1-2),width:22,height:17,rx:3,fill:'#C9744F',stroke:'#8F4E32','stroke-width':2});
+sc(pl,'rect',{x:29,y:d1(wy1-6),width:28,height:7,rx:2.5,fill:'#DE8A61',stroke:'#8F4E32','stroke-width':1.8});
+sc(pl,'path',{d:'M43 '+(wy1-6)+' C43 '+(wy1-6-10)+' 38 '+(wy1-6-15)+' 34 '+(wy1-6-18)+' C42 '+(wy1-6-16)+' 45 '+(wy1-6-12)+' 43 '+(wy1-6-6)+' Z',fill:'#6FA878',stroke:'#4F7F58','stroke-width':1.6});
+sc(pl,'path',{d:'M43 '+(wy1-6)+' C43 '+(wy1-6-12)+' 50 '+(wy1-6-17)+' 54 '+(wy1-6-14)+' C49 '+(wy1-6-12)+' 46 '+(wy1-6-9)+' 43 '+(wy1-6-4)+' Z',fill:'#7FBF88',stroke:'#4F7F58','stroke-width':1.6});
+sc(pl,'path',{d:'M43 '+(wy1-6)+' C40 '+(wy1-6-13)+' 43 '+(wy1-6-20)+' 47 '+(wy1-6-22)+' C48 '+(wy1-6-15)+' 46 '+(wy1-6-9)+' 43 '+(wy1-6-4)+' Z',fill:'#5E9A6C',stroke:'#4F7F58','stroke-width':1.6});
 return s;
 }
 /* ── 인라인 SVG: 구겨진 종이 뭉치 ── */
@@ -107,6 +119,23 @@ sc(s,'polygon',{points:'44,8 54,20 57,34 42,36 36,22',fill:'#E3D9C3'});
 sc(s,'polygon',{points:'4,23 12,12 20,6 22,20 16,34 4,37',fill:'#E9E0CC'});
 sc(s,'polygon',{points:'30,44 42,36 57,34 50,48 38,56 24,57',fill:'#EFE5D1'});
 sc(s,'path',{d:'M22 20 L36 22 L42 36 M30 44 L36 22 M16 34 L22 20',fill:'none',stroke:'#B9AB90','stroke-width':1.6,'stroke-linecap':'round',opacity:'0.8'});
+return s;
+}
+/* ── 인라인 SVG: 휴지를 든 깔끔한 만화 손 (플레이어 쪽 아래에서, 공 중심 70,70) ── */
+function buildHand(){
+var s=sv('svg',{class:'ppt-handsvg',viewBox:'0 0 140 140','aria-hidden':'true',focusable:'false'});
+function cap(d,w,col,edge){sc(s,'path',{d:d,fill:'none',stroke:edge||'#C98F6B','stroke-width':w+5,'stroke-linecap':'round'});sc(s,'path',{d:d,fill:'none',stroke:col||'#F6CBA8','stroke-width':w,'stroke-linecap':'round'});}
+/* 소매 → 팔 → 손바닥 */
+sc(s,'path',{d:'M0 140 L30 110',fill:'none',stroke:'#3F6E95','stroke-width':42,'stroke-linecap':'round'});
+sc(s,'path',{d:'M0 140 L30 110',fill:'none',stroke:'#86B7DB','stroke-width':35,'stroke-linecap':'round'});
+cap('M32 108 L56 86',26,'#F6CBA8','#C98F6B');
+sc(s,'ellipse',{cx:55,cy:84,rx:26,ry:21,fill:'#F6CBA8',stroke:'#C98F6B','stroke-width':3,transform:'rotate(-40 55 84)'});
+/* 손가락 3개 (공 아래쪽을 감쌈) */
+cap('M66 95 Q82 98 92 91',10,'#F6CBA8','#C98F6B');
+cap('M64 85 Q84 87 96 82',10,'#F8D2B2','#C98F6B');
+cap('M62 75 Q80 76 90 71',10,'#F6CBA8','#C98F6B');
+/* 엄지 (공 왼쪽 위로) */
+cap('M42 72 Q46 60 56 54',11,'#F8D2B2','#C98F6B');
 return s;
 }
 /* ── 인라인 SVG: 오리지널 철망 교실 휴지통 (입구 중심 = 상단 16/106 지점) ── */
@@ -163,12 +192,13 @@ var CSS_TEXT=`.ppt,.ppt *,.ppt *::before,.ppt *::after{box-sizing:border-box}
 .ppt-arc{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;opacity:0;transition:opacity .12s}
 .ppt-arc.ppt-arc-on{opacity:1}
 .ppt-arc-p{fill:none;stroke:#7A5A3A;stroke-width:3;stroke-linecap:round;stroke-dasharray:5 6;vector-effect:non-scaling-stroke;opacity:.6}
-.ppt-hint{position:absolute;width:12.5%;aspect-ratio:1;z-index:3;pointer-events:none;transform:translate(-50%,-50%);opacity:0;border:2.5px dashed #2F7A46;border-radius:50%}
-.ppt-hint.ppt-hint-on{opacity:.95}
-.ppt-hint.ppt-hb{border-color:#D98A1E}
-.ppt-hint.ppt-hm{border-color:#C2453C}
-.ppt-hint.ppt-hint-on.ppt-hm{opacity:.6}
-.ppt-ball{position:absolute;left:12%;top:77.5%;width:9.5%;aspect-ratio:1;z-index:4;pointer-events:none;transform:translate(-50%,-50%) rotate(var(--ppt-rot,0deg));filter:drop-shadow(0 3px 3px rgba(60,40,20,.4))}
+.ppt-hand{position:absolute;left:12%;top:77.5%;width:34%;aspect-ratio:1;z-index:3;pointer-events:none;transform-origin:20% 86%;transform:translate(-50%,-50%) translate(calc(var(--ppt-pull,0) * -12px),calc(var(--ppt-pull,0) * 9px)) rotate(calc(var(--ppt-pull,0) * -9deg));will-change:transform;filter:drop-shadow(0 3px 4px rgba(60,40,20,.25))}
+.ppt-charging .ppt-hand{transition:transform 70ms ease-out}
+.ppt-hand.ppt-throw{animation:ppt-handsnap 250ms cubic-bezier(.2,.85,.3,1) both}
+.ppt-handsvg{display:block;width:100%;height:100%;overflow:visible}
+@keyframes ppt-handsnap{0%{transform:translate(-50%,-50%) translate(-12px,9px) rotate(-9deg)}42%{transform:translate(-50%,-50%) translate(20px,-18px) rotate(17deg) scale(1.03)}100%{transform:translate(-50%,-50%) translate(5px,-3px) rotate(3deg)}}
+.ppt-ball{position:absolute;left:12%;top:77.5%;width:9.5%;aspect-ratio:1;z-index:4;pointer-events:none;transform:translate(-50%,-50%) translate(calc(var(--ppt-pull,0) * -9px),calc(var(--ppt-pull,0) * 7px)) rotate(var(--ppt-rot,0deg));filter:drop-shadow(0 3px 3px rgba(60,40,20,.4))}
+.ppt-charging .ppt-ball{transition:transform 70ms ease-out}
 .ppt-ball-svg{display:block;width:100%;height:100%}
 .ppt-ball.ppt-ball-in{animation:ppt-ballin 260ms ease-out}
 @keyframes ppt-ballin{0%{opacity:.4;transform:translate(-50%,-50%) scale(.55)}70%{transform:translate(-50%,-50%) scale(1.08)}100%{opacity:1;transform:translate(-50%,-50%) scale(1)}}
@@ -183,11 +213,11 @@ var CSS_TEXT=`.ppt,.ppt *,.ppt *::before,.ppt *::after{box-sizing:border-box}
 .ppt-prompt{display:flex;align-items:center;justify-content:center;gap:6px;height:clamp(22px,3.2vh,28px);font-size:clamp(11px,1.7vh,14px);font-weight:900;color:#7A5A3A;white-space:nowrap}
 .ppt-kbd{padding:2px 7px;border-radius:8px;background:#FFF8EA;border:1.5px solid #D8BF98;font-family:inherit;font-size:.82em;font-weight:800;color:#7A5A3A}
 .ppt-ctrl{display:flex;flex-direction:column;gap:5px}
-.ppt-gauge{position:relative;height:clamp(20px,2.9vh,26px);border-radius:999px;background:#EAD7B7;overflow:hidden;box-shadow:inset 0 2px 4px rgba(90,70,51,.28)}
-.ppt-charging .ppt-gauge{box-shadow:inset 0 2px 4px rgba(90,70,51,.28),0 0 0 2px #F6C453}
-.ppt-fill{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:999px;background:linear-gradient(90deg,#F6C453,#F09A3E 65%,#E8615A);pointer-events:none}
-.ppt-sweet{position:absolute;top:0;bottom:0;left:0;width:0;background:repeating-linear-gradient(135deg,rgba(255,255,255,.6) 0 3px,rgba(47,122,70,.5) 3px 9px);border-left:2px dashed #2F7A46;border-right:2px dashed #2F7A46;opacity:.9;pointer-events:none}
-.ppt-gtxt{position:absolute;left:9px;top:50%;transform:translateY(-50%);z-index:2;font-size:clamp(9px,1.4vh,11px);font-weight:900;color:#6B4A2A;text-shadow:0 1px 0 rgba(255,255,255,.8);pointer-events:none}
+
+
+
+
+
 .ppt-shoot{position:relative;width:100%;height:clamp(60px,10vh,84px);min-height:56px;border-radius:20px;border:3px solid #FFFDF7;background:linear-gradient(180deg,#F7C633,#EFA232 58%,#DD8526);color:#4A3410;font-family:inherit;font-weight:900;font-size:clamp(19px,2.9vh,25px);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 5px 0 #AE6A1B;touch-action:none;-webkit-tap-highlight-color:transparent;transition:transform 60ms,box-shadow 60ms}
 .ppt-shoot.ppt-shoot-on{transform:translateY(4px);box-shadow:0 1px 0 #AE6A1B;background:linear-gradient(180deg,#F2B333,#E2922B 60%,#C9741F)}
 .ppt-key{position:absolute;right:12px;top:50%;transform:translateY(-50%);font-family:inherit;font-size:12px;font-weight:800;padding:4px 8px;border-radius:8px;background:rgba(255,255,255,.72);color:#7A5A12;border:1px solid rgba(122,90,18,.25)}
@@ -225,7 +255,7 @@ var clean=0,bank=0,misses=0,shots=0,combo=0,maxCombo=0,baseScore=0,finalScore=0,
 var binX=BIN_INIT,windDir=0,windPow=0,windA=0;
 var ar=1.25,dy=0.5,sReach=1.5,sMin=1.3,smax=2.1,vMouth=0.43;
 var pStar=0.5,sweetLo=0.4,sweetHi=0.5,zoneLo=0.35,zoneHi=0.55;
-var power=0,predX=-1,chargeT=0,fly=null,resetTimer=0;
+var power=0,predX=-1,chargeT=0,fly=null,resetTimer=0,pullTimer=0;
 var muted=false,userActed=false;
 var timers=new Set(),rafId=0,actx=null,humOsc=null,humGain=null,noiseSeed=97531,overEl=null;
 var reduceMotion=false;try{reduceMotion=!!(root.matchMedia&&root.matchMedia('(prefers-reduced-motion: reduce)').matches);}catch(e){}
@@ -262,24 +292,19 @@ var arcEl=sv('svg',{class:'ppt-arc',viewBox:'0 0 100 100',preserveAspectRatio:'n
 arcEl.setAttribute('data-art','trajectory-hint');
 var arcPath=sc(arcEl,'path',{class:'ppt-arc-p',d:'M0 0'});
 var binEl=mk('div','ppt-bin');binEl.setAttribute('data-art','trash-bin');binEl.appendChild(buildBin());
-var hintEl=mk('div','ppt-hint');hintEl.setAttribute('data-art','landing-hint');hintEl.setAttribute('aria-hidden','true');
 var fxEl=mk('div','ppt-fx');fxEl.setAttribute('aria-hidden','true');
+var handEl=mk('div','ppt-hand');handEl.setAttribute('data-art','throw-hand');handEl.setAttribute('aria-hidden','true');handEl.appendChild(buildHand());
 var ballEl=mk('div','ppt-ball');ballEl.setAttribute('data-art','paper-ball');ballEl.appendChild(buildBall());
-stageEl.appendChild(windEl);stageEl.appendChild(arcEl);stageEl.appendChild(binEl);stageEl.appendChild(hintEl);stageEl.appendChild(fxEl);stageEl.appendChild(ballEl);
+stageEl.appendChild(windEl);stageEl.appendChild(arcEl);stageEl.appendChild(binEl);stageEl.appendChild(handEl);stageEl.appendChild(fxEl);stageEl.appendChild(ballEl);
 var promptEl=mk('div','ppt-prompt');promptEl.setAttribute('data-art','hint-card');
 promptEl.appendChild(mk('span','ppt-prompt-t','꾹 눌러 모으고, 떼면 슛!'));
 promptEl.appendChild(mk('kbd','ppt-kbd','Space'));
 var ctrl=mk('div','ppt-ctrl');
-var gaugeEl=mk('div','ppt-gauge');gaugeEl.setAttribute('data-art','power-gauge');gaugeEl.setAttribute('role','meter');
-gaugeEl.setAttribute('aria-label','파워 게이지');gaugeEl.setAttribute('aria-valuemin','0');gaugeEl.setAttribute('aria-valuemax','100');gaugeEl.setAttribute('aria-valuenow','0');
-var gaugeFill=mk('i','ppt-fill');
-var sweetEl=mk('i','ppt-sweet');sweetEl.setAttribute('data-art','sweet-zone');
-gaugeEl.appendChild(gaugeFill);gaugeEl.appendChild(sweetEl);gaugeEl.appendChild(mk('span','ppt-gtxt','파워'));
 var shootBtn=mk('button','ppt-shoot');shootBtn.type='button';shootBtn.setAttribute('data-art','shoot-button');
 shootBtn.setAttribute('aria-label','꾹 눌러 파워를 모으고 떼면 던지기');
 shootBtn.appendChild(mk('span','ppt-shoot-t',GEMO+' 꾹 눌러 던지기!'));
 shootBtn.appendChild(mk('kbd','ppt-key','Space'));
-ctrl.appendChild(gaugeEl);ctrl.appendChild(shootBtn);
+ctrl.appendChild(shootBtn);
 var srEl=mk('div','ppt-sr');srEl.setAttribute('role','status');srEl.setAttribute('aria-live','polite');
 card.appendChild(hud);card.appendChild(barEl);card.appendChild(stageEl);card.appendChild(promptEl);card.appendChild(ctrl);card.appendChild(srEl);
 rootEl.appendChild(card);
@@ -308,8 +333,6 @@ zoneLo=Math.max(pr,clamp01((solveS(binX-BANK_HALF,windA)-sMin)/(smax-sMin)));
 zoneHi=clamp01((solveS(binX+BANK_HALF,windA)-sMin)/(smax-sMin));
 binEl.style.left=(binX*100).toFixed(2)+'%';
 binEl.style.top=(vMouth*100).toFixed(2)+'%';
-sweetEl.style.left=(sweetLo*100).toFixed(2)+'%';
-sweetEl.style.width=(Math.max(0.005,sweetHi-sweetLo)*100).toFixed(2)+'%';
 renderWind();
 }
 function renderWind(){
@@ -474,9 +497,9 @@ fly=null;phase='idle';rootEl.setAttribute('data-phase','idle');
 ballEl.style.opacity='1';
 placeBallRot(X0,V_BALL*ar,0);
 ballEl.classList.remove('ppt-ball-in');void ballEl.offsetWidth;ballEl.classList.add('ppt-ball-in');
-gaugeFill.style.width='0%';gaugeEl.setAttribute('aria-valuenow','0');
 power=0;predX=-1;
-hintEl.className='ppt-hint';arcEl.classList.remove('ppt-arc-on');
+setPull(0);handEl.classList.remove('ppt-throw');
+arcEl.classList.remove('ppt-arc-on');
 rootEl.classList.remove('ppt-charging');shootBtn.classList.remove('ppt-shoot-on');
 }
 /* ── 차징·발사 ── */
@@ -485,22 +508,16 @@ if(!runningNow()||phase!=='idle')return;
 phase='charging';rootEl.setAttribute('data-phase','charging');
 chargeT=nowT();power=0;predX=-1;
 rootEl.classList.add('ppt-charging');shootBtn.classList.add('ppt-shoot-on');
-hintEl.className='ppt-hint';
+setPull(0);handEl.classList.remove('ppt-throw');
 startHum();
 updateCharge(chargeT);
 }
+function setPull(p){stageEl.style.setProperty('--ppt-pull',Math.max(0,Math.min(1,p)).toFixed(3));}
 function updateCharge(t){
 power=powerAt(t);
-gaugeFill.style.width=(power*100).toFixed(1)+'%';
-gaugeEl.setAttribute('aria-valuenow',String(Math.round(power*100)));
+setPull(power);
 var S=sMin+power*(smax-sMin),px=crossX(S,windA);
 predX=px;
-if(px>=0){
-var ad=Math.abs(px-binX);
-hintEl.style.left=(px*100).toFixed(2)+'%';
-hintEl.style.top=(vMouth*100).toFixed(2)+'%';
-hintEl.className='ppt-hint ppt-hint-on '+(ad<=CLEAN_HALF?'ppt-hc':(ad<=BANK_HALF?'ppt-hb':'ppt-hm'));
-}else hintEl.className='ppt-hint';
 drawArc(S,windA);
 updateHum(power);
 }
@@ -508,7 +525,9 @@ function releaseCharge(){
 if(phase!=='charging'||!runningNow())return;
 power=powerAt(nowT());
 rootEl.classList.remove('ppt-charging');shootBtn.classList.remove('ppt-shoot-on');
-hintEl.className='ppt-hint';arcEl.classList.remove('ppt-arc-on');
+arcEl.classList.remove('ppt-arc-on');
+handEl.classList.remove('ppt-throw');void handEl.offsetWidth;handEl.classList.add('ppt-throw');
+setPull(0);cancelT(pullTimer);pullTimer=later(function(){pullTimer=0;handEl.classList.remove('ppt-throw');},PULL_MS);
 stopHum();
 var S=sMin+power*(smax-sMin);
 fly={S:S,w:windA,t0:nowT(),tHit:flightTime(S),phase:'air',spin:(power>0.5?-1:1),res:null,fromX:X0,fromY:V_BALL*ar};
@@ -575,15 +594,15 @@ function finish(){
 if(finished||stopped||destroyed)return;
 finished=true;
 if(rafId){caf(rafId);rafId=0;}
-clearTimers();resetTimer=0;
+clearTimers();resetTimer=0;pullTimer=0;
 stopHum();detach();
+handEl.classList.remove('ppt-throw');setPull(0);
 phase='finished';rootEl.setAttribute('data-phase','finished');
 var rate=boosterFor(baseScore,dur);
 finalScore=baseScore===0?0:Math.round(baseScore*(1+rate));
 scoreVal.textContent=String(finalScore);
 if(chalkTextEl)chalkTextEl.textContent=String(finalScore)+'점';
-timeFill.style.width='0%';gaugeFill.style.width='0%';gaugeEl.setAttribute('aria-valuenow','0');
-hintEl.className='ppt-hint';arcEl.classList.remove('ppt-arc-on');
+timeFill.style.width='0%';arcEl.classList.remove('ppt-arc-on');
 rootEl.classList.remove('ppt-charging');shootBtn.classList.remove('ppt-shoot-on');
 sFin();
 showResult(rate);
@@ -595,7 +614,7 @@ function stop(){
 if(stopped||destroyed)return;
 stopped=true;
 if(rafId){caf(rafId);rafId=0;}
-clearTimers();resetTimer=0;
+clearTimers();resetTimer=0;pullTimer=0;
 detach();cA();
 if(!finished){phase='stopped';rootEl.setAttribute('data-phase','stopped');}
 }
@@ -620,7 +639,7 @@ sweetLo:Math.round(sweetLo*1000)/1000,sweetHi:Math.round(sweetHi*1000)/1000,zone
 binX:Math.round(binX*1000)/1000,windDir:windDir,windPow:windPow,
 boosterRate:rate,boosterTier:tierFor(rate),boostHi:th.hi,boostMid:th.mid,
 durationMs:dur,timeLeftMs:live?Math.max(0,Math.round(dur-(nowT()-startedAt))):0,
-muted:muted,lastVerdict:lastVerdict,arcD:arcPath.getAttribute('d')||'',chalk:chalkTextEl?chalkTextEl.textContent:''};
+muted:muted,lastVerdict:lastVerdict,arcD:arcPath.getAttribute('d')||'',chalk:chalkTextEl?chalkTextEl.textContent:'',pull:Math.round(power*1000)/1000,handThrow:handEl.classList.contains('ppt-throw'),theta:Math.round(THETA*180/Math.PI),gauge:!!rootEl.querySelector('.ppt-gauge'),hint:!!rootEl.querySelector('.ppt-hint')};
 }
 /* ── 입력 ── */
 function onDown(ev){

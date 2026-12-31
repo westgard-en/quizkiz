@@ -29,10 +29,9 @@
     /* v3.6.0: ID-014 ~ ID-021 신규 8종 */
     'pipe-turn': '__qkPipeTurnLast', 'wood-chop': '__qkWoodChopLast', 'mole-bonk': '__qkMoleBonkLast', 'color-mix': '__qkColorMixLast', 'cake-pin': '__qkCakePinLast',
     /* v3.8.0: ID-022 ~ ID-029 중 4종 유지 (v3.10.0: 면발·계란·버블랩·얼음 썰매 삭제) */
-    'croc-tooth': '__qkCrocToothLast', 'fly-swat': '__qkFlySwatLast', 'soap-bubble': '__qkSoapBubbleLast', 'paper-toss': '__qkPaperTossLast',
+    'fly-swat': '__qkFlySwatLast', 'soap-bubble': '__qkSoapBubbleLast', 'paper-toss': '__qkPaperTossLast',
     /* v3.10.0: ID-031 ~ ID-035 신규 5종 */
-    'tissue-wipe': '__qkTissueWipeLast', 'sneaky-bone': '__qkSneakyBoneLast', 'frame-level': '__qkFrameLevelLast',
-    'fuse-blow': '__qkFuseBlowLast', 'cat-umbrella': '__qkCatUmbrellaLast',
+    'sneaky-bone': '__qkSneakyBoneLast', 'frame-level': '__qkFrameLevelLast', 'cat-umbrella': '__qkCatUmbrellaLast',
   };
   function overlay(html) {
     const el = document.createElement('div');

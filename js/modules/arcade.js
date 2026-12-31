@@ -374,11 +374,6 @@
       const score = Math.round(Number(payload.score) || 0);
       v = score; label = score + '점 · 꽂기 ' + placements + '번'; main = placements + '번 꽂기! · ' + score + '점';
       tierIdx = qkBoostTierOfResult('cake-pin', payload);
-    } else if (g.id === 'croc-tooth') {
-      const pulled = Math.max(0, Math.round(Number(payload.pulled) || 0));
-      const score = Math.round(Number(payload.score) || 0);
-      v = score; label = score + '점 · 이빨 ' + pulled + '개'; main = pulled + '개 뽑기! · ' + score + '점';
-      tierIdx = qkBoostTierOfResult('croc-tooth', payload);
     } else if (g.id === 'fly-swat') {
       const hits = Math.max(0, Math.round(Number(payload.hits) || 0));
       const score = Math.round(Number(payload.score) || 0);
@@ -394,11 +389,6 @@
       const score = Math.round(Number(payload.score) || 0);
       v = score; label = score + '점 · ' + baseScore + '점'; main = baseScore + '점! · ' + score + '점';
       tierIdx = qkBoostTierOfResult('paper-toss', payload);
-    } else if (g.id === 'tissue-wipe') {
-      const wipes = Math.max(0, Math.round(Number(payload.wipes) || 0));
-      const score = Math.round(Number(payload.score) || 0);
-      v = score; label = score + '점 · 닦기 ' + wipes + '번'; main = wipes + '번 닦기! · ' + score + '점';
-      tierIdx = qkBoostTierOfResult('tissue-wipe', payload);
     } else if (g.id === 'sneaky-bone') {
       const bones = Math.max(0, Math.round(Number(payload.bones) || 0));
       const score = Math.round(Number(payload.score) || 0);
@@ -409,11 +399,6 @@
       const score = Math.round(Number(payload.score) || 0);
       v = score; label = score + '점 · 성공 ' + okN + '번'; main = '성공 ' + okN + '번! · ' + score + '점';
       tierIdx = qkBoostTierOfResult('frame-level', payload);
-    } else if (g.id === 'fuse-blow') {
-      const clears = Math.max(0, Math.round(Number(payload.clears) || 0));
-      const score = Math.round(Number(payload.score) || 0);
-      v = score; label = score + '점 · 불기 ' + clears + '번'; main = clears + '번 불기! · ' + score + '점';
-      tierIdx = qkBoostTierOfResult('fuse-blow', payload);
     } else if (g.id === 'cat-umbrella') {
       const dry = Math.round(Number(payload.dryness) || 0);
       const score = Math.round(Number(payload.score) || 0);

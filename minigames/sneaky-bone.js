@@ -14,6 +14,7 @@
  * · 부스터: 10초 기준 330점↑ +6% · 150점↑ +3%(8~60초 dur/10000 선형) · 단판(3~7초) 88점↑ +6% · 72점↑ +3% · score = round(baseScore×(1+rate)), 0점→0
  * · Web Audio 합성(살금살금 발소리 틱·...? 의심 차임·컹! 코믹 멍멍·성공 띠링 팡파르·종료 차임) + HUD 🔊/🔇(aria-pressed) · prefers-reduced-motion 대응
  * · 아트: 따뜻한 동화 수채화/파스텔 벡터(노랑 #fff3d1·민트 #d6f3e8·따뜻한 갈색 #a8764f, 수채 얼룩·종이결) · data-art 부착
+ * · v3.10.1 디자인 전면 수정: 무서운 불독(얼굴 위쪽=눈 위는 울타리 가림막 뒤로 숨고 입·아랫니·침이 보임 · 침 뚝뚝) · 손은 개 쪽이 아니라 아래쪽(플레이어 쪽)에서 뼈다귀를 잡는 깔끔한 둥근 만화 손
  */
 (function(root){
 'use strict';
@@ -94,53 +95,87 @@ var s=sv('svg',{class:'snb-guide','data-art':'pull-guide',viewBox:'0 0 100 100',
 sc(s,'path',{d:'M63 45 Q68 63 46 80',fill:'none',stroke:'#a8764f','stroke-width':3,'stroke-dasharray':'1 6','stroke-linecap':'round',opacity:'0.35','vector-effect':'non-scaling-stroke'});
 return s;
 }
-/* ── 인라인 SVG: 둥근 동화풍 강아지(몸통·귀·잠자는 눈·깨어난 눈·입) ── */
+/* ── 인라인 SVG: 무서운 불독 (v3.10.1) — 눈 위는 울타리 가림막 뒤, 입·아랫니·침이 보임 ── */
 function dogSvg(){
-var s=sv('svg',{class:'snb-dogsvg',viewBox:'0 0 240 232','aria-hidden':'true',focusable:'false'});
-var g=sc(s,'g',{'data-art':'dog-cushion'});
-sc(g,'ellipse',{cx:120,cy:196,rx:98,ry:26,fill:'#a9dfc9',stroke:'#7fc2a7','stroke-width':3.5});
-sc(g,'ellipse',{cx:120,cy:193,rx:82,ry:17,fill:'#c9efe0',opacity:'0.85'});
-sc(g,'ellipse',{cx:120,cy:193,rx:66,ry:11,fill:'none',stroke:'#8fd0b7','stroke-width':2,'stroke-dasharray':'2 6',opacity:'0.9'});
-var b=sc(s,'g',{'data-art':'dog-body'});
-sc(b,'ellipse',{cx:120,cy:188,rx:72,ry:15,fill:'#5f8f78',opacity:'0.22'});
-sc(b,'ellipse',{cx:120,cy:160,rx:56,ry:44,fill:'#fff3d9',stroke:'#a8764f','stroke-width':3.5});
-sc(b,'ellipse',{cx:120,cy:172,rx:32,ry:28,fill:'#fffaf0',opacity:'0.9'});
-sc(b,'ellipse',{cx:92,cy:194,rx:20,ry:11,fill:'#fff3d9',stroke:'#a8764f','stroke-width':3.5});
-sc(b,'ellipse',{cx:148,cy:194,rx:20,ry:11,fill:'#fff3d9',stroke:'#a8764f','stroke-width':3.5});
-sc(b,'path',{d:'M86 196 v6 M92 195 v7 M98 196 v6 M142 196 v6 M148 195 v7 M154 196 v6',stroke:'#c49a72','stroke-width':2,'stroke-linecap':'round'});
-sc(b,'ellipse',{cx:120,cy:100,rx:66,ry:58,fill:'#fff3d9',stroke:'#a8764f','stroke-width':3.5});
-sc(b,'ellipse',{cx:90,cy:84,rx:30,ry:26,fill:'#e2b58c',opacity:'0.9',transform:'rotate(-14 90 84)'});
-sc(b,'ellipse',{cx:120,cy:122,rx:32,ry:24,fill:'#fffbf1'});
-sc(b,'ellipse',{cx:78,cy:124,rx:13,ry:7,fill:'#f6b09c',opacity:'0.7'});
-sc(b,'ellipse',{cx:162,cy:124,rx:13,ry:7,fill:'#f6b09c',opacity:'0.7'});
-sc(b,'ellipse',{cx:120,cy:110,rx:11,ry:8,fill:'#6b4a33'});
-sc(b,'ellipse',{cx:116.5,cy:107.5,rx:3.4,ry:2.1,fill:'#fff',opacity:'0.6'});
+var s=sv('svg',{class:'snb-dogsvg',viewBox:'0 0 260 230','aria-hidden':'true',focusable:'false'});
+/* 목줄+가슴 */
+var co=sc(s,'g',{'data-art':'dog-collar'});
+sc(co,'ellipse',{cx:130,cy:226,rx:86,ry:30,fill:'#b9825a',stroke:'#7d5433','stroke-width':4});
+sc(co,'path',{d:'M48 200 Q130 224 212 200 L212 220 Q130 244 48 220 Z',fill:'#7c3b34',stroke:'#4f221d','stroke-width':4,'stroke-linejoin':'round'});
+var sp=[[62,220],[92,229],[130,233],[168,229],[198,220]],i;
+for(i=0;i<sp.length;i++){var x=sp[i][0],y=sp[i][1];sc(co,'path',{d:'M'+(x-8)+' '+y+' L'+x+' '+(y+15)+' L'+(x+8)+' '+y+' Z',fill:'#f0c85a',stroke:'#8a6420','stroke-width':2.4,'stroke-linejoin':'round'});}
+/* 머리 */
+var hd=sc(s,'g',{'data-art':'dog-head'});
+sc(hd,'ellipse',{cx:130,cy:112,rx:106,ry:94,fill:'#c8935c',stroke:'#7d5433','stroke-width':4.5});
+sc(hd,'path',{d:'M70 52 Q130 30 190 52 M84 36 Q130 18 176 36',fill:'none',stroke:'#9c6a3e','stroke-width':4,'stroke-linecap':'round',opacity:'0.6'});
+sc(hd,'ellipse',{cx:184,cy:96,rx:44,ry:38,fill:'#a97444',opacity:'0.85',transform:'rotate(-8 184 96)'});
+/* 접힌 귀 */
 var ears=sc(s,'g',{'data-art':'dog-ears'});
-sc(ears,'path',{class:'snb-ear snb-ear-l',d:'M66 58 C40 44 18 66 22 98 C25 122 46 134 58 120 C50 104 48 84 56 70 C60 64 64 60 66 58 Z',fill:'#b9825a',stroke:'#8f5f3e','stroke-width':3.5});
-sc(ears,'path',{class:'snb-ear snb-ear-r',d:'M174 58 C200 44 222 66 218 98 C215 122 194 134 182 120 C190 104 192 84 184 70 C180 64 176 60 174 58 Z',fill:'#b9825a',stroke:'#8f5f3e','stroke-width':3.5});
+sc(ears,'path',{class:'snb-ear snb-ear-l',d:'M44 62 C16 54 8 86 26 112 C38 128 56 118 54 102 Z',fill:'#8f5f3e',stroke:'#5f3d26','stroke-width':4,'stroke-linejoin':'round'});
+sc(ears,'path',{class:'snb-ear snb-ear-r',d:'M216 62 C244 54 252 86 234 112 C222 128 204 118 206 102 Z',fill:'#8f5f3e',stroke:'#5f3d26','stroke-width':4,'stroke-linejoin':'round'});
+/* 화난 눈썹 */
+var br=sc(s,'g',{'data-art':'dog-brows'});
+sc(br,'path',{d:'M64 86 Q96 66 126 92',fill:'none',stroke:'#6e4728','stroke-width':11,'stroke-linecap':'round'});
+sc(br,'path',{d:'M196 86 Q164 66 134 92',fill:'none',stroke:'#6e4728','stroke-width':11,'stroke-linecap':'round'});
+/* 잠자는 눈 (기본) */
 var es=sc(s,'g',{'data-art':'dog-eyes-sleep',class:'snb-esleep'});
-sc(es,'path',{d:'M84 96 Q97 110 110 96',fill:'none',stroke:'#6b4a33','stroke-width':4.6,'stroke-linecap':'round'});
-sc(es,'path',{d:'M130 96 Q143 110 156 96',fill:'none',stroke:'#6b4a33','stroke-width':4.6,'stroke-linecap':'round'});
+sc(es,'path',{d:'M86 100 Q106 114 126 100',fill:'none',stroke:'#4a3222','stroke-width':5.5,'stroke-linecap':'round'});
+sc(es,'path',{d:'M134 100 Q154 114 174 100',fill:'none',stroke:'#4a3222','stroke-width':5.5,'stroke-linecap':'round'});
+sc(es,'path',{d:'M90 84 Q106 78 122 84 M138 84 Q154 78 170 84',fill:'none',stroke:'#7d5433','stroke-width':3,'stroke-linecap':'round',opacity:'0.7'});
+/* 깨어난 눈 */
 var ea=sc(s,'g',{'data-art':'dog-eyes-awake',class:'snb-eawake'});
-sc(ea,'circle',{cx:97,cy:96,r:16,fill:'#fffdf6',stroke:'#8f5f3e','stroke-width':3});
-sc(ea,'circle',{cx:143,cy:96,r:16,fill:'#fffdf6',stroke:'#8f5f3e','stroke-width':3});
+sc(ea,'circle',{cx:106,cy:100,r:16,fill:'#fdf3d4',stroke:'#5a3a22','stroke-width':4});
+sc(ea,'circle',{cx:154,cy:100,r:16,fill:'#fdf3d4',stroke:'#5a3a22','stroke-width':4});
 var pu=sc(ea,'g',{class:'snb-pupil'});
-sc(pu,'circle',{cx:99,cy:100,r:8.2,fill:'#4a3222'});
-sc(pu,'circle',{cx:145,cy:100,r:8.2,fill:'#4a3222'});
-sc(pu,'circle',{cx:96,cy:97,r:2.8,fill:'#fff'});
-sc(pu,'circle',{cx:142,cy:97,r:2.8,fill:'#fff'});
+sc(pu,'circle',{cx:109,cy:102,r:8.5,fill:'#c98a1f'});
+sc(pu,'circle',{cx:157,cy:102,r:8.5,fill:'#c98a1f'});
+sc(pu,'circle',{cx:109,cy:102,r:4,fill:'#1e1410'});
+sc(pu,'circle',{cx:157,cy:102,r:4,fill:'#1e1410'});
+sc(pu,'circle',{cx:106,cy:98,r:2.4,fill:'#fffdf4'});
+sc(pu,'circle',{cx:154,cy:98,r:2.4,fill:'#fffdf4'});
+/* 주둥이·주름 */
+sc(hd,'ellipse',{cx:130,cy:150,rx:82,ry:54,fill:'#f3e0c4',stroke:'#7d5433','stroke-width':4});
+sc(hd,'path',{d:'M54 136 Q46 172 72 188 M206 136 Q214 172 188 188',fill:'none',stroke:'#7d5433','stroke-width':4,'stroke-linecap':'round'});
+sc(hd,'path',{d:'M86 136 Q92 122 104 130 M174 136 Q168 122 156 130',fill:'none',stroke:'#c9a77e','stroke-width':3.4,'stroke-linecap':'round',opacity:'0.8'});
+/* 코 */
+sc(hd,'path',{d:'M112 126 Q130 112 148 126 Q150 146 130 151 Q110 146 112 126 Z',fill:'#3c2a22'});
+sc(hd,'ellipse',{cx:123,cy:127,rx:7,ry:3.6,fill:'#fffdf4',opacity:'0.4'});
+/* 입 3종 + 기본 */
 var mo=sc(s,'g',{'data-art':'dog-mouth'});
 var m1=sc(mo,'g',{class:'snb-msmile'});
-sc(m1,'path',{d:'M120 118 V125 M120 125 C114 133 104 133 100 126 M120 125 C126 133 136 133 140 126',fill:'none',stroke:'#8f5f3e','stroke-width':3.2,'stroke-linecap':'round'});
+sc(m1,'path',{d:'M130 151 V161 M130 161 Q108 173 88 158 M130 161 Q152 173 172 158',fill:'none',stroke:'#5a3a22','stroke-width':4.8,'stroke-linecap':'round'});
+sc(m1,'path',{d:'M92 159 L101 173 L110 162 Z M168 159 L159 173 L150 162 Z',fill:'#fffdf4',stroke:'#5a3a22','stroke-width':3,'stroke-linejoin':'round'});
+sc(m1,'path',{d:'M114 164 L119 155 L124 165 Z M146 164 L141 155 L136 165 Z',fill:'#fffdf4',stroke:'#5a3a22','stroke-width':2.4,'stroke-linejoin':'round'});
 var m2=sc(mo,'g',{class:'snb-mo'});
-sc(m2,'ellipse',{cx:120,cy:134,rx:11,ry:10,fill:'#8a4a44',stroke:'#8f5f3e','stroke-width':3});
+sc(m2,'ellipse',{cx:130,cy:170,rx:34,ry:17,fill:'#692b31',stroke:'#5a3a22','stroke-width':4});
+sc(m2,'path',{d:'M100 163 L106 174 L112 162 L118 175 L124 162 L130 176 L136 162 L142 175 L148 162 L154 174 L160 163',fill:'none',stroke:'#fffdf4','stroke-width':5,'stroke-linejoin':'round','stroke-linecap':'round'});
 var m3=sc(mo,'g',{class:'snb-mbark'});
-sc(m3,'path',{d:'M102 130 C112 126 128 126 138 130 C137 150 128 160 120 160 C112 160 103 150 102 130 Z',fill:'#9a4d47',stroke:'#8f5f3e','stroke-width':3.2});
-sc(m3,'ellipse',{cx:120,cy:152,rx:9,ry:6,fill:'#f08e8e'});
-sc(m3,'path',{d:'M106 131 L111 141 L116 130 Z M134 131 L129 141 L124 130 Z',fill:'#fffdf6'});
+sc(m3,'path',{d:'M72 156 Q130 142 188 156 Q182 210 130 216 Q78 210 72 156 Z',fill:'#692b31',stroke:'#5a3a22','stroke-width':5,'stroke-linejoin':'round'});
+sc(m3,'path',{d:'M82 159 L92 180 L100 157 L110 183 L120 156 L130 184 L140 156 L150 183 L160 157 L168 180 L178 159 Z',fill:'#fffdf4',stroke:'#5a3a22','stroke-width':2.4,'stroke-linejoin':'round'});
+sc(m3,'ellipse',{cx:130,cy:199,rx:24,ry:11,fill:'#e0707a',stroke:'#9c3e46','stroke-width':2.4});
+sc(m3,'path',{d:'M86 188 L96 203 L106 186 Z M174 188 L164 203 L154 186 Z',fill:'#fffdf4',stroke:'#5a3a22','stroke-width':2.4,'stroke-linejoin':'round'});
 var m4=sc(mo,'g',{class:'snb-mhappy'});
-sc(m4,'ellipse',{cx:120,cy:141,rx:8,ry:5.5,fill:'#f08e8e',stroke:'#8f5f3e','stroke-width':2.2});
-sc(m4,'path',{d:'M100 128 C109 146 131 146 140 128',fill:'none',stroke:'#8f5f3e','stroke-width':3.5,'stroke-linecap':'round'});
+sc(m4,'path',{d:'M92 160 Q130 196 168 160 Q130 176 92 160 Z',fill:'#692b31',stroke:'#5a3a22','stroke-width':4.4,'stroke-linejoin':'round'});
+sc(m4,'ellipse',{cx:130,cy:174,rx:17,ry:8.5,fill:'#e0707a'});
+/* 침 뚝뚝 */
+var dr=sc(s,'g',{'data-art':'dog-drool',class:'snb-drool'});
+sc(dr,'path',{class:'snb-drool-strand',d:'M84 160 Q77 182 84 202',fill:'none',stroke:'#8fd2ee','stroke-width':6,'stroke-linecap':'round',opacity:'0.95'});
+sc(dr,'path',{class:'snb-drool-strand',d:'M82 162 Q76 182 81 198',fill:'none',stroke:'#ffffff','stroke-width':2,'stroke-linecap':'round',opacity:'0.7'});
+sc(dr,'circle',{class:'snb-drool-drop',cx:84,cy:206,r:6.4,fill:'#bfe8fa',stroke:'#5fb0d4','stroke-width':1.8,opacity:'0.95'});
+sc(dr,'path',{class:'snb-drool-strand snb-drool-strand-b',d:'M176 158 Q182 174 177 190',fill:'none',stroke:'#8fd2ee','stroke-width':4.6,'stroke-linecap':'round',opacity:'0.85'});
+return s;
+}
+/* ── 인라인 SVG: 윗가림 울타리 (불독 얼굴 위쪽을 가리는 가림막) ── */
+function ledgeSvg(){
+var s=sv('svg',{class:'snb-ledgesvg',viewBox:'0 0 400 80',preserveAspectRatio:'none','aria-hidden':'true',focusable:'false'});
+var defs=sc(s,'defs',{}),lg=sc(defs,'linearGradient',{id:'snb-g-ledge',x1:'0',y1:'0',x2:'0',y2:'1'});
+sc(lg,'stop',{offset:'0','stop-color':'#5f3d26','stop-opacity':'0.36'});sc(lg,'stop',{offset:'1','stop-color':'#5f3d26','stop-opacity':'0'});
+sc(s,'rect',{x:0,y:0,width:400,height:60,fill:'#b07e52'});
+sc(s,'rect',{x:0,y:0,width:400,height:9,fill:'#cf9a6a'});
+sc(s,'rect',{x:0,y:51,width:400,height:9,fill:'#8f5f3e'});
+var i;for(i=0;i<7;i++)sc(s,'line',{x1:14+i*62,y1:9,x2:14+i*62,y2:51,stroke:'#8f5f3e','stroke-width':2.4,opacity:'0.5'});
+sc(s,'rect',{x:0,y:60,width:400,height:20,fill:'url(#snb-g-ledge)'});
+sc(s,'path',{d:'M26 60 q6 -12 14 -10 M64 60 q8 -14 18 -10 M322 60 q8 -14 18 -10 M356 60 q6 -12 14 -10',fill:'none',stroke:'#6fae82','stroke-width':6,'stroke-linecap':'round',opacity:'0.9'});
 return s;
 }
 /* ── 인라인 SVG: 큼직한 뼈다귀 ── */
@@ -159,16 +194,21 @@ sc(s,'circle',{cx:20,cy:19,r:2.6,fill:'#fff',opacity:'0.9'});
 sc(s,'circle',{cx:120,cy:19,r:2.6,fill:'#fff',opacity:'0.9'});
 return s;
 }
-/* ── 인라인 SVG: 살금살금 손 ── */
+/* ── 인라인 SVG: 살금살금 손 (v3.10.1: 아래쪽 플레이어 쪽에서 뼈다귀를 잡는 깔끔한 둥근 만화 손) ── */
 function handSvg(){
-var s=sv('svg',{class:'snb-handsvg',viewBox:'0 0 104 84','aria-hidden':'true',focusable:'false'});
-sc(s,'path',{d:'M6 30 Q0 42 6 54 M2 24 Q-6 42 2 60',fill:'none',stroke:'#c9a27e','stroke-width':3,'stroke-linecap':'round',opacity:'0.55'});
-sc(s,'rect',{x:66,y:28,width:40,height:32,rx:13,fill:'#9ed8c2',stroke:'#6fae97','stroke-width':3.2,transform:'rotate(-10 86 44)'});
-sc(s,'ellipse',{cx:52,cy:50,rx:27,ry:23,fill:'#ffdcc2',stroke:'#c08c6a','stroke-width':3.4});
-sc(s,'rect',{x:16,y:34,width:40,height:13,rx:6.5,fill:'#ffdcc2',stroke:'#c08c6a','stroke-width':3.2});
-sc(s,'rect',{x:12,y:48,width:42,height:13,rx:6.5,fill:'#ffdcc2',stroke:'#c08c6a','stroke-width':3.2});
-sc(s,'rect',{x:18,y:62,width:36,height:12,rx:6,fill:'#ffdcc2',stroke:'#c08c6a','stroke-width':3.2});
-sc(s,'ellipse',{cx:64,cy:32,rx:15,ry:9.5,fill:'#ffdcc2',stroke:'#c08c6a','stroke-width':3.2,transform:'rotate(-30 64 32)'});
+var s=sv('svg',{class:'snb-handsvg',viewBox:'0 0 120 112','aria-hidden':'true',focusable:'false'});
+function cap(d,w,col){sc(s,'path',{d:d,fill:'none',stroke:'#c98f6b','stroke-width':w+5.5,'stroke-linecap':'round'});sc(s,'path',{d:d,fill:'none',stroke:col||'#f7d2b1','stroke-width':w,'stroke-linecap':'round'});}
+/* 소매 → 손목 → 손바닥 */
+sc(s,'rect',{x:32,y:92,width:56,height:20,rx:8,fill:'#86b7db',stroke:'#3f6e95','stroke-width':3.4});
+cap('M60 96 L60 78',24,'#f7d2b1');
+sc(s,'ellipse',{cx:60,cy:68,rx:31,ry:26,fill:'#f7d2b1',stroke:'#c98f6b','stroke-width':3.6});
+/* 손가락 4개 (위로 뻗어 뼈다귀를 감쌈) */
+cap('M37 58 L37 32',11,'#f7d2b1');
+cap('M52 52 L52 24',11,'#f9d8bc');
+cap('M67 52 L67 24',11,'#f7d2b1');
+cap('M82 58 L82 32',11,'#f9d8bc');
+/* 엄지 */
+cap('M86 70 Q98 62 104 48',12,'#f9d8bc');
 return s;
 }
 
@@ -189,7 +229,14 @@ var CSS_TEXT=`.snb-root,.snb-root *,.snb-root *::before,.snb-root *::after{box-s
 .snb-bg{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;z-index:0}
 .snb-guide{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;z-index:1}
 .snb-goal{position:absolute;z-index:2;left:46%;top:81%;width:31%;height:13%;transform:translate(-50%,-50%);border-radius:14px;border:2.5px dashed rgba(112,178,150,.9);background:rgba(214,243,232,.55);display:flex;align-items:center;justify-content:center;font-size:clamp(9px,1.4vh,12px);font-weight:900;color:#4f8f77;letter-spacing:-.02em;pointer-events:none}
-.snb-dog{position:absolute;z-index:3;left:48%;top:30%;width:47%;transform:translate(-50%,-50%);pointer-events:none}
+.snb-dog{position:absolute;z-index:2;left:56%;top:-10.5%;width:60%;transform:translate(-50%,0);pointer-events:none}
+.snb-ledge{position:absolute;left:0;right:0;top:0;height:6%;z-index:3;pointer-events:none}
+.snb-ledgesvg{display:block;width:100%;height:100%}
+.snb-drool-strand{transform-box:fill-box;transform-origin:50% 0;animation:snb-drool-stretch 2.4s ease-in-out infinite}
+.snb-drool-strand-b{animation-delay:1.1s;animation-duration:2.9s}
+.snb-drool-drop{transform-box:fill-box;animation:snb-drool-drop 2.4s ease-in infinite}
+.snb-root[data-dog="bark"] .snb-drool,.snb-root[data-dog="happy"] .snb-drool{display:none}
+.snb-root[data-reduce="1"] .snb-drool-strand,.snb-root[data-reduce="1"] .snb-drool-drop{animation:none}
 .snb-dogsvg{display:block;width:100%;height:auto;overflow:visible}
 .snb-ear{transition:transform .16s cubic-bezier(.3,1.5,.5,1);transform-box:fill-box;transform-origin:50% 10%}
 .snb-root[data-dog="warn"] .snb-ear-l,.snb-root[data-dog="awake"] .snb-ear-l,.snb-root[data-dog="bark"] .snb-ear-l{transform:rotate(20deg)}
@@ -209,21 +256,21 @@ var CSS_TEXT=`.snb-root,.snb-root *,.snb-root *::before,.snb-root *::after{box-s
 .snb-root[data-dog="warn"] .snb-esleep{animation:snb-twitch .3s ease-in-out infinite alternate}
 .snb-pupil{transform-box:fill-box;transform-origin:50% 50%;transition:transform .1s ease-out}
 .snb-root[data-dog="bark"] .snb-pupil{transform:scale(.66)}
-.snb-zzz{position:absolute;z-index:4;left:68%;top:9%;color:#b48a5e;font-weight:900;pointer-events:none;display:none;text-shadow:0 1px 0 #fff,0 0 6px #fff}
+.snb-zzz{position:absolute;z-index:4;left:76%;top:10%;color:#b48a5e;font-weight:900;pointer-events:none;display:none;text-shadow:0 1px 0 #fff,0 0 6px #fff}
 .snb-root[data-dog="sleep"] .snb-zzz{display:block}
 .snb-zzz span{display:inline-block;animation:snb-zzz 1.5s ease-in-out infinite alternate}
 .snb-z1{font-size:clamp(18px,3vh,24px)}
 .snb-z2{font-size:clamp(14px,2.2vh,18px);animation-delay:.25s}
 .snb-z3{font-size:clamp(11px,1.7vh,14px);animation-delay:.5s}
-.snb-say{position:absolute;z-index:5;left:67%;top:6%;padding:4px 10px 5px;border-radius:14px 14px 14px 4px;background:#fffdf5;border:2px solid #a8764f;color:#8a5a38;font-weight:900;font-size:clamp(16px,2.8vh,22px);white-space:nowrap;pointer-events:none;display:none;box-shadow:0 2px 0 rgba(168,118,79,.35)}
+.snb-say{position:absolute;z-index:5;left:70%;top:15%;padding:4px 10px 5px;border-radius:14px 14px 14px 4px;background:#fffdf5;border:2px solid #a8764f;color:#8a5a38;font-weight:900;font-size:clamp(16px,2.8vh,22px);white-space:nowrap;pointer-events:none;display:none;box-shadow:0 2px 0 rgba(168,118,79,.35)}
 .snb-root[data-dog="warn"] .snb-say{display:block;animation:snb-pop .28s cubic-bezier(.2,1.5,.4,1) both}
-.snb-bang{position:absolute;z-index:5;left:25%;top:9%;font-size:clamp(34px,6.6vh,56px);font-weight:900;line-height:1;color:#d2553f;text-shadow:0 0 6px #fff,0 0 12px #fff,0 3px 0 #fff;display:none;pointer-events:none}
+.snb-bang{position:absolute;z-index:5;left:20%;top:16%;font-size:clamp(34px,6.6vh,56px);font-weight:900;line-height:1;color:#d2553f;text-shadow:0 0 6px #fff,0 0 12px #fff,0 3px 0 #fff;display:none;pointer-events:none}
 .snb-root[data-dog="awake"] .snb-bang,.snb-root[data-dog="bark"] .snb-bang{display:block;animation:snb-pop .26s cubic-bezier(.2,1.6,.4,1) both}
 .snb-bone{position:absolute;z-index:5;left:63%;top:45%;width:clamp(104px,28%,150px);transform:translate(-50%,-50%) rotate(-14deg);pointer-events:none;will-change:transform;filter:drop-shadow(0 4px 4px rgba(120,82,48,.28))}
 .snb-bonesvg{display:block;width:100%;height:auto}
 .snb-bone-fly{animation:snb-bonefly .64s cubic-bezier(.2,.7,.4,1) both}
 .snb-bone-got{animation:snb-bonegot .34s ease-out both}
-.snb-hand{position:absolute;right:-30%;top:-52%;width:58%;transform:rotate(-18deg);opacity:0;transition:opacity .08s ease}
+.snb-hand{position:absolute;left:56%;top:50%;width:58%;transform:translate(-50%,0) rotate(-4deg);transform-origin:50% 100%;opacity:0;transition:opacity .08s ease}
 .snb-handsvg{display:block;width:100%;height:auto}
 .snb-root[data-hold="1"] .snb-hand{opacity:1;animation:snb-hand .28s ease-in-out infinite alternate}
 .snb-bark{position:absolute;z-index:7;left:50%;top:57%;transform:translate(-50%,-50%);font-size:clamp(42px,9.4vh,70px);font-weight:900;color:#c94b35;letter-spacing:-.03em;text-shadow:0 3px 0 #fff,0 -3px 0 #fff,3px 0 0 #fff,-3px 0 0 #fff,0 0 16px #fff3d1,0 8px 14px rgba(120,60,40,.35);display:none;pointer-events:none;white-space:nowrap}
@@ -257,7 +304,9 @@ var CSS_TEXT=`.snb-root,.snb-root *,.snb-root *::before,.snb-root *::after{box-s
 @keyframes snb-zzz{0%{transform:translate(0,0) rotate(-6deg);opacity:.55}100%{transform:translate(10px,-10px) rotate(8deg);opacity:1}}
 @keyframes snb-pop{0%{transform:scale(.4) rotate(-10deg);opacity:0}70%{transform:scale(1.14) rotate(2deg);opacity:1}100%{transform:scale(1) rotate(0);opacity:1}}
 @keyframes snb-shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-6px)}45%{transform:translateX(5px)}70%{transform:translateX(-3px)}}
-@keyframes snb-hand{0%{transform:rotate(-24deg) translate(-3%,2%)}100%{transform:rotate(-13deg) translate(3%,-3%)}}
+@keyframes snb-hand{0%{transform:translate(-50%,0) rotate(-5deg)}100%{transform:translate(-50%,2%) rotate(4deg)}}
+@keyframes snb-drool-stretch{0%,100%{transform:scaleY(.55)}50%{transform:scaleY(1.12)}}
+@keyframes snb-drool-drop{0%{transform:translateY(-4px) scale(.5);opacity:0}18%{opacity:.95}60%{transform:translateY(14px) scale(.92);opacity:.9}100%{transform:translateY(42px) scale(.5);opacity:0}}
 @keyframes snb-bonefly{0%{opacity:1}15%{opacity:1}100%{transform:translate(calc(-50% + var(--snb-dx,90px)),calc(-50% + var(--snb-dy,-150px))) rotate(560deg);opacity:0}}
 @keyframes snb-bonegot{0%{transform:translate(-50%,-50%) scale(1) rotate(-4deg)}55%{transform:translate(-50%,-50%) scale(1.18) rotate(8deg)}100%{transform:translate(-50%,-50%) scale(.2) rotate(30deg);opacity:0}}
 @keyframes snb-barkpop{0%{transform:translate(-50%,-50%) scale(.3) rotate(-12deg);opacity:0}28%{transform:translate(-50%,-50%) scale(1.22) rotate(3deg);opacity:1}60%{transform:translate(-50%,-50%) scale(1) rotate(-2deg);opacity:1}100%{transform:translate(-50%,-58%) scale(1.04) rotate(0);opacity:1}}
@@ -321,6 +370,7 @@ var bgEl=bgSvg();bgEl.setAttribute('data-art','bg-watercolor');stage.appendChild
 stage.appendChild(guideSvg());
 var goalEl=mk('div','snb-goal','목표');goalEl.setAttribute('data-art','goal-marker');stage.appendChild(goalEl);
 var dogEl=mk('div','snb-dog');dogEl.setAttribute('data-art','dog');dogEl.appendChild(dogSvg());stage.appendChild(dogEl);
+var ledgeEl=mk('div','snb-ledge');ledgeEl.setAttribute('data-art','top-ledge');ledgeEl.setAttribute('aria-hidden','true');ledgeEl.appendChild(ledgeSvg());stage.appendChild(ledgeEl);
 var zzz=mk('div','snb-zzz');zzz.setAttribute('data-art','zzz');zzz.setAttribute('aria-hidden','true');
 zzz.appendChild(mk('span','snb-z1','Z'));zzz.appendChild(mk('span','snb-z2','z'));zzz.appendChild(mk('span','snb-z3','z'));
 stage.appendChild(zzz);
