@@ -248,6 +248,26 @@ LocalAdapter.prototype.push = function (pin, path, value) {
   const patch = {}; patch[id] = value;
   return this.update(pin, path, patch).then(function () { return id; });
 };
+// v3.9.0: 별빛 디저트 디펜스 — 한 칸에 1타워만 쓰는 동시성 보장 (fn 이 undefined 를 돌려주면 취소)
+LocalAdapter.prototype.transaction = function (pin, path, fn) {
+  const self = this;
+  return this._locked(pin, function () {
+    const room = self._read(pin) || {};
+    const parts = String(path || '').split('/').filter(Boolean);
+    let cur = room;
+    for (let i = 0; i < parts.length; i++) {
+      if (cur == null || typeof cur !== 'object') { cur = null; break; }
+      cur = cur[parts[i]];
+    }
+    const curVal = (cur === undefined || cur === null) ? null : clone(cur);
+    let next;
+    try { next = fn(curVal); } catch (e) { next = undefined; }
+    if (next === undefined) return { committed: false, value: curVal };
+    setAtPath(room, path, next === null ? null : clone(next));
+    self._write(pin, room);
+    return { committed: true, value: next === null ? null : clone(next) };
+  });
+};
 LocalAdapter.prototype.remove = function (pin, path) {
   const self = this;
   return this._locked(pin, function () {
@@ -375,6 +395,19 @@ async function createFirebaseAdapter(config) {
     push: function (pin, path, value) {
       const r = dbMod.push(subRef(pin, path));
       return dbMod.set(r, value).then(function () { return r.key; });
+    },
+    // v3.9.0: 별빛 디저트 디펜스 — 타워 칸 transaction (fn 이 undefined 를 돌려주면 취소)
+    transaction: function (pin, path, fn) {
+      return dbMod.runTransaction(subRef(pin, path), function (cur) {
+        const next = fn(cur === undefined ? null : cur);
+        if (next === undefined) return; // abort
+        return next;
+      }).then(function (res) {
+        const committed = !!(res && res.committed);
+        let value = null;
+        try { value = (res && res.snapshot && res.snapshot.exists && res.snapshot.exists()) ? res.snapshot.val() : null; } catch (e) {}
+        return { committed: committed, value: value };
+      });
     },
     remove: function (pin, path) { return dbMod.remove(subRef(pin, path)); },
     deleteRoom: function (pin) { return dbMod.remove(roomRef(pin)); },

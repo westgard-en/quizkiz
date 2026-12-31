@@ -79,7 +79,7 @@ function quizQuestionAt(room, qIndex, pid) {
   const meta = (room && room.meta) || {};
   const mode = normalizeTeacherMode(meta.mode);
   const i = Number(qIndex) || 0;
-  if (mode === 'race' || mode === 'acorn') {
+  if (mode === 'race' || mode === 'acorn' || mode === 'defense') {
     if (pid) return qs[seededQuestionIndex(room, pid, i)] || null;
     return qs[((i % qs.length) + qs.length) % qs.length] || null;
   }

@@ -362,12 +362,13 @@ function computeRanking(players) {
 /* ═════════════════════════ v1.5: 게임 모드 공통 도우미 ═════════════════════════ */
 // 교사 시작 화면 모드: 'class'(수업용 · 기본) | 'race'(스피드 레이스) | 'team'(팀 파워업)
 function normalizeTeacherMode(mode) {
-  return (mode === 'race' || mode === 'acorn' || mode === 'speed' || mode === 'team' || mode === 'solo') ? mode : 'class';
+  return (mode === 'race' || mode === 'acorn' || mode === 'defense' || mode === 'speed' || mode === 'team' || mode === 'solo') ? mode : 'class';
 }
 function teacherModeLabel(mode) {
   const m = normalizeTeacherMode(mode);
   if (m === 'race') return '🤖 로봇탈출 레이스';
   if (m === 'acorn') return '🌰 숲속 도토리 대작전';
+  if (m === 'defense') return '🍰 별빛 디저트 디펜스';
   if (m === 'speed') return '🏴‍☠️ 스피드 레이스';
   if (m === 'team') return '⚡ 팀 파워업';
   if (m === 'solo') return '🔁 반복 모드';

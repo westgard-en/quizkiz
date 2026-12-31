@@ -3455,3 +3455,256 @@ body.ac-board-on main { padding-top: 8px; }
   .rc-runner { transition: none; }
   .rc-runner.is-spot .rc-name-pop, .rc-runner.is-spot::before { animation: none; }
 }
+
+/* ═══════════════════════════════════════════════════════════════════
+   v3.9.0 · 🍰 별빛 디저트 디펜스 (defense) — 3D 젤리 미니어처 C안
+   교사 라이브 보드(Canvas 14×9) · 학생 퀴즈/지도/전투 · 시상식
+   ═══════════════════════════════════════════════════════════════════ */
+/* 0) 수업 형태 5장 (수업용·퀴즈런·숲속 도토리·별빛 디저트·혼자 복습) */
+.picker-mode-grid-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+@media (max-width: 1100px) { .picker-mode-grid-5 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 760px) { .picker-mode-grid-5 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .picker-mode-grid-5 { grid-template-columns: minmax(0, 1fr); } }
+.df-time-card .df-time-presets { justify-content: flex-start; }
+
+/* 1) 교사 별밤 보드 — 화면을 꽉 채우고 스크롤 0 */
+body.df-board-on { background: radial-gradient(1200px 700px at 30% 0%, #2a1c5c 0%, #170f33 55%, #0f0a22 100%) fixed; }
+body.df-board-on main { width: 100%; max-width: none; padding: 6px 12px 10px; }
+body.df-board-on #teacher-root { padding-bottom: 0; }
+body.df-board-on #present-helper,
+body.df-board-on #btn-force-close,
+body.df-board-on #btn-kick,
+body.df-board-on #kick-list { display: none !important; }
+.df-stage-teacher { max-width: none; width: 100%; }
+.df-board {
+  display: flex; flex-direction: column; gap: 8px; width: 100%;
+  height: calc(100dvh - var(--df-tb-h, 64px) - 16px); min-height: 560px;
+  color: #f3ecff;
+}
+.df-topbar {
+  display: flex; align-items: center; gap: 8px; flex: 0 0 auto;
+  padding: 7px 10px 7px 16px; border-radius: 999px;
+  background: linear-gradient(180deg, rgba(64,44,128,.92), rgba(38,26,84,.92));
+  border: 2px solid rgba(186,160,255,.35);
+  box-shadow: 0 8px 24px rgba(8,4,24,.45), inset 0 1px 0 rgba(255,255,255,.12);
+}
+.df-brand { display: flex; align-items: center; gap: 8px; margin-right: auto; min-width: 0; font-size: clamp(17px, 1.6vw, 23px); font-weight: 900; letter-spacing: -.4px; white-space: nowrap; color: #fff3d9; text-shadow: 0 2px 10px rgba(255,180,220,.35); }
+.df-tag { font-size: 11px; font-weight: 800; color: #ffe6a8; background: rgba(255,214,120,.14); border: 1px solid rgba(255,214,120,.42); padding: 2px 10px; border-radius: 999px; white-space: nowrap; }
+.df-chip {
+  display: inline-flex; align-items: center; gap: 5px; padding: 5px 13px; border-radius: 999px; white-space: nowrap;
+  font-size: clamp(12px, 1.05vw, 15px); font-weight: 800; color: #e9dcff;
+  background: rgba(20,12,48,.62); border: 1.5px solid rgba(170,150,255,.35); font-variant-numeric: tabular-nums;
+}
+.df-chip b { font-weight: 900; color: #fff; }
+.df-chip.phase { color: #ffe6a8; border-color: rgba(255,214,120,.55); background: rgba(96,60,20,.45); }
+.df-chip.phase[data-df-phase="wave"] { color: #fff; background: linear-gradient(90deg, #d6467f, #8a44d8); border-color: rgba(255,190,230,.7); animation: dfPhasePulse .9s ease-in-out infinite alternate; }
+@keyframes dfPhasePulse { from { box-shadow: 0 0 0 0 rgba(255,120,190,.0); } to { box-shadow: 0 0 14px 2px rgba(255,120,190,.55); } }
+.df-chip.clock { color: #ffe6a8; border-color: rgba(255,214,120,.5); }
+.df-chip.wave { color: #9fdcff; border-color: rgba(120,200,255,.5); }
+.df-chip.sound { cursor: pointer; padding: 3px 11px; font-size: 16px; }
+.df-chip.end { cursor: pointer; color: #ffc2c8; border-color: rgba(255,130,150,.55); background: rgba(120,24,44,.5); font-weight: 900; }
+.df-main { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 10px; }
+.df-canvas-wrap {
+  position: relative; min-width: 0; min-height: 0; border-radius: 22px; overflow: hidden;
+  border: 2px solid rgba(176,156,255,.32); background: #150e2e;
+  box-shadow: 0 14px 34px rgba(6,3,20,.55), inset 0 0 40px rgba(90,50,180,.25);
+}
+.df-canvas { display: block; width: 100%; height: 100%; }
+.df-banner {
+  position: absolute; left: 50%; top: 12px; transform: translateX(-50%); z-index: 5; pointer-events: none;
+  padding: 8px 22px; border-radius: 999px; font-weight: 900; font-size: clamp(16px, 1.8vw, 26px); color: #3a2306; white-space: nowrap;
+  background: linear-gradient(180deg, #ffe9a6, #ffc35c); border: 2.5px solid #fff; box-shadow: 0 8px 22px rgba(120,60,10,.45);
+}
+.df-banner.on { animation: dfBannerPop .34s cubic-bezier(.2, 1.5, .4, 1) both; }
+@keyframes dfBannerPop { from { opacity: 0; transform: translateX(-50%) scale(.6); } to { opacity: 1; transform: translateX(-50%) scale(1); } }
+.df-side { display: flex; flex-direction: column; gap: 10px; min-height: 0; min-width: 0; }
+.df-rank-card, .df-steps-card {
+  display: flex; flex-direction: column; min-height: 0; padding: 10px 10px 8px; border-radius: 20px;
+  background: linear-gradient(180deg, rgba(48,32,100,.86), rgba(28,18,62,.9)); border: 2px solid rgba(176,156,255,.3);
+  box-shadow: 0 10px 26px rgba(6,3,20,.4);
+}
+.df-rank-card { flex: 1 1 auto; }
+.df-steps-card { flex: 0 1 auto; max-height: 46%; overflow: hidden; }
+.df-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 4px 6px; flex: 0 0 auto; }
+.df-card-head h3 { font-size: 15px; font-weight: 900; color: #fff3d9; letter-spacing: -.3px; }
+.df-card-sub { font-size: 11.5px; font-weight: 800; color: #ffe6a8; }
+.df-rank-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; flex: 1 1 auto; overflow-y: auto; min-height: 0; scrollbar-width: thin; }
+.df-rank-row { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; gap: 7px; padding: 5px 9px 5px 6px; border-radius: 13px; background: rgba(255,255,255,.06); border: 1.5px solid rgba(180,160,255,.18); }
+.df-rank-row.r1 { background: linear-gradient(90deg, rgba(255,214,120,.28), rgba(255,214,120,.08)); border-color: rgba(255,214,120,.6); }
+.df-rank-row.r2 { background: rgba(200,215,255,.14); border-color: rgba(200,215,255,.4); }
+.df-rank-row.r3 { background: rgba(255,170,120,.14); border-color: rgba(255,170,120,.4); }
+.df-rank-medal { font-size: 16px; font-weight: 900; text-align: center; color: #d9c9ff; }
+.df-rank-who { min-width: 0; display: flex; flex-direction: column; line-height: 1.15; }
+.df-rank-name { font-size: 14px; font-weight: 900; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.df-rank-sub { font-size: 10.5px; font-weight: 700; color: #c4b4ee; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.df-rank-score { font-size: 16px; font-weight: 900; color: #ffe27a; font-variant-numeric: tabular-nums; }
+.df-rank-foot { flex: 0 0 auto; text-align: center; font-size: 10.5px; font-weight: 800; color: #a898d8; padding-top: 5px; }
+.df-rank-empty { list-style: none; padding: 24px 8px; text-align: center; font-size: 13px; font-weight: 800; color: #b3a3dd; line-height: 1.6; }
+.df-steps { display: flex; flex-direction: column; gap: 3px; overflow-y: auto; min-height: 0; padding: 0 2px 2px; scrollbar-width: thin; }
+.df-step { display: flex; align-items: center; gap: 6px; padding: 3px 8px; border-radius: 10px; font-size: 12px; font-weight: 800; color: #b7a8e0; }
+.df-step-dot { width: 8px; height: 8px; border-radius: 50%; background: rgba(180,160,255,.35); flex: 0 0 auto; }
+.df-step.wave .df-step-dot { background: #7fc8ff; border-radius: 2px; }
+.df-step-label { flex: 1 1 auto; white-space: nowrap; }
+.df-step-dur { font-size: 11px; color: #9c8cc8; white-space: nowrap; }
+.df-step-boss { font-size: 10px; font-weight: 900; color: #ffb3d8; background: rgba(255,110,170,.18); border: 1px solid rgba(255,110,170,.45); padding: 0 6px; border-radius: 999px; white-space: nowrap; }
+.df-step.done { color: #8e7fb8; opacity: .72; }
+.df-step.done .df-step-dot { background: rgba(125,242,154,.55); }
+.df-step.now { background: rgba(255,214,120,.16); color: #fff3d9; box-shadow: inset 0 0 0 1.5px rgba(255,214,120,.55); }
+.df-step.now .df-step-dot { background: #ffe27a; }
+.df-step.now-wave { background: linear-gradient(90deg, rgba(214,70,127,.42), rgba(138,68,216,.42)); box-shadow: inset 0 0 0 1.5px rgba(255,170,220,.7); color: #fff; }
+.df-step.now-wave .df-step-dot { background: #fff; }
+
+/* 상점 · 업그레이드 가격 바 (항상 표시) */
+.df-shop {
+  flex: 0 0 auto; display: flex; align-items: stretch; gap: 8px; padding: 6px 10px; border-radius: 18px;
+  background: linear-gradient(180deg, rgba(48,32,100,.9), rgba(26,17,58,.94)); border: 2px solid rgba(176,156,255,.3);
+  box-shadow: 0 10px 24px rgba(6,3,20,.4);
+}
+.df-shop-lead { display: flex; align-items: center; gap: 7px; padding: 0 8px 0 4px; min-width: 0; }
+.df-shop-coin { font-size: 24px; filter: drop-shadow(0 0 8px rgba(255,214,120,.6)); }
+.df-shop-lead b { display: block; font-size: 13px; font-weight: 900; color: #ffe27a; white-space: nowrap; }
+.df-shop-lead small { display: block; font-size: 10.5px; font-weight: 700; color: #b9a9e4; white-space: nowrap; }
+.df-shop-item { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 7px; padding: 4px 9px; border-radius: 13px; background: rgba(255,255,255,.06); border: 1.5px solid rgba(180,160,255,.2); }
+.df-shop-img { width: 46px; height: 46px; object-fit: contain; flex: 0 0 auto; filter: drop-shadow(0 3px 4px rgba(0,0,0,.4)); }
+.df-shop-body { min-width: 0; display: flex; flex-direction: column; line-height: 1.22; }
+.df-shop-name { font-size: 12.5px; font-weight: 900; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.df-shop-cost { font-size: 12.5px; font-weight: 900; color: #ffe27a; white-space: nowrap; }
+.df-shop-up { font-size: 10.5px; font-weight: 700; color: #b9a9e4; white-space: nowrap; }
+.df-shop-note { flex: 0 0 auto; display: flex; flex-direction: column; justify-content: center; text-align: center; padding: 0 8px; border-left: 1.5px dashed rgba(176,156,255,.3); }
+.df-shop-note b { font-size: 12.5px; font-weight: 900; color: #7df2c0; white-space: nowrap; }
+.df-shop-note small { font-size: 10.5px; font-weight: 700; color: #b9a9e4; white-space: nowrap; }
+@media (max-width: 1100px) {
+  .df-board { height: auto; min-height: 0; }
+  .df-main { grid-template-columns: minmax(0, 1fr); }
+  .df-canvas-wrap { height: 56vw; min-height: 300px; }
+  .df-side { flex-direction: row; flex-wrap: wrap; }
+  .df-rank-card { flex: 1 1 260px; max-height: 300px; }
+  .df-steps-card { flex: 1 1 220px; max-height: 300px; }
+  .df-shop { flex-wrap: wrap; }
+  .df-shop-item { flex: 1 1 160px; }
+}
+@media (max-width: 640px) {
+  .df-topbar { flex-wrap: wrap; border-radius: 22px; }
+  .df-brand { flex: 1 1 100%; }
+  .df-brand .df-tag { display: none; }
+  .df-canvas-wrap { height: 62vw; min-height: 220px; }
+}
+
+/* 2) 교사 시상식 (디펜스 최종 순위) */
+.df-result-top { display: flex; flex-direction: column; gap: 8px; }
+.df-final-table td { white-space: nowrap; }
+
+/* 3) 학생 화면 — 상단 바 (🪙 내 코인 + [맵]) 공통 */
+.df-student { gap: 9px; }
+.df-s-top { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
+.df-s-pill {
+  display: inline-flex; align-items: center; gap: 4px; padding: 5px 11px; border-radius: 999px; white-space: nowrap;
+  font-size: 13px; font-weight: 800; color: #ffefc4; background: #2b1b5c; border: 2px solid rgba(255,220,150,.42);
+}
+.df-s-pill b { font-weight: 900; color: #fff; font-variant-numeric: tabular-nums; }
+.df-s-pill.mode { background: linear-gradient(90deg, #5a2a8f, #8a3a9a); border-color: rgba(255,170,230,.55); color: #fff; font-weight: 900; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.df-s-pill.timer { color: #ffe27a; }
+.df-s-pill.coin { background: linear-gradient(180deg, #4a3512, #2c1f0a); border-color: rgba(255,214,120,.7); color: #ffe27a; font-weight: 900; }
+.df-coin-mini { width: 17px; height: 17px; vertical-align: -3px; }
+.df-s-pill.mapbtn { margin-left: auto; cursor: pointer; color: #fff; background: linear-gradient(180deg, #3f7ae0, #2a56b8); border-color: rgba(180,215,255,.8); font-weight: 900; font-family: inherit; }
+.df-s-pill.wavepill { color: #bde6ff; border-color: rgba(120,200,255,.6); background: #1b2d5c; }
+.df-s-phase { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.df-s-chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 800; color: #ffe6a8; background: #3a2a14; border: 1.5px solid rgba(255,214,120,.5); white-space: nowrap; }
+.df-s-chip.soft { color: #bde6ff; background: #1b2d5c; border-color: rgba(120,200,255,.45); }
+.df-s-chip.gold { color: #3a2306; background: linear-gradient(180deg, #ffe9a6, #ffc35c); border-color: #fff; }
+.df-s-chip b { font-weight: 900; font-variant-numeric: tabular-nums; }
+.df-wave-note { padding: 7px 12px; border-radius: 14px; font-size: 12.5px; font-weight: 800; color: #124a33; background: #d9fbe8; border: 1.5px solid #8fe3b8; line-height: 1.4; }
+.df-wave-note b { color: #0b3a26; }
+.df-qbar { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; font-size: 12.5px; font-weight: 800; color: #5a4c33; }
+.df-qnum { padding: 3px 10px; border-radius: 999px; background: #fff1d6; border: 1.5px solid #f0cf95; color: #8a5a12; }
+.df-qstat { margin-left: auto; color: #6a5a3d; }
+.df-eq-note { text-align: center; font-size: 12px; font-weight: 800; color: #6d5f9a; padding: 2px 0 4px; }
+.df-eq-note b { color: #3c2f70; }
+
+/* 퀴즈 화면 — 비차단 설치 안내 바 */
+.df-prompt-bar {
+  position: sticky; bottom: 8px; z-index: 12; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  padding: 9px 12px; border-radius: 18px; background: linear-gradient(180deg, #fff8e1, #ffe9a6); border: 2.5px solid #ffc35c;
+  box-shadow: 0 8px 22px rgba(120,70,10,.28);
+}
+.df-prompt-txt { flex: 1 1 140px; font-size: 13px; font-weight: 900; color: #4a3206; line-height: 1.3; }
+.df-prompt-btns { display: flex; gap: 6px; flex: 0 0 auto; }
+.df-prompt-install { background: linear-gradient(180deg, #ff8fbf, #e0559a) !important; border-color: #fff !important; color: #fff !important; font-weight: 900; }
+.df-prompt-continue { font-weight: 800; }
+
+/* 4) 학생 지도 (실시간 타워 배치 · 강화) */
+.df-student.df-stu-map {
+  background: linear-gradient(180deg, #221545 0%, #1a1038 100%);
+  border-radius: 22px; padding: 10px 8px 12px; border: 2px solid rgba(176,156,255,.35);
+  box-shadow: 0 10px 26px rgba(10,6,28,.35);
+}
+.df-map-head { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.df-back-quiz { margin-left: auto; cursor: pointer; padding: 6px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 900; color: #fff; background: linear-gradient(180deg, #3f7ae0, #2a56b8); border: 2px solid rgba(180,215,255,.8); font-family: inherit; white-space: nowrap; }
+.df-picks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+.df-pick {
+  display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 4px 2px 5px; border-radius: 13px; cursor: pointer;
+  background: rgba(255,255,255,.06); border: 2px solid rgba(180,160,255,.24); color: #d9ccff; font-family: inherit; min-width: 0;
+  transition: transform .1s ease, border-color .15s ease, background .15s ease;
+}
+.df-pick img { width: 38px; height: 38px; object-fit: contain; filter: drop-shadow(0 2px 4px rgba(0,0,0,.4)); }
+.df-pick-name { font-size: 10px; font-weight: 900; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.df-pick-cost { font-size: 10.5px; font-weight: 900; color: #ffe27a; white-space: nowrap; }
+.df-pick.afford { background: rgba(255,214,120,.12); border-color: rgba(255,214,120,.55); color: #fff3d9; }
+.df-pick.off { opacity: .45; }
+.df-pick.on { border-color: #fff; background: linear-gradient(180deg, rgba(255,140,190,.35), rgba(138,68,216,.4)); box-shadow: 0 0 0 2px rgba(255,140,190,.5), 0 0 14px rgba(255,140,190,.45); transform: translateY(-1px); }
+.df-grid { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 1.5px; width: 100%; touch-action: manipulation; }
+.df-tile { position: relative; aspect-ratio: 1 / 1; padding: 0; border-radius: 4px; border: 0; background: rgba(140,120,230,.09); font-family: inherit; cursor: default; overflow: hidden; min-width: 0; }
+.df-tile.path { background: #d9a05f; border-radius: 3px; box-shadow: inset 0 0 0 1px rgba(255,236,205,.3); cursor: not-allowed; }
+.df-tile.empty { background: rgba(160,140,255,.1); box-shadow: inset 0 0 0 1px rgba(170,150,255,.16); }
+.df-tile.empty.prime { background: rgba(255,214,120,.16); box-shadow: inset 0 0 0 1px rgba(255,214,120,.5); }
+.df-prime-star { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 11px; color: #ffe27a; }
+.df-tile.empty.can-place { cursor: pointer; background: rgba(125,242,154,.2); box-shadow: inset 0 0 0 1.5px rgba(125,242,154,.75); animation: dfPlaceGlow 1.1s ease-in-out infinite alternate; }
+@keyframes dfPlaceGlow { from { box-shadow: inset 0 0 0 1.5px rgba(125,242,154,.55); } to { box-shadow: inset 0 0 0 2px rgba(125,242,154,.95), 0 0 6px rgba(125,242,154,.5); } }
+.df-tile.tower { background: radial-gradient(circle at 50% 45%, rgba(255,255,255,.12), rgba(80,50,150,.25)); cursor: pointer; }
+.df-tile.tower.other { background: rgba(70,60,110,.45); cursor: default; }
+.df-tile.tower.locked .df-tile-img { filter: saturate(.45) brightness(.75); }
+.df-tile.mine.can-up { box-shadow: inset 0 0 0 1.5px rgba(255,214,120,.9); }
+.df-tile.tower.sel { box-shadow: inset 0 0 0 2px #fff, 0 0 8px rgba(255,255,255,.7); }
+.df-tile-img { width: 100%; height: 100%; object-fit: contain; display: block; pointer-events: none; }
+.df-tile-lv { position: absolute; left: 0; right: 0; bottom: 0; font-size: 8px; line-height: 1.2; font-weight: 900; color: #fff; background: rgba(20,10,44,.72); pointer-events: none; text-align: center; }
+.df-tile.tower.mine .df-tile-lv { color: #ffe27a; }
+.df-map-help { font-size: 12px; font-weight: 800; color: #cfc0f5; text-align: center; line-height: 1.4; }
+.df-map-help b { color: #fff; }
+.df-upgrade-panel { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 16px; background: linear-gradient(180deg, #3b2a74, #261a54); border: 2px solid rgba(255,214,120,.55); margin-top: 4px; flex-wrap: wrap; }
+.df-upgrade-panel img { width: 44px; height: 44px; object-fit: contain; flex: 0 0 auto; }
+.df-up-body { flex: 1 1 120px; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+.df-up-body b { font-size: 13px; font-weight: 900; color: #fff3d9; }
+.df-up-body small { font-size: 10.5px; font-weight: 700; color: #c4b4ee; }
+.df-up-btn { font-weight: 900; white-space: nowrap; }
+.df-up-max { font-size: 13px; font-weight: 900; color: #7df2c0; white-space: nowrap; }
+.df-up-close { flex: 0 0 auto; }
+
+/* 5) 학생 웨이브 전투 화면 */
+.df-student.df-stu-battle {
+  background: linear-gradient(180deg, #1d1242 0%, #150e33 100%);
+  border-radius: 22px; padding: 10px 8px 12px; border: 2px solid rgba(176,156,255,.35);
+  box-shadow: 0 10px 26px rgba(10,6,28,.35);
+}
+.df-battle-wrap { position: relative; border-radius: 16px; overflow: hidden; border: 2px solid rgba(176,156,255,.32); background: #150e2e; }
+.df-stu-canvas { width: 100%; aspect-ratio: 14 / 9; height: auto; max-height: 46dvh; }
+.df-battle-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.df-bstat { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 4px; border-radius: 13px; background: rgba(255,255,255,.07); border: 1.5px solid rgba(180,160,255,.24); }
+.df-bstat span { font-size: 11px; font-weight: 800; color: #c4b4ee; white-space: nowrap; }
+.df-bstat b { font-size: 17px; font-weight: 900; color: #ffe27a; font-variant-numeric: tabular-nums; }
+.df-bomb-btn { width: 100%; padding: 10px 12px; border-radius: 16px; cursor: pointer; font-family: inherit; font-size: 15px; font-weight: 900; color: #4a1a06; background: linear-gradient(180deg, #ffd98a, #ff9a4d); border: 2.5px solid #fff; box-shadow: 0 6px 16px rgba(160,70,10,.4); animation: dfPhasePulse .8s ease-in-out infinite alternate; }
+.df-battle-note { text-align: center; font-size: 12px; font-weight: 800; color: #b9a9e4; }
+.df-stu-ended .df-ended-card, .df-ended-card { margin: 0 auto; }
+.df-stu-final { gap: 12px; }
+.df-stu-result .card-label { font-weight: 900; }
+@media (max-width: 380px) {
+  .df-s-pill { font-size: 12px; padding: 4px 9px; }
+  .df-pick-name { font-size: 9.5px; }
+  .df-pick img { width: 34px; height: 34px; }
+  .df-tile-lv { font-size: 7px; }
+}
+
+/* v3.9.0: 학생 전투 화면 배너는 작게 (작은 캔버스를 가리지 않도록) */
+@media (max-width: 640px) {
+  .df-student .df-banner { font-size: 13px; padding: 5px 12px; top: 5px; border-width: 2px; }
+  .df-student .df-canvas-wrap, .df-battle-wrap { border-radius: 14px; }
+}

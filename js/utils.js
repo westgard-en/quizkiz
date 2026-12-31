@@ -14,7 +14,7 @@
 
 
 /* ───────────────────────── 상수 & 유틸 ───────────────────────── */
-const APP_VERSION = '3.8.0'; // v3.8.0: 🎮 미니게임 30종 (ID-022~029 신규 8종 · ID-028 🌬️) · 🏃 퀴즈런 교사 화면 대개편(140px 고정 · 전폭 트랙 · 이름표 항상 · 정답 3초 182px 스포트라이트) · 실기기 피드백 7건(릴레이 60dvh 가시 무대 · 두더지 머리띠 클리핑 · R10+ 방전 -3.4%/s 상한 · 사막비개구리 g.rot 텀블링 · 메모리 3×3 빈칸 · 거북이 번호 삭제 · 버거 난이도 3종)
+const APP_VERSION = '3.9.0'; // v3.9.0: 🍰 별빛 디저트 디펜스(defense) 신규 모드 — 14×9 S자 쿠키 길 · 타워 4종(하트·빙수·팝콘·별빛) Lv.1~3 · 3/5/7/10분 웨이브 타임라인 · 정답 +100🪙 · 실시간 transaction 배치(1인 3타워) · 결정적 시뮬레이션(피해+막타 보너스 점수) · 전체 반짝 폭탄 · 교사/학생 Canvas 전장 · WebP 스프라이트 9종
 const QUIZ_KEY = 'quizkiz.quiz.v1';
 const LIBRARY_KEY = 'quizkiz.library.v1';
 const LIBRARY_FAV_KEY = 'quizkiz.library.favorites.v1'; // v1.5: ★ 즐겨찾기 (퀴즈 ID 목록)
@@ -82,7 +82,7 @@ const SUBJECT_ORDER = ['사회', '과학', '국어', '수학', '영어', '기타
 const SUBJECT_KEYWORDS = ['사회', '과학', '국어', '수학', '영어'];
 
 // v1.5: 게임 모드 (교사 시작 화면에서 선택 · Firebase Spark 안전: 학생 답안당 1 write)
-const TEACHER_MODES = ['class', 'race', 'acorn', 'speed', 'team', 'solo']; // v3.3.0: 숲속 도토리 대작전(acorn) 추가
+const TEACHER_MODES = ['class', 'race', 'acorn', 'defense', 'speed', 'team', 'solo']; // v3.3.0: 숲속 도토리 대작전(acorn) · v3.9.0: 별빛 디저트 디펜스(defense) 추가
 const RACE_FINISH = 100; // 보물섬 도착 지점 (%) · 트랙은 0~100%
 const RACE_BOOSTER_TILES = [30, 60]; // 부스터 타일 위치 (%)
 const RACE_MAX_MOVE = 25; // 한 문제 최대 이동 (%)

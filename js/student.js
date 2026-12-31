@@ -206,6 +206,7 @@ function leaveStudent(removeFromLobby) {
   stopStudentPracticeTimer();
   if (typeof stopStudentRaceFree === 'function') stopStudentRaceFree();
   if (typeof stopStudentAcorn === 'function') stopStudentAcorn();
+  if (typeof stopStudentDefense === 'function') stopStudentDefense();
   S.practice = null;
   if (S.unsub) { try { S.unsub(); } catch (e) {} S.unsub = null; }
   if (removeFromLobby && S.pin && S.playerId) {
@@ -329,6 +330,9 @@ function onStudentRoom(room) {
   // v3.3.0: 🌰 숲속 도토리 대작전(acorn) — 전용 학생 흐름
   if (typeof isAcornRoom === 'function' && isAcornRoom(room)) { handleStudentAcorn(room); return; }
   if (S.acorn && typeof acornTeardown === 'function') { acornTeardown(); S.viewKey = ''; }
+  // v3.9.0: 🍰 별빛 디저트 디펜스(defense) — 전용 학생 흐름
+  if (typeof isDefenseRoom === 'function' && isDefenseRoom(room)) { handleStudentDefense(room); return; }
+  if (S.defense && typeof defenseTeardown === 'function') { defenseTeardown(); S.viewKey = ''; }
   // v1.8.4: 🔁 반복 모드 방(mode: 'solo') — 학생마다 자기 속도로 풀고 바로 정답·해설을 보는 전용 흐름
   if (room.meta && room.meta.state === 'practice') { handleStudentPracticeRoom(room); return; }
   // v2.3.0: 🏃 퀴즈런 — 개인 자유 속도(전원 대기 없음) + 개인 미니게임 + 적응형 난이도
@@ -481,6 +485,8 @@ function studentWaitingHTML(room) {
     gameNote = '<div class="wait-game" id="stu-wait-game">🔁 반복 모드 — 선생님이 시작하면 각자 자기 속도로 풀고 바로 정답·해설을 확인해요!</div>';
   } else if (mode === 'acorn') {
     gameNote = '<div class="wait-game" id="stu-wait-game">🌰 숲속 도토리 대작전 — 정답마다 도토리 주머니 3개! 바구니를 지키고 비밀 굴에 숨겨요!</div>';
+  } else if (mode === 'defense') {
+    gameNote = '<div class="wait-game" id="stu-wait-game">🍰 별빛 디저트 디펜스 — 정답으로 🪙 코인을 모아 타워를 설치하고, 웨이브를 막아 내요!</div>';
   }
   // v2.6.3: 대기실 아바타 — meta.avatarChoose ON 이면 동물 55종 선택, OFF 면 배정된 아바타·이름만 표시
   const lobbyChooseOn = room.meta.state === 'lobby' && room.meta.avatarChoose === true;
@@ -910,6 +916,7 @@ function getStudentDraft(qIndex, q) {
 function refreshStudentAnswerArea() {
   const root = $('#student-root');
   if (!root) return;
+  if (typeof isDefenseActive === 'function' && isDefenseActive()) { defenseRefreshAnswerArea(); return; }
   if (typeof isAcornActive === 'function' && isAcornActive()) { acornRefreshAnswerArea(); return; }
   if (typeof isRaceFreeActive === 'function' && isRaceFreeActive()) { raceFreeRefreshAnswerArea(); return; }
   const room = S.room;
@@ -964,6 +971,7 @@ function buildAnswerPayload(q, d, root) {
 
 // v2.3.0: 지금 답해야 하는 내 문제 번호 (개인 자유 속도면 내 qIdx, 아니면 방의 qIndex)
 function studentActiveQIndex() {
+  if (typeof isDefenseActive === 'function' && isDefenseActive()) return S.defense.qn;
   if (typeof isAcornActive === 'function' && isAcornActive()) return S.acorn.qn;
   if (typeof isRaceFreeActive === 'function' && isRaceFreeActive()) return S.raceFree.qIdx;
   return (S.room && S.room.meta) ? S.room.meta.qIndex : 0;
@@ -971,6 +979,7 @@ function studentActiveQIndex() {
 
 function handleAnswerSubmit(scope) {
   if (scope === 'student') {
+    if (typeof isDefenseActive === 'function' && isDefenseActive()) { defenseHandleSubmit(); return; }
     if (typeof isAcornActive === 'function' && isAcornActive()) { acornHandleSubmit(); return; }
     if (typeof isRaceFreeActive === 'function' && isRaceFreeActive()) { raceFreeHandleSubmit(); return; }
     const room = S.room;
@@ -1027,6 +1036,11 @@ function handleAnswerAreaClick(e) {
     const item = leftEl || rightEl;
     if (item.disabled || item.getAttribute('disabled') !== null) return true;
     if (studentRoot) {
+      // v3.9.0: 🍰 별빛 디저트 디펜스 — 선잇기 선택
+      if (typeof isDefenseActive === 'function' && isDefenseActive()) {
+        defenseMatchClick(leftEl ? Number(leftEl.dataset.leftIndex) : null, rightEl ? Number(rightEl.dataset.rightIndex) : null);
+        return true;
+      }
       // v3.3.0: 🌰 도토리 대작전 — 선잇기 선택
       if (typeof isAcornActive === 'function' && isAcornActive()) {
         acornMatchClick(leftEl ? Number(leftEl.dataset.leftIndex) : null, rightEl ? Number(rightEl.dataset.rightIndex) : null);
@@ -1073,6 +1087,8 @@ function handleAnswerAreaClick(e) {
     if (orderEl.disabled || orderEl.getAttribute('disabled') !== null) return true;
     const idx = Number(orderEl.dataset.itemIndex);
     if (studentRoot) {
+      // v3.9.0: 🍰 별빛 디저트 디펜스 — 순서형 선택
+      if (typeof isDefenseActive === 'function' && isDefenseActive()) { defenseOrderClick(idx); return true; }
       // v3.3.0: 🌰 도토리 대작전 — 순서형 선택
       if (typeof isAcornActive === 'function' && isAcornActive()) { acornOrderClick(idx); return true; }
       // v2.3.0: 🏃 퀴즈런 개인 자유 속도 — 순서형 선택
