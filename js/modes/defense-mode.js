@@ -1,6 +1,6 @@
 'use strict';
 /* ═══════════════════════════════════════════════════════════════════
-   Quizkiz (퀴즈키즈) · js/modes/defense-mode.js  (v3.9.0)
+   Quizkiz (퀴즈키즈) · js/modes/defense-mode.js  (v3.10.0)
    🍰 별빛 디저트 디펜스 — 정답 → 🪙 코인 → 타워 설치 → 웨이브 방어!
    ───────────────────────────────────────────────────────────────────
    · 설계 메모 work/quizkiz-tower-defense-memo.md · 승인 아트 C안 3D 젤리 미니어처
@@ -30,6 +30,14 @@ const DF_CORRECT_MS = 1100;               // 정답 → 다음 문제까지
 const DF_WRONG_MS = 1400;                 // 오답 → 정답 보여 주고 다음 문제까지
 const DF_DURATIONS = [3, 5, 7, 10];
 const DF_DEFAULT_MIN = 5;
+/* v3.10.0: 교사 고정 난이도 3단계 — 시작 화면에서 선택(게임 중 자동 변경 없음) */
+const DF_DIFFICULTIES = ['easy', 'normal', 'hard'];
+const DF_DEFAULT_DIFFICULTY = 'normal';
+const DF_DIFFICULTY = {
+  easy: { id: 'easy', emoji: '😊', label: '쉬움', hp: 0.7, speed: 0.9, desc: '체력 ×0.7 · 속도 ×0.9' },
+  normal: { id: 'normal', emoji: '⚔️', label: '보통', hp: 1.0, speed: 1.0, desc: '체력 ×1.0 · 속도 ×1.0' },
+  hard: { id: 'hard', emoji: '🔥', label: '어려움', hp: 1.4, speed: 1.12, desc: '체력 ×1.4 · 속도 ×1.12' },
+};
 const DF_ASSET_BASE = 'assets/modes/defense/';
 const DF_SPRITE_FILES = {
   heart: 'tower-heart.webp', ice: 'tower-ice.webp', popcorn: 'tower-popcorn.webp', star: 'tower-star.webp',
@@ -218,8 +226,14 @@ function defenseSpawnPlan(minutes, waveIdx, seed, waveDur) {
 
 function defenseScaleFor(playerCount) {
   const n = Math.max(1, Number(playerCount) || 1);
-  return Math.max(0.35, Math.round((n / 18) * 1000) / 1000);
+  // v3.10.0: 최소 제한선 0.35 → 0.15 (3명이면 0.167배 — 1~5명도 1인당 정량 비례)
+  return Math.max(0.15, Math.round((n / 18) * 1000) / 1000);
 }
+function defenseDifficultyOf(v) {
+  const k = String(v || '');
+  return DF_DIFFICULTY[k] ? k : DF_DEFAULT_DIFFICULTY;
+}
+function defenseDifficultyMeta(v) { return DF_DIFFICULTY[defenseDifficultyOf(v)]; }
 function defenseWaveSeed(room, waveIdx) {
   const meta = (room && room.meta) || {};
   const h = hashStr(String(meta.defenseStartedAt || 0) + '#' + Number(waveIdx || 0));
@@ -252,7 +266,8 @@ function defenseCreateSim(opts) {
   const waveIdx = Math.max(0, Math.floor(Number(o.waveIdx) || 0));
   const waveDur = Math.max(1, Number(o.waveDur) || 20);
   const seed = (Number(o.seed) >>> 0) || 1;
-  const scale = Math.max(0.05, Number(o.scale) || 1);
+  const diff = defenseDifficultyMeta(o.difficulty); // v3.10.0: 난이도 체력·속도 배율(교사 고정)
+  const scale = Math.max(0.05, Number(o.scale) || 1) * diff.hp;
   const towers = (Array.isArray(o.towers) ? o.towers : []).map(function (t) {
     return { tile: Number(t.tile), type: DF_TOWERS[t.type] ? t.type : 'heart', lvl: clamp(Math.round(Number(t.lvl) || 1), 1, 3), pid: String(t.pid || '') };
   }).filter(function (t) { return t.tile >= 0 && t.tile < DF_TILE_COUNT && !DF_PATH_SET[t.tile]; });
@@ -267,12 +282,13 @@ function defenseCreateSim(opts) {
     return {
       id: i, kind: p.kind, boss: !!def.boss, mini: !!def.mini,
       maxHp: maxHp, hp: maxHp, spawnAt: p.spawnAt, state: 'wait',
-      pathPos: 0, baseSpeed: def.speed, speed: def.speed, r: def.r, draw: def.draw,
+      pathPos: 0, baseSpeed: def.speed * diff.speed, speed: def.speed * diff.speed, r: def.r, draw: def.draw,
       variant: i % 4, slow: 0, flash: 0, recoil: 0, x: 0, y: 0,
     };
   });
   const sim = {
     minutes: mins, waveIdx: waveIdx, waveDur: waveDur, seed: seed, scale: scale,
+    difficulty: diff.id, difficultyHp: diff.hp, difficultySpeed: diff.speed,
     time: 0, stepCount: 0, towers: towers, monsters: monsters, effects: [], events: [], scores: {}, bombs: [],
     stats: { total: monsters.length, spawned: 0, alive: 0, killed: 0, escaped: 0, bosses: 0, killsBy: {} },
   };
@@ -1235,7 +1251,7 @@ function defenseSyncSimRoom(room, ph, df, role, now) {
         if (b.wave !== ph.wave) return;
         bombs.push({ id: b.id, pid: b.pid, at: clamp((b.ts - ph.startAt) / 1000, 0, ph.dur) });
       });
-      df.sim = defenseCreateSim({ minutes: ph.minutes, waveIdx: ph.wave, waveDur: ph.dur, seed: defenseWaveSeed(room, ph.wave), scale: scale, towers: towers, bombs: bombs });
+      df.sim = defenseCreateSim({ minutes: ph.minutes, waveIdx: ph.wave, waveDur: ph.dur, seed: defenseWaveSeed(room, ph.wave), scale: scale, difficulty: (room.meta && room.meta.defenseDifficulty) || DF_DEFAULT_DIFFICULTY, towers: towers, bombs: bombs });
       if (ph.elapsedMs <= 400) defenseBanner(role, '🌊 Wave ' + (ph.wave + 1) + ' 시작!', 1500);
     } else {
       const have = {};
@@ -1358,6 +1374,43 @@ function bindDefenseTimeControls() {
   };
   apply(T.gameMinutes);
   $$('[data-df-min]', card).forEach(function (b) { b.addEventListener('click', function () { apply(Number(b.dataset.dfMin)); audio.sfx('pop'); }); });
+}
+
+/* ═════════════════════ v3.10.0 교사 고정 난이도 3단계 (😊 쉬움 · ⚔️ 보통 · 🔥 어려움) ═════════════════════ */
+function defenseDifficultySummary(v) {
+  const d = defenseDifficultyMeta(v);
+  return d.emoji + ' ' + d.label + ' — 몬스터 ' + d.desc + ' · 인원수 비례 스케일(최소 0.15)은 그대로';
+}
+function defenseDifficultyCardHTML() {
+  const cur = defenseDifficultyOf(T.dfDifficulty || DF_DEFAULT_DIFFICULTY);
+  const btns = DF_DIFFICULTIES.map(function (k) {
+    const d = DF_DIFFICULTY[k];
+    const on = k === cur;
+    return '<button type="button" class="df-diff-btn' + (on ? ' active' : '') + '" data-df-diff="' + k + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
+      '<span class="df-diff-emo" aria-hidden="true">' + d.emoji + '</span><b>' + d.label + '</b><small>' + d.desc + '</small></button>';
+  }).join('');
+  return '<div class="card picker-time-card df-diff-card" id="df-diff-card">' +
+    '<div class="card-head"><h3>③ 난이도</h3><span class="hint">시작 전 고정 · 게임 도중에 바뀌지 않아요</span></div>' +
+    '<div class="df-diff-btns" role="group" aria-label="별빛 디저트 디펜스 난이도 선택">' + btns + '</div>' +
+    '<div class="rc-time-summary" id="df-diff-summary">' + esc(defenseDifficultySummary(cur)) + '</div>' +
+    '</div>';
+}
+function bindDefenseDifficultyControls() {
+  const card = $('#df-diff-card');
+  if (!card) return;
+  if (!DF_DIFFICULTY[T.dfDifficulty]) T.dfDifficulty = DF_DEFAULT_DIFFICULTY;
+  const apply = function (k) {
+    const id = defenseDifficultyOf(k);
+    T.dfDifficulty = id;
+    const sum = $('#df-diff-summary'); if (sum) sum.textContent = defenseDifficultySummary(id);
+    $$('[data-df-diff]', card).forEach(function (b) {
+      const on = b.dataset.dfDiff === id;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  };
+  apply(T.dfDifficulty);
+  $$('[data-df-diff]', card).forEach(function (b) { b.addEventListener('click', function () { apply(b.dataset.dfDiff); audio.sfx('pop'); }); });
 }
 
 /* ═════════════════════ 학생 화면 · 흐름 ═════════════════════ */
@@ -1653,7 +1706,7 @@ function defenseStudentSyncSim(room, ph, df) {
     const scale = defenseScaleFor(Object.keys(room.players || {}).length);
     const bombs = [];
     defenseBombsOf(room).forEach(function (b) { if (b.wave === ph.wave) bombs.push({ id: b.id, pid: b.pid, at: clamp((b.ts - ph.startAt) / 1000, 0, ph.dur) }); });
-    df.sim = defenseCreateSim({ minutes: ph.minutes, waveIdx: ph.wave, waveDur: ph.dur, seed: defenseWaveSeed(room, ph.wave), scale: scale, towers: towers, bombs: bombs });
+    df.sim = defenseCreateSim({ minutes: ph.minutes, waveIdx: ph.wave, waveDur: ph.dur, seed: defenseWaveSeed(room, ph.wave), scale: scale, difficulty: (room.meta && room.meta.defenseDifficulty) || DF_DEFAULT_DIFFICULTY, towers: towers, bombs: bombs });
     df.preWave = Object.assign({}, defenseMe(room, df));
     df.simBombs = {};
     bombs.forEach(function (b) { df.simBombs[b.id] = true; });
@@ -2179,6 +2232,9 @@ if (window.Quizkiz) {
   window.Quizkiz.defenseWaveSpec = defenseWaveSpec;
   window.Quizkiz.defenseSpawnPlan = defenseSpawnPlan;
   window.Quizkiz.defenseScaleFor = defenseScaleFor;
+  window.Quizkiz.defenseDifficultyOf = defenseDifficultyOf;
+  window.Quizkiz.defenseDifficultyMeta = defenseDifficultyMeta;
+  window.Quizkiz.DF_DIFFICULTY = DF_DIFFICULTY;
   window.Quizkiz.defenseWaveSeed = defenseWaveSeed;
   window.Quizkiz.defenseCreateSim = defenseCreateSim;
   window.Quizkiz.defenseSimStep = defenseSimStep;

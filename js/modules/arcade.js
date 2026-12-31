@@ -374,26 +374,6 @@
       const score = Math.round(Number(payload.score) || 0);
       v = score; label = score + '점 · 꽂기 ' + placements + '번'; main = placements + '번 꽂기! · ' + score + '점';
       tierIdx = qkBoostTierOfResult('cake-pin', payload);
-    } else if (g.id === 'noodle-cut') {
-      const cuts = Math.max(0, Math.round(Number(payload.cuts) || 0));
-      const score = Math.round(Number(payload.score) || 0);
-      v = score; label = score + '점 · 컷 ' + cuts + '개'; main = cuts + '컷! · ' + score + '점';
-      tierIdx = qkBoostTierOfResult('noodle-cut', payload);
-    } else if (g.id === 'egg-flip') {
-      const baseScore = Math.max(0, Math.round(Number(payload.baseScore) || 0));
-      const score = Math.round(Number(payload.score) || 0);
-      v = score; label = score + '점 · ' + baseScore + '점'; main = baseScore + '점! · ' + score + '점';
-      tierIdx = qkBoostTierOfResult('egg-flip', payload);
-    } else if (g.id === 'bubble-pop') {
-      const golden = Math.max(0, Math.round(Number(payload.golden) || 0));
-      const score = Math.round(Number(payload.score) || 0);
-      v = score; label = score + '점 · 금빛 ' + golden + '개'; main = '금빛 ' + golden + '개! · ' + score + '점';
-      tierIdx = qkBoostTierOfResult('bubble-pop', payload);
-    } else if (g.id === 'ice-curl') {
-      const baseScore = Math.max(0, Math.round(Number(payload.baseScore) || 0));
-      const score = Math.round(Number(payload.score) || 0);
-      v = score; label = score + '점 · ' + baseScore + '점'; main = baseScore + '점! · ' + score + '점';
-      tierIdx = qkBoostTierOfResult('ice-curl', payload);
     } else if (g.id === 'croc-tooth') {
       const pulled = Math.max(0, Math.round(Number(payload.pulled) || 0));
       const score = Math.round(Number(payload.score) || 0);
@@ -414,6 +394,31 @@
       const score = Math.round(Number(payload.score) || 0);
       v = score; label = score + '점 · ' + baseScore + '점'; main = baseScore + '점! · ' + score + '점';
       tierIdx = qkBoostTierOfResult('paper-toss', payload);
+    } else if (g.id === 'tissue-wipe') {
+      const wipes = Math.max(0, Math.round(Number(payload.wipes) || 0));
+      const score = Math.round(Number(payload.score) || 0);
+      v = score; label = score + '점 · 닦기 ' + wipes + '번'; main = wipes + '번 닦기! · ' + score + '점';
+      tierIdx = qkBoostTierOfResult('tissue-wipe', payload);
+    } else if (g.id === 'sneaky-bone') {
+      const bones = Math.max(0, Math.round(Number(payload.bones) || 0));
+      const score = Math.round(Number(payload.score) || 0);
+      v = score; label = score + '점 · 뼈다귀 ' + bones + '개'; main = '뼈다귀 ' + bones + '개! · ' + score + '점';
+      tierIdx = qkBoostTierOfResult('sneaky-bone', payload);
+    } else if (g.id === 'frame-level') {
+      const okN = Math.max(0, Math.round(Number(payload.perfect) || 0) + Math.round(Number(payload.good) || 0));
+      const score = Math.round(Number(payload.score) || 0);
+      v = score; label = score + '점 · 성공 ' + okN + '번'; main = '성공 ' + okN + '번! · ' + score + '점';
+      tierIdx = qkBoostTierOfResult('frame-level', payload);
+    } else if (g.id === 'fuse-blow') {
+      const clears = Math.max(0, Math.round(Number(payload.clears) || 0));
+      const score = Math.round(Number(payload.score) || 0);
+      v = score; label = score + '점 · 불기 ' + clears + '번'; main = clears + '번 불기! · ' + score + '점';
+      tierIdx = qkBoostTierOfResult('fuse-blow', payload);
+    } else if (g.id === 'cat-umbrella') {
+      const dry = Math.round(Number(payload.dryness) || 0);
+      const score = Math.round(Number(payload.score) || 0);
+      v = score; label = score + '점 · 뽀송 ' + dry + '%'; main = '뽀송 ' + dry + '%! · ' + score + '점';
+      tierIdx = qkBoostTierOfResult('cat-umbrella', payload);
     } else {
       const score = Math.max(0, Math.round(Number(payload.score) || 0));
       v = score; label = score + '점'; main = score + '점';

@@ -7,6 +7,7 @@
 * 조작: 화면/슛 버튼 꾹 누르기 · Space/Enter 홀드(파워 0→100→0% 왕복, 편도 800ms) → 떼면 포물선 슛(68°, 중력 2.5su/s²)
 * 판정: 입구 높이 통과 x가 중심 ±0.065su 클린 +3 / ±0.125su 튕김 +2 / 그 외 0 · 골인마다 휴지통 이동 · 2골부터 창가 미풍
 * 부스터(10초): 15점↑ +6% / 9~14점 +3% / 그 외 0 (30초 45/27 · 60초 90/54) · 아트: 크래프트 종이 콜라주 교실(data-art)
+* v3.10.0: ① 포물선 궤적 점선은 올라가는 구간(상향)만 표시 — 꼭짓점 이후 하향은 숨김 ② 칠판의 '골인!'·'슛!'·화살표 낙서 제거 → 현재 점수만 크게 기록(.ppt-chalk-score)
 */
 (function(root){
 'use strict';
@@ -83,9 +84,9 @@ var by0=Y(0.05),by1=Y(0.30);
 var bg=gr(s,'chalkboard');
 sc(bg,'rect',{x:158,y:by0,width:228,height:d1(by1-by0),rx:4,fill:'#C89B6A',stroke:'#8F653E','stroke-width':3});
 sc(bg,'rect',{x:167,y:by0+9,width:210,height:d1(by1-by0-22),fill:'#3E6B58'});
-var t1=sv('text',{x:190,y:by0+62,fill:'#F7F3E6','font-size':'32','font-weight':'900','font-family':FF,opacity:'0.95'});t1.textContent='골인!';bg.appendChild(t1);
-var t2=sv('text',{x:300,y:by0+54,fill:'#FFD98A','font-size':'19','font-weight':'900','font-family':FF});t2.textContent='슛!';bg.appendChild(t2);
-sc(bg,'path',{d:'M296 '+Y(0.215)+' Q320 '+Y(0.19)+' 346 '+Y(0.2)+' M338 '+Y(0.194)+' l10 7 l-12 4',fill:'none',stroke:'#F7F3E6','stroke-width':3,'stroke-linecap':'round','stroke-linejoin':'round','stroke-dasharray':'7 5',opacity:'0.85'});
+/* v3.10.0: 칠판 낙서 제거 — 현재 점수만 크게 기록 */
+var cyMid=(by0+9+(by1-13))/2;
+var t1=sv('text',{x:272,y:+(cyMid+15).toFixed(1),fill:'#F7F3E6','font-size':'44','font-weight':'900','font-family':FF,'text-anchor':'middle',class:'ppt-chalk-score','data-art':'chalk-score'});t1.textContent='0점';bg.appendChild(t1);
 sc(bg,'rect',{x:162,y:by1,width:220,height:9,rx:2,fill:'#A97B4F'});
 sc(bg,'rect',{x:190,y:by1-5,width:24,height:6,rx:3,fill:'#FFFDF5'});
 sc(bg,'rect',{x:302,y:by1-5,width:18,height:6,rx:3,fill:'#F7B7C8'});
@@ -202,6 +203,7 @@ var CSS_TEXT=`.ppt,.ppt *,.ppt *::before,.ppt *::after{box-sizing:border-box}
 .ppt-rsum{font-size:clamp(13px,2vh,16px);font-weight:900;color:#5A4633}
 .ppt-rnote,.ppt-rdet{font-size:clamp(10.5px,1.6vh,13px);font-weight:700;color:#8A6A48}
 .ppt-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.ppt-chalk-score{letter-spacing:1px;filter:drop-shadow(0 1px 0 rgba(0,0,0,.25))}
 .ppt[data-reduce="1"] .ppt-wind-arr,.ppt[data-reduce="1"] .ppt-binsvg,.ppt[data-reduce="1"] .ppt-ball-in{animation:none}
 .ppt[data-reduce="1"] .ppt-spk{display:none}
 .ppt[data-reduce="1"] .ppt-over,.ppt[data-reduce="1"] .ppt-res,.ppt[data-reduce="1"] .ppt-pop,.ppt[data-reduce="1"] .ppt-chip.ppt-bump{animation:none}
@@ -251,7 +253,7 @@ hud.appendChild(scoreChip);hud.appendChild(comboChip);hud.appendChild(muteBtn);
 var barEl=mk('div','ppt-bar');barEl.setAttribute('data-art','time-bar');
 var timeFill=mk('i','ppt-bar-fill');barEl.appendChild(timeFill);
 var stageEl=mk('div','ppt-stage');stageEl.setAttribute('data-art','stage');
-var sceneEl=null;
+var sceneEl=null,chalkTextEl=null;
 var windEl=mk('div','ppt-wind');windEl.setAttribute('data-art','wind-arrow');windEl.setAttribute('role','img');windEl.setAttribute('data-dir','0');
 var windLab=mk('span','ppt-wind-lab','미풍');
 var windArr=mk('b','ppt-wind-arr','→');
@@ -329,6 +331,7 @@ vMouth=V_FLOOR-BIN_H/ar;
 if(sceneEl&&sceneEl.parentNode)sceneEl.parentNode.removeChild(sceneEl);
 sceneEl=buildScene(ar);
 stageEl.insertBefore(sceneEl,stageEl.firstChild);
+chalkTextEl=sceneEl.querySelector('.ppt-chalk-score');
 dy=V_BALL*ar-(V_FLOOR*ar-BIN_H);
 sReach=Math.sqrt(2*G_ACC*dy)/SIN;
 sMin=sReach*0.84;
@@ -347,6 +350,7 @@ ballEl.style.setProperty('--ppt-rot',deg.toFixed(0)+'deg');
 function updateHud(bump){
 scoreVal.textContent=String(baseScore);
 comboVal.textContent='×'+combo;
+if(chalkTextEl)chalkTextEl.textContent=String(baseScore)+'점';
 if(bump&&!reduceMotion){scoreChip.classList.remove('ppt-bump');void scoreChip.offsetWidth;scoreChip.classList.add('ppt-bump');}
 }
 function say(text){srEl.textContent=text;}
@@ -374,14 +378,16 @@ fxEl.appendChild(sp);
 later(function(){var all=fxEl.querySelectorAll('.ppt-spk');for(var k=all.length-1;k>=0;k--)if(all[k].parentNode)all[k].parentNode.removeChild(all[k]);},540);
 }
 function drawArc(S,w){
-var d='',pts=0,tt,x,y,floorSu=V_FLOOR*ar+0.02;
-for(tt=0;tt<=1.5;tt+=0.05){
+/* v3.10.0: 상향(올라가는 구간)만 — 꼭짓점(수직 속도 0)에서 멈추고 하향은 숨김 */
+var d='',pts=0,tt,x,y,topSu=0.015,tApex=S*SIN/G_ACC;
+for(tt=0;tt<tApex;tt+=0.035){
 x=X0+S*COS*tt+0.5*w*tt*tt;
 y=V_BALL*ar-S*SIN*tt+0.5*G_ACC*tt*tt;
-if((G_ACC*tt-S*SIN)>0&&y>=floorSu){y=floorSu;d+=(pts?' L':'M')+(x*100).toFixed(1)+' '+(y/ar*100).toFixed(1);pts++;break;}
+if(y<topSu){y=topSu;d+=(pts?' L':'M')+(x*100).toFixed(1)+' '+(y/ar*100).toFixed(1);pts++;break;}
 d+=(pts?' L':'M')+(x*100).toFixed(1)+' '+(y/ar*100).toFixed(1);
 pts++;
 }
+{var ax=X0+S*COS*tApex+0.5*w*tApex*tApex,ay=V_BALL*ar-S*SIN*tApex+0.5*G_ACC*tApex*tApex;if(ay<topSu)ay=topSu;d+=(pts?' L':'M')+(ax*100).toFixed(1)+' '+(ay/ar*100).toFixed(1);pts++;}
 arcPath.setAttribute('d',d||'M0 0');
 arcEl.classList.add('ppt-arc-on');
 }
@@ -575,6 +581,7 @@ phase='finished';rootEl.setAttribute('data-phase','finished');
 var rate=boosterFor(baseScore,dur);
 finalScore=baseScore===0?0:Math.round(baseScore*(1+rate));
 scoreVal.textContent=String(finalScore);
+if(chalkTextEl)chalkTextEl.textContent=String(finalScore)+'점';
 timeFill.style.width='0%';gaugeFill.style.width='0%';gaugeEl.setAttribute('aria-valuenow','0');
 hintEl.className='ppt-hint';arcEl.classList.remove('ppt-arc-on');
 rootEl.classList.remove('ppt-charging');shootBtn.classList.remove('ppt-shoot-on');
@@ -613,7 +620,7 @@ sweetLo:Math.round(sweetLo*1000)/1000,sweetHi:Math.round(sweetHi*1000)/1000,zone
 binX:Math.round(binX*1000)/1000,windDir:windDir,windPow:windPow,
 boosterRate:rate,boosterTier:tierFor(rate),boostHi:th.hi,boostMid:th.mid,
 durationMs:dur,timeLeftMs:live?Math.max(0,Math.round(dur-(nowT()-startedAt))):0,
-muted:muted,lastVerdict:lastVerdict};
+muted:muted,lastVerdict:lastVerdict,arcD:arcPath.getAttribute('d')||'',chalk:chalkTextEl?chalkTextEl.textContent:''};
 }
 /* ── 입력 ── */
 function onDown(ev){

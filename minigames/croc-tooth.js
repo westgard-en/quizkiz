@@ -6,9 +6,11 @@
  * · 비DOM container → console.warn + no-op · durationMs 비유효 → 10000
  * · onFinish(score, { score, baseScore, boosterRate, boosterTier, combo, maxCombo, pulled, clearedRounds, mistakes, rounds, durationMs })
  *   자연 종료 시 정확히 1회 · stop()/destroy() 는 0회 · destroy() 는 루트 DOM 제거
- * · 판마다 악어 입에 이빨 6~8개(윗니·아랫니 번갈아), 그중 썩은 이 1~2개(금 간 이·떨림).
- *   멀쩡한 이 탭 +1점 +콤보('딱!') · 판의 멀쩡한 이 모두 누르면 클리어 보너스 +2점 후 새 판
- *   썩은 이 탭 → '콰앙!' 입 닫힘 + 화면 흔들림 + 콤보 0 + 0.4초 리셋 후 새 판
+ * · v3.10.0 치킨게임 리메이크: 판마다 악어 입에 이빨 6~8개, 그중 충치(함정) 1~2개가 '숨겨져' 모두 멀쩡해 보여요.
+ *   멀쩡한 이 탭 → 이번 판 판돈(pot) +2점 · 이빨 위 숫자 뱃지 완전 삭제 · 화면 줌 업(이빨 큼직)
+ *   → [🛑 멈춰서 +N점 챙기기] vs [🦷 한 번 더 뽑기] 배짱 선택!
+ *   충치 탭 → '콰앙!' 입 닫힘 + 화면 흔들림 + 쌓인 판돈의 절반만 확보(반감) + 콤보 0 + 0.52초 뒤 새 판
+ *   판의 멀쩡한 이 모두 뽑으면 클리어 보너스 +2점과 함께 자동 확보 · 판돈은 제한시간 종료 시에도 확보
  * · 부스터(10초 기준): 24점↑ +6% / 12~23점 +3% / 11점↓ +0% (30초 ×3 · 60초 ×6 = 72/36 · 144/72)
  *   score = round(baseScore × (1 + boosterRate)), 0점 → 0
  * · 조작: 이빨 버튼 탭/클릭(히트박스 46×56px 이상) · 숫자키 1~8(이빨 번호 뱃지) · e.repeat·입력 중 키 무시
@@ -19,7 +21,7 @@
 'use strict';
 var GID='croc-tooth',GNAME='🦷 악어 이빨 쏙!',GEMO='🦷';
 var SATTR='data-qk-style',SVALUE='croc-tooth',SVGNS='http://www.w3.org/2000/svg';
-var DEFMS=10000,SNAP_MS=400,CLEAR_MS=280,SFX_GOOD_MS=420,SFX_BIG_MS=520,CLEAR_BONUS=2;
+var DEFMS=10000,SNAP_MS=520,BANK_MS=320,SFX_GOOD_MS=420,SFX_BIG_MS=520,CLEAR_BONUS=2,POT_PER_TOOTH=2;
 var MIN_TEETH=6,MAX_TEETH=8,MIN_BAD=1,MAX_BAD=2;
 var BOOST_HI10=24,BOOST_MID10=12;
 var INK='#131313';
@@ -143,19 +145,16 @@ var CSS_TEXT=`.crt-root,.crt-root *,.crt-root *::before,.crt-root *::after{box-s
 .crt-root.crt-snap .crt-eye{transform:scaleY(.62)}
 .crt-root.crt-snap .crt-pupil{transform:scale(1.45)}
 .crt-fx{position:absolute;inset:0;z-index:4;pointer-events:none}
-.crt-tooth{position:absolute;transform:translate(-50%,-50%);width:clamp(48px,12%,62px);height:clamp(70px,22%,96px);padding:0;margin:0;border:0;border-radius:12px;background:transparent;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;z-index:2}
+.crt-tooth{position:absolute;transform:translate(-50%,-50%);width:clamp(60px,19%,88px);height:clamp(86px,34%,122px);padding:0;margin:0;border:0;border-radius:14px;background:transparent;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;z-index:2}
 .crt-tooth:focus-visible{outline:3px solid #0A7D52;outline-offset:2px}
 .crt-tflip{display:block;width:100%;height:100%}
 .crt-t-up .crt-tflip{transform:scaleY(-1)}
 .crt-tsvg{display:block;width:100%;height:100%;overflow:visible;transform-origin:50% 100%;filter:drop-shadow(0 3px 0 rgba(19,19,19,.28));transition:transform 130ms ease-out,opacity 130ms ease-out,filter 120ms ease-out}
 .crt-tooth:not(:disabled):hover .crt-tsvg{transform:scale(1.07)}
 .crt-tooth:not(:disabled):active .crt-tsvg{transform:scale(.93)}
-.crt-t-bad .crt-tsvg{animation:crt-wob 480ms ease-in-out infinite;animation-delay:var(--crt-wd,0ms)}
 .crt-tooth:disabled .crt-tsvg{animation:none}
 .crt-tooth.crt-t-pressed{cursor:default;pointer-events:none}
 .crt-tooth.crt-t-pressed .crt-tsvg{transform:translateY(19px) scaleY(.36);opacity:.5;filter:none}
-.crt-tooth.crt-t-pressed .crt-num{opacity:.4}
-.crt-num{position:absolute;top:50%;left:-8px;z-index:3;transform:translateY(-50%);min-width:22px;height:22px;padding:0 4px;border-radius:999px;background:#FFC928;border:3px solid #131313;color:#131313;font-family:inherit;font-weight:900;font-size:11.5px;line-height:1;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 0 #131313;pointer-events:none;transition:opacity 120ms}
 .crt-sfx{position:absolute;z-index:5;transform:translate(-50%,-50%) rotate(-8deg);display:flex;flex-direction:column;align-items:center;pointer-events:none;white-space:nowrap;animation:crt-sfxpop 420ms ease-out both}
 .crt-sfx-t{position:relative;z-index:1;display:block;font-weight:900;font-size:clamp(32px,5.6vh,44px);line-height:1;color:#FFE27A;text-shadow:-2px -2px 0 #131313,2px -2px 0 #131313,-2px 2px 0 #131313,2px 2px 0 #131313,-3px 0 0 #131313,3px 0 0 #131313,0 -3px 0 #131313,0 3px 0 #131313,3px 4px 0 #131313;letter-spacing:-.01em}
 .crt-sfx-s{position:relative;z-index:1;display:block;margin-top:1px;font-weight:900;font-size:clamp(13px,2.1vh,17px);color:#FFE27A;text-shadow:-2px -2px 0 #131313,2px -2px 0 #131313,-2px 2px 0 #131313,2px 2px 0 #131313,-2.5px 0 0 #131313,2.5px 0 0 #131313,0 -2.5px 0 #131313,0 2.5px 0 #131313,2px 3px 0 #131313}
@@ -179,24 +178,40 @@ var CSS_TEXT=`.crt-root,.crt-root *,.crt-root *::before,.crt-root *::after{box-s
 .crt-res-base{font-size:clamp(11px,1.7vh,13.5px);font-weight:900;color:#0A7D52}
 .crt-res-etc{font-size:clamp(10px,1.55vh,12.5px);font-weight:700;color:#5B5344}
 @media (min-width:768px) and (max-width:1180px) and (orientation:landscape){.crt-card{width:min(100%,560px)}}
-@media (max-width:560px){.crt-stage{width:min(100%,calc(46vh * 400 / 340))}}
+@media (max-width:560px){.crt-stage{width:min(100%,calc(52vh * 400 / 340))}}
 @media (hover:none){.crt-hint-key{display:none}}
 .crt-root[data-reduce="1"].crt-shake{animation:none}
-.crt-root[data-reduce="1"] .crt-t-bad .crt-tsvg{animation:none}
 .crt-root[data-reduce="1"] .crt-jaw-top,.crt-root[data-reduce="1"] .crt-jaw-bot{transition:none}
 .crt-root[data-reduce="1"] .crt-teeth{transition:none}
 .crt-root[data-reduce="1"] .crt-sfx{animation:crt-sfxpop-rm 420ms linear both}
+.crt-root[data-reduce="1"] .crt-cbtn.crt-draw{animation:none}
+.crt-root[data-reduce="1"] .crt-stage{animation:none!important}
 .crt-root[data-reduce="1"] .crt-over{animation:none}
 .crt-root[data-reduce="1"] .crt-res{animation:none}
+.crt-chip-pot.crt-on{background:#FFE27A}
+.crt-chip-pot.crt-on .crt-chip-val{color:#D93A30}
+.crt-choice{display:flex;gap:8px;align-items:stretch;padding:2px 0 0}
+.crt-choice[hidden]{display:none}
+.crt-cbtn{flex:1 1 0;min-width:0;padding:clamp(7px,1.3vh,11px) 4px;border-radius:16px;border:4px solid #131313;font-family:inherit;font-weight:900;font-size:clamp(12.5px,1.85vh,15.5px);line-height:1.18;cursor:pointer;box-shadow:0 4px 0 #131313;touch-action:manipulation;-webkit-tap-highlight-color:transparent;white-space:normal;word-break:keep-all;text-align:center}
+.crt-cbtn:active{transform:translateY(3px);box-shadow:0 1px 0 #131313}
+.crt-cbtn:focus-visible{outline:3px solid #0A7D52;outline-offset:2px}
+.crt-cbtn.crt-bank{background:linear-gradient(180deg,#9BEBA6,#25C06C);color:#08351F}
+.crt-cbtn.crt-draw{background:linear-gradient(180deg,#FFE27A,#FFB13D);color:#5A2E00;animation:crt-pulse .85s ease-in-out infinite}
+.crt-cbtn:disabled{opacity:.55;cursor:default;animation:none}
+@keyframes crt-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+.crt-root[data-phase="choice"] .crt-tooth{pointer-events:none}
+.crt-root[data-phase="choice"] .crt-eye{transform:scaleY(.68)}
+.crt-root[data-phase="choice"] .crt-pupil{transform:scale(1.28)}
+.crt-root[data-phase="choice"] .crt-stage{animation:crt-tension .9s ease-in-out infinite}
+@keyframes crt-tension{0%,100%{box-shadow:inset 0 0 0 3px #FFF7DC}50%{box-shadow:inset 0 0 0 3px #FF5A4E}}
 @keyframes crt-shake{0%,100%{transform:translate(0,0) rotate(0)}12%{transform:translate(-7px,4px) rotate(-1.4deg)}26%{transform:translate(7px,-4px) rotate(1.2deg)}40%{transform:translate(-6px,-3px) rotate(-1deg)}55%{transform:translate(5px,3px) rotate(.8deg)}70%{transform:translate(-3px,2px) rotate(-.5deg)}85%{transform:translate(2px,-1px) rotate(.3deg)}}
-@keyframes crt-wob{0%,100%{transform:rotate(-3.5deg)}50%{transform:rotate(3.5deg)}}
 @keyframes crt-bump{0%{transform:scale(1)}40%{transform:scale(1.25) rotate(-3deg)}100%{transform:scale(1)}}
 @keyframes crt-sfxpop{0%{opacity:0;transform:translate(-50%,-50%) rotate(-8deg) scale(.4)}18%{opacity:1;transform:translate(-50%,-50%) rotate(-8deg) scale(1.16)}30%{transform:translate(-50%,-50%) rotate(-8deg) scale(1)}78%{opacity:1}100%{opacity:0;transform:translate(-50%,-60%) rotate(-8deg) scale(.98)}}
 @keyframes crt-sfxpop-rm{0%{opacity:0}15%{opacity:1}78%{opacity:1}100%{opacity:0}}
 @keyframes crt-fade{from{opacity:0}to{opacity:1}}
 @keyframes crt-rise{0%{transform:translateY(14px) scale(.96);opacity:0}100%{transform:none;opacity:1}}`;
 
-function noopState(){return{id:GID,phase:'noop',running:false,round:0,teethCount:0,badCount:0,goodLeft:0,teeth:[],score:0,baseScore:0,combo:0,maxCombo:0,pulled:0,clearedRounds:0,mistakes:0,boosterRate:0,boosterTier:'none',boostHi:BOOST_HI10,boostMid:BOOST_MID10,timeLeftMs:0,durationMs:DEFMS,muted:false,finished:false,stopped:true,destroyed:false,locked:true,lastVerdict:null,lastIndex:-1};}
+function noopState(){return{id:GID,phase:'noop',running:false,round:0,teethCount:0,badCount:0,goodLeft:0,teeth:[],score:0,baseScore:0,pot:0,combo:0,maxCombo:0,pulled:0,clearedRounds:0,mistakes:0,boosterRate:0,boosterTier:'none',boostHi:BOOST_HI10,boostMid:BOOST_MID10,timeLeftMs:0,durationMs:DEFMS,muted:false,finished:false,stopped:true,destroyed:false,locked:true,lastVerdict:null,lastIndex:-1};}
 function noopC(){return{stop:noopState,destroy:noopState,getState:noopState};}
 
 function start(container,opts){
@@ -210,7 +225,7 @@ var finCb=typeof opts.onFinish==='function'?opts.onFinish:null;
 var th=boostTh(dur);
 var finished=false,stopped=false,destroyed=false,phase='play';
 var round=0,teeth=[],teethButtons=[];
-var baseScore=0,finalScore=0,combo=0,maxCombo=0,pulled=0,clearedRounds=0,mistakes=0;
+var baseScore=0,finalScore=0,pot=0,combo=0,maxCombo=0,pulled=0,clearedRounds=0,mistakes=0;
 var muted=false,userActed=false,lastVerdict=null,lastIndex=-1;
 var timers=new Set(),rafId=0,actx=null,noiseSeed=13579,overEl=null;
 var reduceMotion=false;try{reduceMotion=!!(root.matchMedia&&root.matchMedia('(prefers-reduced-motion: reduce)').matches);}catch(e){}
@@ -229,9 +244,9 @@ var card=mk('div','crt-card');
 var hud=mk('div','crt-hud');
 function chip(cls,lab){var c=mk('div','crt-chip '+cls);c.appendChild(mk('span','crt-chip-lab',lab));var v=mk('b','crt-chip-val','0');c.appendChild(v);return{el:c,val:v};}
 var cScore=chip('crt-chip-score','점수');
+var cPot=chip('crt-chip-pot','이번 판');
 var cCombo=chip('crt-chip-combo','콤보');
-var cClear=chip('crt-chip-clear','클리어');
-hud.appendChild(cScore.el);hud.appendChild(cCombo.el);hud.appendChild(cClear.el);
+hud.appendChild(cScore.el);hud.appendChild(cPot.el);hud.appendChild(cCombo.el);
 var muteBtn=mk('button','crt-mute','🔊');
 muteBtn.type='button';muteBtn.setAttribute('aria-label','소리 끄기');muteBtn.setAttribute('aria-pressed','false');
 hud.appendChild(muteBtn);
@@ -251,15 +266,24 @@ stage.appendChild(buildFront());
 stage.appendChild(fxEl);
 card.appendChild(stage);
 
+/* v3.10.0: 치킨게임 선택 바 — 멈춰서 챙기기 vs 한 번 더 뽑기 */
+var choiceEl=mk('div','crt-choice');
+choiceEl.hidden=true;
+choiceEl.setAttribute('role','group');
+choiceEl.setAttribute('aria-label','멈출까요? 한 번 더 뽑을까요?');
+var bankBtn=mk('button','crt-cbtn crt-bank');
+bankBtn.type='button';bankBtn.setAttribute('data-crt-choice','bank');bankBtn.innerHTML='🛑 멈춰서<br>챙기기';
+var drawBtn=mk('button','crt-cbtn crt-draw');
+drawBtn.type='button';drawBtn.setAttribute('data-crt-choice','draw');drawBtn.innerHTML='🦷 한 번 더<br>뽑기';
+choiceEl.appendChild(bankBtn);choiceEl.appendChild(drawBtn);
+card.appendChild(choiceEl);
+
 var hint=mk('div','crt-hint');
 var hintTxt=mk('span','crt-hint-txt');
-hintTxt.appendChild(mk('span','crt-hint-plain','떨리거나 금 간 '));
-hintTxt.appendChild(mk('em','','썩은 이'));
-hintTxt.appendChild(mk('span','crt-hint-plain','는 피하고 '));
-hintTxt.appendChild(mk('em','','멀쩡한 이'));
-hintTxt.appendChild(mk('span','crt-hint-plain','만 콕! 쏙!'));
+hintTxt.appendChild(mk('span','crt-hint-plain','충치는 '));
+hintTxt.appendChild(mk('em','','숨겨져 있어요'));
+hintTxt.appendChild(mk('span','crt-hint-plain','! 멈추면 확보 · 더 뽑다 걸리면 절반만'));
 hint.appendChild(hintTxt);
-hint.appendChild(mk('span','crt-hint-key','숫자키 1~8'));
 card.appendChild(hint);
 
 rootEl.appendChild(card);
@@ -270,9 +294,19 @@ function later(fn,ms){var id=setTimeout(function(){timers.delete(id);if(!destroy
 function clearTimers(){timers.forEach(function(id){clearTimeout(id);});timers.clear();}
 function updateHud(){
 cScore.val.textContent=String(finished?finalScore:baseScore);
+cPot.val.textContent='+'+pot;
+cPot.el.classList.toggle('crt-on',pot>0&&phase==='choice');
 cCombo.val.textContent=String(combo);
-cClear.val.textContent=String(clearedRounds);
 cCombo.el.classList.toggle('crt-on',combo>=2);
+bankBtn.innerHTML='🛑 멈춰서<br>+'+pot+'점 챙기기';
+}
+function showChoice(on){
+if(on){choiceEl.hidden=false;bankBtn.disabled=false;drawBtn.disabled=false;bankBtn.innerHTML='🛑 멈춰서<br>+'+pot+'점 챙기기';}
+else{choiceEl.hidden=true;bankBtn.disabled=true;drawBtn.disabled=true;}
+}
+function setPhase(ph){
+phase=ph;
+rootEl.setAttribute('data-phase',ph);
 }
 function bumpChip(el){el.classList.remove('crt-bump');void el.offsetWidth;el.classList.add('crt-bump');later(function(){el.classList.remove('crt-bump');},200);}
 
@@ -286,30 +320,27 @@ function sClear(){iA();var seq=[659.25,783.99,987.77,1318.51],i;for(i=0;i<4;i++)
 function sSnap(){iA();tone({from:250,to:62,dur:0.34,type:'sawtooth',vol:0.2});tone({from:120,to:44,dur:0.3,type:'square',vol:0.12,delay:0.01});nz(0.16,0.22,520,0);nz(0.05,0.18,2400,0.02);tone({from:900,to:300,dur:0.09,type:'square',vol:0.1});}
 function sFin(){iA();var seq=[523.25,659.25,783.99,1046.5],i;for(i=0;i<4;i++)tone({from:seq[i],dur:i===3?0.5:0.14,type:i===3?'triangle':'sine',vol:0.11,delay:i*0.1});}
 
-/* ── 판·이빨 ── */
+/* ── 판·이빨 (충치 숨김 — 모든 이빨이 똑같이 멀쩡해 보여요) ── */
 function buildTeeth(n,badFlag){
 clear(teethEl);
 teeth=[];teethButtons=[];
 for(var i=0;i<n;i++){
 var row=(i%2===0)?'low':'up';
 var c=((n>1?i/(n-1):0.5)-0.5)*2;
-var x=200+c*118;
-var y=row==='low'?(246-4*c*c):(150+5*c*c);
+var x=200+c*138;
+var y=row==='low'?(252-5*c*c):(146+5*c*c);
 var isBad=!!badFlag[i];
-var btn=mk('button','crt-tooth crt-t-'+row+(isBad?' crt-t-bad':' crt-t-good'));
+var btn=mk('button','crt-tooth crt-t-'+row);
 btn.type='button';
 btn.setAttribute('data-tooth-index',String(i));
-btn.setAttribute('data-tooth-kind',isBad?'bad':'good');
 btn.setAttribute('data-tooth-state','idle');
-btn.setAttribute('data-art',isBad?'tooth-bad':'tooth-good');
-btn.setAttribute('aria-label',(isBad?'썩은 이 ':'멀쩡한 이 ')+(i+1)+'번');
+btn.setAttribute('data-art','tooth');
+btn.setAttribute('aria-label','이빨 '+(i+1)+'번');
 btn.style.left=(x/400*100).toFixed(2)+'%';
 btn.style.top=(y/340*100).toFixed(2)+'%';
-if(isBad)btn.style.setProperty('--crt-wd',(randInt(480)*-1)+'ms');
 var flip=mk('span','crt-tflip');
-flip.appendChild(toothSvg(isBad));
+flip.appendChild(toothSvg(false));
 btn.appendChild(flip);
-btn.appendChild(mk('span','crt-num',String(i+1)));
 teethEl.appendChild(btn);
 teeth.push({bad:isBad,pressed:false,row:row,x:x,y:y});
 teethButtons.push(btn);
@@ -324,6 +355,10 @@ var pool=[],i;for(i=0;i<n;i++)pool.push(i);
 var badFlag={};
 for(i=0;i<badN;i++){var j=i+randInt(pool.length-i);var tmp=pool[i];pool[i]=pool[j];pool[j]=tmp;badFlag[pool[i]]=true;}
 buildTeeth(n,badFlag);
+pot=0;
+showChoice(false);
+setPhase('play');
+updateHud();
 }
 function spawnSfx(text,kind,x,y,sub){
 if(!fxEl)return;
@@ -336,54 +371,70 @@ if(sub)el.appendChild(mk('span','crt-sfx-s',sub));
 fxEl.appendChild(el);
 later(function(){if(el.parentNode)el.parentNode.removeChild(el);},kind==='snap'?SFX_BIG_MS:SFX_GOOD_MS);
 }
-function roundClear(){
-clearedRounds++;
-baseScore+=CLEAR_BONUS;
-lastVerdict='clear';
-phase='clear';rootEl.setAttribute('data-phase','clear');
-spawnSfx('판 클리어!','clear',200,92,'+'+CLEAR_BONUS+'점');
-sClear();
-updateHud();
-later(function(){if(runningNow()&&phase==='clear'){phase='play';rootEl.setAttribute('data-phase','play');newRound();}},CLEAR_MS);
-}
 function doSnap(i){
-phase='snap';rootEl.setAttribute('data-phase','snap');
+setPhase('snap');showChoice(false);
 lastVerdict='snap';lastIndex=i;
 mistakes++;combo=0;
 teeth[i].pressed=true;
 teethButtons[i].setAttribute('data-tooth-state','chomped');
 for(var k=0;k<teethButtons.length;k++)teethButtons[k].disabled=true;
+var keep=Math.floor(pot/2);baseScore+=keep;pot=0;
 rootEl.classList.add('crt-snap');
 if(!reduceMotion)rootEl.classList.add('crt-shake');
-spawnSfx('콰앙!','snap',200,168);
+spawnSfx('콰앙!','snap',200,168,keep>0?('+'+keep+'점만 지켰다!'):'');
 sSnap();
 updateHud();
 later(function(){
 if(!runningNow())return;
 rootEl.classList.remove('crt-snap','crt-shake');
-phase='play';rootEl.setAttribute('data-phase','play');
 newRound();
 },SNAP_MS);
+}
+function doBank(auto){
+if(!runningNow())return;
+if(phase!=='choice'&&!auto)return;
+var gain=pot+(auto?CLEAR_BONUS:0);
+baseScore+=gain;
+clearedRounds++;
+lastVerdict=auto?'clear':'bank';
+pot=0;
+setPhase('bank');showChoice(false);
+spawnSfx(auto?'판 클리어!':'챙겼다!','clear',200,112,'+'+gain+'점');
+sClear();
+updateHud();
+later(function(){
+if(!runningNow()||phase!=='bank')return;
+newRound();
+},BANK_MS);
+}
+function drawAgain(){
+if(!runningNow()||phase!=='choice')return;
+lastVerdict='draw';
+showChoice(false);
+setPhase('play');
+iA();tone({from:620,to:880,dur:0.07,type:'triangle',vol:0.1});
 }
 function pressTooth(i){
 if(!runningNow()||phase!=='play')return;
 var t=teeth[i];if(!t||t.pressed)return;
 if(t.bad){doSnap(i);return;}
 t.pressed=true;
-pulled++;combo++;if(combo>maxCombo)maxCombo=combo;baseScore+=1;
+pulled++;combo++;if(combo>maxCombo)maxCombo=combo;pot+=POT_PER_TOOTH;
 lastVerdict='hit';lastIndex=i;
 var btn=teethButtons[i];
 btn.classList.add('crt-t-pressed');
 btn.setAttribute('data-art','tooth-pressed');
 btn.setAttribute('data-tooth-state','pressed');
 btn.disabled=true;
-spawnSfx('딱!','good',t.x,t.row==='low'?(t.y-11):(t.y+11));
+spawnSfx('딱!','good',t.x,t.row==='low'?(t.y-16):(t.y+16));
 sGood(combo);
-bumpChip(cCombo.el);
-updateHud();
+bumpChip(cPot.el);
 var left=0,k;
 for(k=0;k<teeth.length;k++)if(!teeth[k].bad&&!teeth[k].pressed)left++;
-if(left===0)roundClear();
+if(left===0){updateHud();doBank(true);return;}
+showChoice(true);
+setPhase('choice');
+updateHud();
 }
 
 /* ── 입력 ── */
@@ -400,12 +451,28 @@ if(i<0||i>=teeth.length)return;
 userActed=true;
 pressTooth(i);
 }
+function onChoiceClick(ev){
+if(!runningNow())return;
+var n=ev.target;
+while(n&&n!==choiceEl){if(n.getAttribute&&n.getAttribute('data-crt-choice'))break;n=n.parentNode;}
+if(!n||n===choiceEl)return;
+userActed=true;
+var act=n.getAttribute('data-crt-choice');
+if(act==='bank')doBank(false);
+else if(act==='draw')drawAgain();
+}
 function onKey(e){
 if(e.defaultPrevented||e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;
-var k=e.key;
-if(!k||k.length!==1||k<'1'||k>'8')return;
 if(isType(e.target)||isType(document.activeElement))return;
-if(!runningNow()||phase!=='play')return;
+var k=e.key;
+if(!runningNow())return;
+if(phase==='choice'){
+if(k==='s'||k==='S'||k==='Escape'){if(e.preventDefault)e.preventDefault();userActed=true;doBank(false);return;}
+if(k===' '||k==='Enter'||k==='Spacebar'){if(e.preventDefault)e.preventDefault();userActed=true;drawAgain();return;}
+return;
+}
+if(phase!=='play')return;
+if(!k||k.length!==1||k<'1'||k>'8')return;
 e.preventDefault();
 userActed=true;
 var i=k.charCodeAt(0)-49;
@@ -415,6 +482,7 @@ function onMute(ev){if(ev){ev.preventDefault();ev.stopPropagation();}if(destroye
 function detach(){
 document.removeEventListener('keydown',onKey,false);
 teethEl.removeEventListener('click',onTeethClick,false);
+choiceEl.removeEventListener('click',onChoiceClick,false);
 muteBtn.removeEventListener('click',onMute,false);
 }
 
@@ -441,12 +509,12 @@ rc.appendChild(mk('div','crt-res-title',GNAME+' 결과'));
 var scEl=mk('div','crt-res-score',String(finalScore));
 scEl.appendChild(mk('small','','점'));
 rc.appendChild(scEl);
-rc.appendChild(mk('div','crt-res-sum','최고 '+maxCombo+'콤보 · 클리어 '+clearedRounds+'판 · 물림 '+mistakes+'번'));
+rc.appendChild(mk('div','crt-res-sum','최고 '+maxCombo+'콤보 · 챙긴 판 '+clearedRounds+'판 · 물림 '+mistakes+'번'));
 var pct=Math.round(rate*100);
 rc.appendChild(mk('div','crt-res-boost'+(rate?'':' crt-none'),'부스터 +'+pct+'%'));
 rc.appendChild(mk('div','crt-res-note',th.hi+'점 이상 +6% · '+th.mid+'~'+(th.hi-1)+'점 +3% · '+(th.mid-1)+'점 이하 +0%'));
 rc.appendChild(mk('div','crt-res-base','기본 '+baseScore+'점 + 부스터 '+(finalScore-baseScore)+'점'));
-rc.appendChild(mk('div','crt-res-etc','멀쩡한 이 '+pulled+'개 쏙! · 물림 '+mistakes+'번 · 제한시간 '+Math.round(dur/1000)+'초'));
+rc.appendChild(mk('div','crt-res-etc','이빨 '+pulled+'개 뽑음 · 물림 '+mistakes+'번 · 제한시간 '+Math.round(dur/1000)+'초'));
 overEl.appendChild(rc);
 rootEl.appendChild(overEl);
 }
@@ -457,7 +525,9 @@ if(rafId){caf(rafId);rafId=0;}
 clearTimers();
 detach();
 rootEl.classList.remove('crt-shake');
-phase='finished';rootEl.setAttribute('data-phase','finished');
+showChoice(false);
+if(pot>0){baseScore+=pot;pot=0;}
+setPhase('finished');
 for(var k=0;k<teethButtons.length;k++)teethButtons[k].disabled=true;
 var rate=boosterFor(baseScore,dur);
 finalScore=baseScore===0?0:Math.round(baseScore*(1+rate));
@@ -474,7 +544,7 @@ stopped=true;
 if(rafId){caf(rafId);rafId=0;}
 clearTimers();
 detach();
-if(!finished){phase='stopped';rootEl.setAttribute('data-phase','stopped');}
+if(!finished){showChoice(false);setPhase('stopped');}
 cA();
 }
 function destroy(){
@@ -494,10 +564,11 @@ var live=runningNow();
 var rate=boosterFor(baseScore,dur);
 var tl=[],i,badCount=0,goodLeft=0;
 for(i=0;i<teeth.length;i++){tl.push({index:i,bad:teeth[i].bad,pressed:teeth[i].pressed,row:teeth[i].row});if(teeth[i].bad)badCount++;else if(!teeth[i].pressed)goodLeft++;}
-return{id:GID,phase:phase,running:live,locked:!(live&&phase==='play'),round:round,teethCount:teeth.length,badCount:badCount,goodLeft:goodLeft,teeth:tl,score:finished?finalScore:baseScore,baseScore:baseScore,combo:combo,maxCombo:maxCombo,pulled:pulled,clearedRounds:clearedRounds,mistakes:mistakes,boosterRate:rate,boosterTier:tierFor(rate),boostHi:th.hi,boostMid:th.mid,timeLeftMs:live?Math.max(0,Math.round(dur-(nowT()-startedAt))):0,durationMs:dur,muted:muted,finished:finished,stopped:stopped,destroyed:destroyed,lastVerdict:lastVerdict,lastIndex:lastIndex};
+return{id:GID,phase:phase,running:live,locked:!(live&&phase==='play'),round:round,teethCount:teeth.length,badCount:badCount,goodLeft:goodLeft,teeth:tl,score:finished?finalScore:baseScore,baseScore:baseScore,pot:pot,combo:combo,maxCombo:maxCombo,pulled:pulled,clearedRounds:clearedRounds,mistakes:mistakes,boosterRate:rate,boosterTier:tierFor(rate),boostHi:th.hi,boostMid:th.mid,timeLeftMs:live?Math.max(0,Math.round(dur-(nowT()-startedAt))):0,durationMs:dur,muted:muted,finished:finished,stopped:stopped,destroyed:destroyed,lastVerdict:lastVerdict,lastIndex:lastIndex};
 }
 
 teethEl.addEventListener('click',onTeethClick,false);
+choiceEl.addEventListener('click',onChoiceClick,false);
 muteBtn.addEventListener('click',onMute,false);
 document.addEventListener('keydown',onKey,false);
 newRound();

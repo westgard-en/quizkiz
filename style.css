@@ -2638,6 +2638,47 @@ body.booting .boot-note { display: block; }
 .av3-options .av3-opt.on { background: var(--primary-soft); }
 .av3-lobby-off { margin: 0; text-align: center; }
 
+/* ═══════════════════════════════════════════════════════════════
+   v3.3.0 · 2단계 아바타 선택창 — ① 동물 16마리 4×4 그리드 → ② 그 동물의 옷 5벌
+   (Jwon님: "고르는 창 좀 간편하게 / 뒤로버튼 / 캐릭터들만 있고 / 캐릭터 선택시 옷을 고를까?? 지금은 엄청 길다")
+   ═══════════════════════════════════════════════════════════════ */
+.av3-pick { width: 100%; }
+.av3-current { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; }
+.av3-current > .av3 { flex: none; }
+.av3-current-meta { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
+.av3-current-name { font-size: 18px; font-weight: 900; color: var(--ink-2); line-height: 1.15; text-align: left; word-break: keep-all; }
+.av3-pick .av3-current-meta .btn { margin: 0; min-height: 38px; padding: 4px 12px; font-size: 13.5px; }
+.av3-step-label { margin: 2px 0 0; font-size: 13.5px; font-weight: 900; color: var(--muted); line-height: 1.2; }
+.av3-step-label small { margin-left: 2px; font-weight: 800; }
+
+/* 1단계: 동물 16마리 4×4 그리드 (모바일 4열) */
+.av3-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; width: 100%; }
+.av3-grid .av3-cell {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  margin: 0; padding: 5px 2px 4px; min-height: 0; min-width: 0;
+  background: #fff; border: 2px solid #cfd3ff; border-radius: 14px; cursor: pointer; color: var(--ink-2);
+}
+.av3-grid .av3-cell > .av3 { width: 100% !important; max-width: 60px; height: auto !important; aspect-ratio: 1 / 1; }
+.av3-grid .av3-cell-name { max-width: 100%; font-size: 11px; font-weight: 900; line-height: 1.15; letter-spacing: -.3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.av3-grid .av3-cell.on { border-color: var(--primary); background: var(--primary-soft); box-shadow: 0 0 0 2px rgba(79, 70, 229, .16); }
+
+/* 2단계: [← 뒤로] + 동물 이름 · 옷 5벌 (3+2 큰 카드, 가운데 정렬) */
+.av3-pick-2 { gap: 6px; }
+.av3-step2-top { display: flex; align-items: center; gap: 8px; width: 100%; }
+.av3-pick .av3-step2-top .av3-back { flex: none; margin: 0; min-height: 40px; padding: 4px 12px; font-size: 13.5px; }
+.av3-step2-title { min-width: 0; font-size: 17px; font-weight: 900; color: var(--ink-2); line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.av3-outfits { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; width: 100%; }
+.av3-outfits .av3-opt {
+  flex: 0 0 calc((100% - 12px) / 3); max-width: 108px;
+  display: flex; flex-direction: column; align-items: center; gap: 1px;
+  margin: 0; padding: 5px 4px 4px; min-height: 0; min-width: 0;
+  background: #fff; border: 2px solid #cfd3ff; border-radius: 14px; cursor: pointer;
+}
+.av3-outfits .av3-opt > .av3 { width: 100% !important; height: auto !important; aspect-ratio: 1 / 1; }
+.av3-outfits .av3-opt-name { max-width: 100%; font-size: 11.5px; font-weight: 900; color: var(--ink-2); line-height: 1.15; letter-spacing: -.3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.av3-outfits .av3-opt.on { border-color: var(--primary); background: var(--primary-soft); box-shadow: 0 0 0 2px rgba(79, 70, 229, .16); }
+.av3-outfits .av3-opt.on .av3-opt-name { color: var(--primary-dark); }
+
 /* v2.6.0 똥피하기 */
 .dd-me.left > :not(.dd-hats) { transform: scaleX(-1); }
 .dd-me.shield::after { content: ""; position: absolute; inset: -12px; border-radius: 50%; border: 3px solid rgba(56,189,248,.95); background: radial-gradient(circle, rgba(186,230,253,.1) 45%, rgba(56,189,248,.45)); }
@@ -2794,7 +2835,7 @@ body.booting .boot-note { display: block; }
 .rs-leader-line { position: absolute; top: 2px; bottom: 2px; width: 0; border-left: 2px dashed rgba(79, 70, 229, .45); pointer-events: none; }
 
 /* 6) 퀴즈런 오답 피드백 — 정답을 함께 1.5초 */
-.ans-flash.has-detail { padding: 18px; text-align: center; }
+.ans-flash.has-detail { padding: 18px; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; } /* v3.10.0: 그리드 2행이 화면 절반씩 차지해 「⭕ 정답!」이 상단 Wave 배지와 겹치던 것 → 가운데 정렬 */
 .ans-flash .af-main { display: block; font-size: clamp(40px, 11vw, 92px); font-weight: 900; line-height: 1.1; }
 .ans-flash .af-detail { display: inline-block; margin-top: 14px; max-width: 92vw; font-size: clamp(20px, 4.4vw, 40px); font-weight: 900; line-height: 1.3; word-break: keep-all; color: #111827; background: rgba(255, 255, 255, .94); border-radius: 20px; padding: 10px 22px; box-shadow: 0 10px 26px rgba(15, 23, 42, .2); }
 
@@ -3708,3 +3749,15 @@ body.df-board-on #kick-list { display: none !important; }
   .df-student .df-banner { font-size: 13px; padding: 5px 12px; top: 5px; border-width: 2px; }
   .df-student .df-canvas-wrap, .df-battle-wrap { border-radius: 14px; }
 }
+
+/* ═══════════════════════════════════════════════════════════════
+   v3.10.0 — 별빛 디저트 디펜스 교사 난이도 3단계 버튼 (😊 쉬움 · ⚔️ 보통 · 🔥 어려움)
+   ═══════════════════════════════════════════════════════════════ */
+.df-diff-btns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.df-diff-btn { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 9px 6px 10px; border-radius: 16px; border: 2px solid #cdb8e8; background: #fff; font-family: inherit; color: #3a2456; cursor: pointer; box-shadow: 0 2px 0 rgba(80, 40, 140, .18); }
+.df-diff-btn .df-diff-emo { font-size: 22px; line-height: 1; }
+.df-diff-btn b { font-size: 15px; font-weight: 900; }
+.df-diff-btn small { font-size: 10.5px; font-weight: 700; color: #6b5a86; white-space: nowrap; }
+.df-diff-btn.active { border-color: #7c3aed; background: linear-gradient(180deg, #f3e8ff, #e0c8ff); box-shadow: 0 0 0 2px rgba(124, 58, 237, .25), 0 2px 0 rgba(80, 40, 140, .3); }
+.df-diff-btn:focus-visible { outline: 3px solid #7c3aed; outline-offset: 2px; }
+@media (max-width: 420px) { .df-diff-btn small { font-size: 9.5px; } }

@@ -155,7 +155,7 @@ function settingsCardHTML(opts) {
     // v2.6.3: 기본 설정 맨 아래 — 학생 대기실에서 아바타 직접 고르기 ON/OFF (localStorage 저장 → 방 열 때 meta.avatarChoose 로 전달)
     (!o.solo
       ? '<div class="setting-row" id="avatar-choose-row">' +
-        '<div class="setting-text"><b>아바타 직접 선택하기</b><span>학생이 대기실에서 동물 아바타 55종 중 직접 골라요 · 끄면 랜덤 배정</span></div>' +
+        '<div class="setting-text"><b>아바타 직접 선택하기</b><span>학생이 대기실에서 동물 아바타 80종 중 직접 골라요 · 끄면 랜덤 배정</span></div>' +
         '<label class="switch"><input type="checkbox" data-toggle="avatarChoose" aria-label="아바타 직접 선택하기"><span class="switch-slider"></span></label>' +
         '</div>'
       : '') +

@@ -9,7 +9,7 @@
        - 라운드 종료 시 3등급 부스터(tier)에 따라 충전: tier0 +0% · tier1(+3%) +20% · tier2(+6%) +35% (최대 100%)
        - 라운드 종료 플래시: 실제 획득 점수 "+1,300점" + "⚡ +20% / +35%" 충전 팝 + 배터리 바가 스르르 차오름
        - 배터리가 0%가 되면 게임 오버(총점 · 클리어 판 수 · 오늘 최고 점수)
-   · 게임 목록은 minigames/registry.js 의 QK_GAMES 단일 소스 그대로! (30종 랜덤 · startSolo 컨테이너형 / startRoom 방형 자동 편입)
+   · 게임 목록은 minigames/registry.js 의 QK_GAMES 단일 소스 그대로! (31종 랜덤 · startSolo 컨테이너형 / startRoom 방형 자동 편입)
    · 판정: 게임 onFinish(score, stats) → registry.js qkBoostTierOfResult(gameId, stats) 0/1/2.
    · onFinish 가 오면 0.9초 플래시(충전 결과 + 점수 팝) → 게임 destroy() → 1.4초 전환 카드 → 다음 게임.
    · ✕ 를 누르면 확인 없이 즉시 stop()/destroy() 후 시작 화면 복귀(onFinish 오발 0).
@@ -64,15 +64,17 @@
     'mole-bonk': '잎 두더지 콕!',
     'color-mix': '무슨 색?',
     'cake-pin': '12시에 톡!',
-    /* v3.8.0: ID-022 ~ ID-029 신규 8종 */
-    'noodle-cut': '면발 끊어!',
-    'egg-flip': '뒤집어!',
-    'bubble-pop': '금빛만 톡톡!',
-    'ice-curl': '딱 멈춰!',
-    'croc-tooth': '썩은 이 피해!',
+    /* v3.8.0: ID-022 ~ ID-029 중 4종 유지 (v3.10.0: 면발·계란·버블랩·얼음 썰매 삭제) */
+    'croc-tooth': '멈출까 더 뽑을까?',
     'fly-swat': '벌레 톡!',
     'soap-bubble': '바람 불어!',
-    'paper-toss': '골인 슛!'
+    'paper-toss': '골인 슛!',
+    /* v3.10.0: ID-031 ~ ID-035 신규 5종 */
+    'tissue-wipe': '휴지로 쓱싹!',
+    'sneaky-bone': '몰래 챙겨!',
+    'frame-level': '반듯하게 딱!',
+    'fuse-blow': '후후 불어!',
+    'cat-umbrella': '우산 씌워!'
   };
   const DEFAULT_HINT = '목표를 넘겨!';
   const DEFAULT_GOAL = '목표: +3% 부스터 이상';
@@ -102,15 +104,17 @@
     'mole-bonk': function (sec) { return '목표: 두더지 ' + Math.max(1, Math.round(5 * sec / 10)) + '번 콕 (+3%)'; },
     'color-mix': function (sec) { return '목표: 정답 ' + Math.max(1, Math.round(3 * sec / 10)) + '문제 이상 (+3%)'; },
     'cake-pin': function (sec) { return '목표: 촛불 ' + Math.max(1, Math.round(3 * sec / 10)) + '번 꽂기 (+3%)'; },
-    /* v3.8.0: ID-022 ~ ID-029 신규 8종 — 1등급(+3%) 문턱을 제한시간에 비례해 반올림(각 게임 부스터 문턱과 동일) */
-    'noodle-cut': function (sec) { return '목표: 성공 ' + Math.max(1, Math.round(3 * sec / 10)) + '컷 이상 (+3%)'; },
-    'egg-flip': function (sec) { return '목표: ' + Math.max(1, Math.round(8 * sec / 10)) + '점 이상 (+3%)'; },
-    'bubble-pop': function (sec) { return '목표: ' + Math.max(1, Math.round(10 * sec / 10)) + '점 이상 (+3%)'; },
-    'ice-curl': function (sec) { return '목표: ' + Math.max(1, Math.round(6 * sec / 10)) + '점 이상 (+3%)'; },
+    /* v3.8.0: ID-022 ~ ID-029 중 4종 유지 — 1등급(+3%) 문턱을 제한시간에 비례해 반올림(각 게임 부스터 문턱과 동일) */
     'croc-tooth': function (sec) { return '목표: ' + Math.max(1, Math.round(12 * sec / 10)) + '점 이상 (+3%)'; },
     'fly-swat': function (sec) { return '목표: 벌레 ' + Math.max(1, Math.round(7 * sec / 10)) + '마리 이상 (+3%)'; },
     'soap-bubble': function (sec) { return '목표: ' + Math.max(1, Math.round(40 * sec / 10)) + '점 이상 (+3%)'; },
-    'paper-toss': function (sec) { return '목표: ' + Math.max(1, Math.round(9 * sec / 10)) + '점 이상 (+3%)'; }
+    'paper-toss': function (sec) { return '목표: ' + Math.max(1, Math.round(9 * sec / 10)) + '점 이상 (+3%)'; },
+    /* v3.10.0: ID-031 ~ ID-035 신규 5종 — baseScore 1등급(+3%) 문턱(10초 기준 280·150·240·420·45) */
+    'tissue-wipe': function (sec) { return '목표: ' + Math.max(1, Math.round(280 * sec / 10)) + '점 이상 (+3%)'; },
+    'sneaky-bone': function (sec) { return '목표: ' + Math.max(1, Math.round(150 * sec / 10)) + '점 이상 (+3%)'; },
+    'frame-level': function (sec) { return '목표: ' + Math.max(1, Math.round(240 * sec / 10)) + '점 이상 (+3%)'; },
+    'fuse-blow': function (sec) { return '목표: ' + Math.max(1, Math.round(420 * sec / 10)) + '점 이상 (+3%)'; },
+    'cat-umbrella': function (sec) { return '목표: ' + Math.max(1, Math.round(45 * sec / 10)) + '점 이상 (+3%)'; }
   };
   /* v3.6.0: 6판+ 도전 구간(2등급 +6%) 목표 문구 — 각 게임 부스터 2등급 문턱과 같은 수치 */
   const GOALS2 = {
@@ -136,15 +140,17 @@
     'mole-bonk': function (sec) { return '목표: 두더지 ' + Math.max(1, Math.round(8 * sec / 10)) + '번 콕 (+6%)'; },
     'color-mix': function (sec) { return '목표: 정답 ' + Math.max(1, Math.round(5 * sec / 10)) + '문제 이상 (+6%)'; },
     'cake-pin': function (sec) { return '목표: 촛불 ' + Math.max(1, Math.round(6 * sec / 10)) + '번 꽂기 (+6%)'; },
-    /* v3.8.0: ID-022 ~ ID-029 신규 8종 — 2등급(+6%) 문턱 (30초 · 60초 선형 스케일) */
-    'noodle-cut': function (sec) { return '목표: 성공 ' + Math.max(1, Math.round(6 * sec / 10)) + '컷 이상 (+6%)'; },
-    'egg-flip': function (sec) { return '목표: ' + Math.max(1, Math.round(15 * sec / 10)) + '점 이상 (+6%)'; },
-    'bubble-pop': function (sec) { return '목표: ' + Math.max(1, Math.round(20 * sec / 10)) + '점 이상 (+6%)'; },
-    'ice-curl': function (sec) { return '목표: ' + Math.max(1, Math.round(12 * sec / 10)) + '점 이상 (+6%)'; },
+    /* v3.8.0: ID-022 ~ ID-029 중 4종 유지 — 2등급(+6%) 문턱 (30초 · 60초 선형 스케일) */
     'croc-tooth': function (sec) { return '목표: ' + Math.max(1, Math.round(24 * sec / 10)) + '점 이상 (+6%)'; },
     'fly-swat': function (sec) { return '목표: 벌레 ' + Math.max(1, Math.round(12 * sec / 10)) + '마리 이상 (+6%)'; },
     'soap-bubble': function (sec) { return '목표: ' + Math.max(1, Math.round(55 * sec / 10)) + '점 이상 (+6%)'; },
-    'paper-toss': function (sec) { return '목표: ' + Math.max(1, Math.round(15 * sec / 10)) + '점 이상 (+6%)'; }
+    'paper-toss': function (sec) { return '목표: ' + Math.max(1, Math.round(15 * sec / 10)) + '점 이상 (+6%)'; },
+    /* v3.10.0: ID-031 ~ ID-035 신규 5종 — baseScore 2등급(+6%) 문턱(10초 기준 560·330·480·800·70) */
+    'tissue-wipe': function (sec) { return '목표: ' + Math.max(1, Math.round(560 * sec / 10)) + '점 이상 (+6%)'; },
+    'sneaky-bone': function (sec) { return '목표: ' + Math.max(1, Math.round(330 * sec / 10)) + '점 이상 (+6%)'; },
+    'frame-level': function (sec) { return '목표: ' + Math.max(1, Math.round(480 * sec / 10)) + '점 이상 (+6%)'; },
+    'fuse-blow': function (sec) { return '목표: ' + Math.max(1, Math.round(800 * sec / 10)) + '점 이상 (+6%)'; },
+    'cat-umbrella': function (sec) { return '목표: ' + Math.max(1, Math.round(70 * sec / 10)) + '점 이상 (+6%)'; }
   };
   /* v3.6.0: 하트 난이도 상승(웜업 5판) → v3.7.0: 하트 삭제 · 배터리 게이지에서는 쓰지 않고 호환용 상수만 남겨요 (목표 표시는 항상 +3% 기준 · +6%는 +35% 충전) */
   const WARMUP_ROUNDS = 5;
@@ -300,15 +306,17 @@
     if (gameId === 'mole-bonk') return '콕 ' + Math.max(0, Math.round(Number(s.bonks || 0))) + '번';
     if (gameId === 'color-mix') return '정답 ' + Math.max(0, Math.round(Number(s.correct || 0))) + '문제';
     if (gameId === 'cake-pin') return '꽂기 ' + Math.max(0, Math.round(Number(s.placements || 0))) + '번';
-    /* v3.8.0: ID-022 ~ ID-029 신규 8종 플래시 요약 */
-    if (gameId === 'noodle-cut') return '컷 ' + Math.max(0, Math.round(Number(s.cuts || 0))) + '개';
-    if (gameId === 'egg-flip') return Math.max(0, Math.round(Number(s.baseScore || 0))) + '점';
-    if (gameId === 'bubble-pop') return '금빛 ' + Math.max(0, Math.round(Number(s.golden || 0))) + '개';
-    if (gameId === 'ice-curl') return Math.max(0, Math.round(Number(s.baseScore || 0))) + '점';
+    /* v3.8.0: ID-022 ~ ID-029 중 4종 유지 플래시 요약 (v3.10.0: 면발·계란·버블랩·얼음 썰매 삭제) */
     if (gameId === 'croc-tooth') return Math.max(0, Math.round(Number(s.baseScore || 0))) + '점';
     if (gameId === 'fly-swat') return '벌레 ' + Math.max(0, Math.round(Number(s.hits || 0))) + '마리';
     if (gameId === 'soap-bubble') return Math.max(0, Math.round(Number(s.baseScore || 0))) + '점';
     if (gameId === 'paper-toss') return Math.max(0, Math.round(Number(s.baseScore || 0))) + '점';
+    /* v3.10.0: ID-031 ~ ID-035 신규 5종 플래시 요약 */
+    if (gameId === 'tissue-wipe') return Math.max(0, Math.round(Number(s.baseScore || 0))) + '점';
+    if (gameId === 'sneaky-bone') return '뼈다귀 ' + Math.max(0, Math.round(Number(s.bones || 0))) + '개';
+    if (gameId === 'frame-level') return '성공 ' + Math.max(0, Math.round(Number(s.perfect || 0) + Number(s.good || 0))) + '번';
+    if (gameId === 'fuse-blow') return '불기 ' + Math.max(0, Math.round(Number(s.clears || 0))) + '번';
+    if (gameId === 'cat-umbrella') return '뽀송 ' + Math.round(Number(s.dryness || 0)) + '%';
     return scoreOf(score, s) + '점';
   }
 

@@ -91,15 +91,17 @@ const QK_SOLO_GLOBALS = {
   'mole-bonk': 'MoleBonkGame',
   'color-mix': 'ColorMixGame',
   'cake-pin': 'CakePinGame',
-  /* v3.8.0: ID-022 ~ ID-029 신규 8종 */
-  'noodle-cut': 'NoodleCutGame',
-  'egg-flip': 'EggFlipGame',
-  'bubble-pop': 'BubblePopGame',
-  'ice-curl': 'IceCurlGame',
+  /* v3.8.0: ID-022 ~ ID-029 중 4종 유지 (v3.10.0: 면발 쭉!·계란 후라이·버블랩·얼음 썰매 삭제) */
   'croc-tooth': 'CrocToothGame',
   'fly-swat': 'FlySwatGame',
   'soap-bubble': 'SoapBubbleGame',
   'paper-toss': 'PaperTossGame',
+  /* v3.10.0: ID-031 ~ ID-035 신규 5종 (호닝님·피클 니니 제출) */
+  'tissue-wipe': 'TissueWipeGame',
+  'sneaky-bone': 'SneakyBoneGame',
+  'frame-level': 'FrameLevelGame',
+  'fuse-blow': 'FuseBlowGame',
+  'cat-umbrella': 'CatUmbrellaGame',
 };
 function qkRoomTiming(meta, fallbackMs) {
   const startAt = Number(meta && meta.miniStartedAt) || Date.now();
@@ -185,18 +187,6 @@ function qkPayloadOfResult(gameId, result, key, at) {
     return Object.assign(base, { score: Math.round(Number(r.score) || 0), baseScore: Math.round(Number(r.baseScore) || 0), placements: Math.max(0, Math.round(Number(r.placements) || 0)), collisions: Math.max(0, Math.round(Number(r.collisions) || 0)), cakesCleared: Math.max(0, Math.round(Number(r.cakesCleared) || 0)), maxCombo: Math.max(0, Math.round(Number(r.maxCombo) || 0)), durationMs: Math.max(0, Math.round(Number(r.durationMs) || 10000)) });
   }
   /* v3.8.0: ID-022 ~ ID-029 신규 8종 — 각 게임 onFinish(score, stats) 실측 필드 그대로 */
-  if (gameId === 'noodle-cut') {
-    return Object.assign(base, { score: Math.round(Number(r.score) || 0), baseScore: Math.round(Number(r.baseScore) || 0), cuts: Math.max(0, Math.round(Number(r.cuts) || 0)), perfect: Math.max(0, Math.round(Number(r.perfect) || 0)), good: Math.max(0, Math.round(Number(r.good) || 0)), misses: Math.max(0, Math.round(Number(r.misses) || 0)), maxCombo: Math.max(0, Math.round(Number(r.maxCombo) || 0)), durationMs: Math.max(0, Math.round(Number(r.durationMs) || 10000)) });
-  }
-  if (gameId === 'egg-flip') {
-    return Object.assign(base, { score: Math.round(Number(r.score) || 0), baseScore: Math.round(Number(r.baseScore) || 0), attempts: Math.max(0, Math.round(Number(r.attempts) || 0)), flips: Math.max(0, Math.round(Number(r.flips) || 0)), perfect: Math.max(0, Math.round(Number(r.perfect) || 0)), good: Math.max(0, Math.round(Number(r.good) || 0)), misses: Math.max(0, Math.round(Number(r.misses) || 0)), drops: Math.max(0, Math.round(Number(r.drops) || 0)), burns: Math.max(0, Math.round(Number(r.burns) || 0)), maxCombo: Math.max(0, Math.round(Number(r.maxCombo) || 0)), durationMs: Math.max(0, Math.round(Number(r.durationMs) || 10000)) });
-  }
-  if (gameId === 'bubble-pop') {
-    return Object.assign(base, { score: Math.round(Number(r.score) || 0), baseScore: Math.round(Number(r.baseScore) || 0), golden: Math.max(0, Math.round(Number(r.golden) || 0)), sheets: Math.max(0, Math.round(Number(r.sheets) || 0)), misses: Math.max(0, Math.round(Number(r.misses) || 0)), maxCombo: Math.max(0, Math.round(Number(r.maxCombo) || 0)), durationMs: Math.max(0, Math.round(Number(r.durationMs) || 10000)) });
-  }
-  if (gameId === 'ice-curl') {
-    return Object.assign(base, { score: Math.round(Number(r.score) || 0), baseScore: Math.round(Number(r.baseScore) || 0), shots: Math.max(0, Math.round(Number(r.shots) || 0)), center: Math.max(0, Math.round(Number(r.center) || 0)), middle: Math.max(0, Math.round(Number(r.middle) || 0)), outer: Math.max(0, Math.round(Number(r.outer) || 0)), misses: Math.max(0, Math.round(Number(r.misses) || 0)), maxCombo: Math.max(0, Math.round(Number(r.maxCombo) || 0)), durationMs: Math.max(0, Math.round(Number(r.durationMs) || 10000)) });
-  }
   if (gameId === 'croc-tooth') {
     return Object.assign(base, { score: Math.round(Number(r.score) || 0), baseScore: Math.round(Number(r.baseScore) || 0), pulled: Math.max(0, Math.round(Number(r.pulled) || 0)), clearedRounds: Math.max(0, Math.round(Number(r.clearedRounds) || 0)), mistakes: Math.max(0, Math.round(Number(r.mistakes) || 0)), rounds: Math.max(0, Math.round(Number(r.rounds) || 0)), maxCombo: Math.max(0, Math.round(Number(r.maxCombo) || 0)), durationMs: Math.max(0, Math.round(Number(r.durationMs) || 10000)) });
   }
@@ -208,6 +198,22 @@ function qkPayloadOfResult(gameId, result, key, at) {
   }
   if (gameId === 'paper-toss') {
     return Object.assign(base, { score: Math.round(Number(r.score) || 0), baseScore: Math.round(Number(r.baseScore) || 0), clean: Math.max(0, Math.round(Number(r.clean) || 0)), bank: Math.max(0, Math.round(Number(r.bank) || 0)), misses: Math.max(0, Math.round(Number(r.misses) || 0)), shots: Math.max(0, Math.round(Number(r.shots) || 0)), goals: Math.max(0, Math.round(Number(r.goals) || 0)), maxCombo: Math.max(0, Math.round(Number(r.maxCombo) || 0)), durationMs: Math.max(0, Math.round(Number(r.durationMs) || 10000)) });
+  }
+  /* v3.10.0: ID-031 ~ ID-035 신규 5종 — 각 게임 onFinish(score, stats) 실측 필드 그대로 */
+  if (gameId === 'tissue-wipe') {
+    return Object.assign(base, { score: Math.round(Number(r.score) || 0), baseScore: Math.round(Number(r.baseScore) || 0), timeBonus: Math.max(0, Math.round(Number(r.timeBonus) || 0)), wipes: Math.max(0, Math.round(Number(r.wipes) || 0)), misses: Math.max(0, Math.round(Number(r.misses) || 0)), combo: Math.max(0, Math.round(Number(r.combo) || 0)), maxCombo: Math.max(0, Math.round(Number(r.maxCombo) || 0)), dangerWipes: Math.max(0, Math.round(Number(r.dangerWipes) || 0)), boostPct: Math.max(0, Math.round(Number(r.boostPct) || 0)), durationMs: Math.max(0, Math.round(Number(r.durationMs) || 0)) });
+  }
+  if (gameId === 'sneaky-bone') {
+    return Object.assign(base, { score: Math.round(Number(r.score) || 0), baseScore: Math.round(Number(r.baseScore) || 0), bones: Math.max(0, Math.round(Number(r.bones) || 0)), misses: Math.max(0, Math.round(Number(r.misses) || 0)), rounds: Math.max(0, Math.round(Number(r.rounds) || 0)), combo: Math.max(0, Math.round(Number(r.combo) || 0)), maxCombo: Math.max(0, Math.round(Number(r.maxCombo) || 0)), durationMs: Math.max(0, Math.round(Number(r.durationMs) || 0)) });
+  }
+  if (gameId === 'frame-level') {
+    return Object.assign(base, { score: Math.round(Number(r.score) || 0), baseScore: Math.round(Number(r.baseScore) || 0), rounds: Math.max(0, Math.round(Number(r.rounds) || 0)), perfect: Math.max(0, Math.round(Number(r.perfect) || 0)), good: Math.max(0, Math.round(Number(r.good) || 0)), crash: Math.max(0, Math.round(Number(r.crash) || 0)), combo: Math.max(0, Math.round(Number(r.combo) || 0)), maxCombo: Math.max(0, Math.round(Number(r.maxCombo) || 0)), durationMs: Math.max(0, Math.round(Number(r.durationMs) || 0)) });
+  }
+  if (gameId === 'fuse-blow') {
+    return Object.assign(base, { score: Math.round(Number(r.score) || 0), baseScore: Math.round(Number(r.baseScore) || 0), clears: Math.max(0, Math.round(Number(r.clears) || 0)), booms: Math.max(0, Math.round(Number(r.booms) || 0)), blows: Math.max(0, Math.round(Number(r.blows) || 0)), rounds: Math.max(0, Math.round(Number(r.rounds) || 0)), combo: Math.max(0, Math.round(Number(r.combo) || 0)), maxCombo: Math.max(0, Math.round(Number(r.maxCombo) || 0)), durationMs: Math.max(0, Math.round(Number(r.durationMs) || 0)) });
+  }
+  if (gameId === 'cat-umbrella') {
+    return Object.assign(base, { score: Math.round(Number(r.score) || 0), baseScore: Math.round(Number(r.baseScore) || 0), dryBonus: Math.max(0, Math.round(Number(r.dryBonus) || 0)), coveredMs: Math.max(0, Math.round(Number(r.coveredMs) || 0)), wetMs: Math.max(0, Math.round(Number(r.wetMs) || 0)), coverRatio: Number(r.coverRatio) || 0, dryness: Number(r.dryness) || 0, showers: Math.max(0, Math.round(Number(r.showers) || 0)), durationMs: Math.max(0, Math.round(Number(r.durationMs) || 0)) });
   }
   return Object.assign(base, r);
 }
@@ -409,26 +415,6 @@ function qkRenderRoomDone(gameId, room, key, payload) {
     emoji = placements >= 6 ? '🌟' : (placements >= 3 ? '🎂' : '🥺');
     title = placements + '번 꽂기! · ' + Math.round(Number(p.score) || 0) + '점';
     detail = (p.cakesCleared ? ('케이크 ' + p.cakesCleared + '개 완성 · ') : '') + '부스터 <b>+' + pct + '% (+' + bm + 'm)</b> ' + (pct > 0 ? '적립!' : '— 다음엔 더 잘할 수 있어요!');
-  } else if (gameId === 'noodle-cut') {
-    const cuts = Math.max(0, Math.round(Number(p.cuts) || 0));
-    emoji = cuts >= 6 ? '🌟' : (cuts >= 3 ? '🍜' : '🥺');
-    title = cuts + '컷! · ' + Math.round(Number(p.score) || 0) + '점';
-    detail = 'PERFECT ' + Math.max(0, Math.round(Number(p.perfect) || 0)) + ' · GOOD ' + Math.max(0, Math.round(Number(p.good) || 0)) + ' · 부스터 <b>+' + pct + '% (+' + bm + 'm)</b> ' + (pct > 0 ? '적립!' : '— 다음엔 더 잘할 수 있어요!');
-  } else if (gameId === 'egg-flip') {
-    const baseScore = Math.max(0, Math.round(Number(p.baseScore) || 0));
-    emoji = baseScore >= 15 ? '🌟' : (baseScore >= 8 ? '🍳' : '🥺');
-    title = baseScore + '점! · ' + Math.round(Number(p.score) || 0) + '점';
-    detail = 'PERFECT ' + Math.max(0, Math.round(Number(p.perfect) || 0)) + ' · GOOD ' + Math.max(0, Math.round(Number(p.good) || 0)) + ' · 부스터 <b>+' + pct + '% (+' + bm + 'm)</b> ' + (pct > 0 ? '적립!' : '— 다음엔 더 잘할 수 있어요!');
-  } else if (gameId === 'bubble-pop') {
-    const golden = Math.max(0, Math.round(Number(p.golden) || 0));
-    emoji = golden >= 10 ? '🌟' : (golden >= 5 ? '🫧' : '🥺');
-    title = golden + '개! · ' + Math.round(Number(p.score) || 0) + '점';
-    detail = '시트 ' + Math.max(0, Math.round(Number(p.sheets) || 0)) + '판 · 부스터 <b>+' + pct + '% (+' + bm + 'm)</b> ' + (pct > 0 ? '적립!' : '— 다음엔 더 잘할 수 있어요!');
-  } else if (gameId === 'ice-curl') {
-    const baseScore = Math.max(0, Math.round(Number(p.baseScore) || 0));
-    emoji = baseScore >= 12 ? '🌟' : (baseScore >= 6 ? '🧊' : '🥺');
-    title = baseScore + '점! · ' + Math.round(Number(p.score) || 0) + '점';
-    detail = '정중앙 ' + Math.max(0, Math.round(Number(p.center) || 0)) + '번 · 부스터 <b>+' + pct + '% (+' + bm + 'm)</b> ' + (pct > 0 ? '적립!' : '— 다음엔 더 잘할 수 있어요!');
   } else if (gameId === 'croc-tooth') {
     const baseScore = Math.max(0, Math.round(Number(p.baseScore) || 0));
     emoji = baseScore >= 24 ? '🌟' : (baseScore >= 12 ? '🦷' : '🥺');
@@ -449,6 +435,33 @@ function qkRenderRoomDone(gameId, room, key, payload) {
     emoji = baseScore >= 15 ? '🌟' : (baseScore >= 9 ? '🗑️' : '🥺');
     title = baseScore + '점! · ' + Math.round(Number(p.score) || 0) + '점';
     detail = '클린 ' + Math.max(0, Math.round(Number(p.clean) || 0)) + ' · 골인 ' + Math.max(0, Math.round(Number(p.goals) || 0)) + ' · 부스터 <b>+' + pct + '% (+' + bm + 'm)</b> ' + (pct > 0 ? '적립!' : '— 다음엔 더 잘할 수 있어요!');
+  /* v3.10.0: ID-031 ~ ID-035 신규 5종 완료 화면 */
+  } else if (gameId === 'tissue-wipe') {
+    const wipes = Math.max(0, Math.round(Number(p.wipes) || 0));
+    emoji = wipes >= 2 ? '🌟' : (wipes >= 1 ? '🤧' : '🥺');
+    title = wipes + '번 닦기! · ' + Math.round(Number(p.score) || 0) + '점';
+    detail = '기본 ' + Math.max(0, Math.round(Number(p.baseScore) || 0)) + '점 · 부스터 <b>+' + pct + '% (+' + bm + 'm)</b> ' + (pct > 0 ? '적립!' : '— 다음엔 더 잘할 수 있어요!');
+  } else if (gameId === 'sneaky-bone') {
+    const bones = Math.max(0, Math.round(Number(p.bones) || 0));
+    emoji = bones >= 2 ? '🌟' : (bones >= 1 ? '🦴' : '🥺');
+    title = bones + '개 뼈다귀! · ' + Math.round(Number(p.score) || 0) + '점';
+    detail = '기본 ' + Math.max(0, Math.round(Number(p.baseScore) || 0)) + '점 · 부스터 <b>+' + pct + '% (+' + bm + 'm)</b> ' + (pct > 0 ? '적립!' : '— 다음엔 더 잘할 수 있어요!');
+  } else if (gameId === 'frame-level') {
+    const perfect = Math.max(0, Math.round(Number(p.perfect) || 0));
+    const good = Math.max(0, Math.round(Number(p.good) || 0));
+    emoji = perfect >= 2 ? '🌟' : ((perfect + good) >= 1 ? '🖼️' : '🥺');
+    title = '성공 ' + (perfect + good) + '번! · ' + Math.round(Number(p.score) || 0) + '점';
+    detail = 'PERFECT ' + perfect + ' · GOOD ' + good + ' · 부스터 <b>+' + pct + '% (+' + bm + 'm)</b> ' + (pct > 0 ? '적립!' : '— 다음엔 더 잘할 수 있어요!');
+  } else if (gameId === 'fuse-blow') {
+    const clears = Math.max(0, Math.round(Number(p.clears) || 0));
+    emoji = clears >= 2 ? '🌟' : (clears >= 1 ? '💣' : '🥺');
+    title = clears + '번 불기! · ' + Math.round(Number(p.score) || 0) + '점';
+    detail = '기본 ' + Math.max(0, Math.round(Number(p.baseScore) || 0)) + '점 · 부스터 <b>+' + pct + '% (+' + bm + 'm)</b> ' + (pct > 0 ? '적립!' : '— 다음엔 더 잘할 수 있어요!');
+  } else if (gameId === 'cat-umbrella') {
+    const dryness = Math.max(0, Math.round(Number(p.dryness) || 0));
+    emoji = dryness >= 80 ? '🌟' : (dryness >= 40 ? '🐱' : '🥺');
+    title = '뽀송 ' + dryness + '%! · ' + Math.round(Number(p.score) || 0) + '점';
+    detail = '가린 시간 ' + ((Math.max(0, Number(p.coveredMs) || 0)) / 1000).toFixed(1) + '초 · 부스터 <b>+' + pct + '% (+' + bm + 'm)</b> ' + (pct > 0 ? '적립!' : '— 다음엔 더 잘할 수 있어요!');
   }
   root.innerHTML = miniShellHTML(room || S.room || {}, g.miniKind,
     '<div class="mini-done qk-room-done" id="qk-room-done" data-mini-game="' + esc(gameId) + '" data-tier="' + tierIdx + '" data-boost="' + pct + '" data-lines="' + (p.lines != null ? p.lines : '') + '" data-score="' + (p.score != null ? p.score : '') + '">' +
@@ -850,75 +863,7 @@ const QK_GAMES = [
   },
   /* ── v3.8.0: ID-022 ~ ID-029 신규 미니게임 8종 (호닝님·피클 니니 제출 원문 · minigames/*.js · 2글자 keyPrefix) ── */
   {
-    id: 'noodle-cut', emoji: '🍜', name: '면발 쭉! 젓가락 컷', sub: '눈금선을 지나는 순간 톡! 끊어요!',
-    miniKind: 'noodle-cut', scoreKind: 'boost', keyPrefix: 'nc', mode: 0,
-    quizrunMs: 10000, soloMs: 10000, soloTimes: [10, 30, 60],
-    boostDesc: '성공 컷 6개↑ +6% · 3~5개 +3% · 2개↓ +0% (30초 18/9 · 60초 36/18)',
-    boostTier: function (r) {
-      const t = qkCountBoostTier(r, 'cuts', 6, 3);
-      if (t >= 0) return t;
-      const ti = (r && r.tierIndex != null) ? r.tierIndex : (r && r.coins);
-      return qkClampTier(ti);
-    },
-    startRoom: function (room, meta, q, qIndex, key, opts) { return qkStartContainerRoomGame('noodle-cut', room, meta, q, qIndex, key, opts); },
-    startSolo: function (container, opts) {
-      if (typeof window === 'undefined' || !window.NoodleCutGame || typeof window.NoodleCutGame.start !== 'function') return null;
-      return window.NoodleCutGame.start(container, opts);
-    },
-  },
-  {
-    id: 'egg-flip', emoji: '🍳', name: '계란 후라이 뒤집기!', sub: '익힘 링이 알맞을 때 뒤집어요!',
-    miniKind: 'egg-flip', scoreKind: 'boost', keyPrefix: 'ef', mode: 0,
-    quizrunMs: 10000, soloMs: 10000, soloTimes: [10, 30, 60],
-    boostDesc: '15점↑ +6% · 8~14점 +3% · 7점↓ +0% (30초 45/24 · 60초 90/48)',
-    boostTier: function (r) {
-      const t = qkCountBoostTier(r, 'baseScore', 15, 8);
-      if (t >= 0) return t;
-      const ti = (r && r.tierIndex != null) ? r.tierIndex : (r && r.coins);
-      return qkClampTier(ti);
-    },
-    startRoom: function (room, meta, q, qIndex, key, opts) { return qkStartContainerRoomGame('egg-flip', room, meta, q, qIndex, key, opts); },
-    startSolo: function (container, opts) {
-      if (typeof window === 'undefined' || !window.EggFlipGame || typeof window.EggFlipGame.start !== 'function') return null;
-      return window.EggFlipGame.start(container, opts);
-    },
-  },
-  {
-    id: 'bubble-pop', emoji: '🫧', name: '버블랩 톡톡!', sub: '금빛 버블만 골라 톡톡!',
-    miniKind: 'bubble-pop', scoreKind: 'boost', keyPrefix: 'bp', mode: 0,
-    quizrunMs: 10000, soloMs: 10000, soloTimes: [10, 30, 60],
-    boostDesc: '20점↑ +6% · 10~19점 +3% · 9점↓ +0% (30초 60/30 · 60초 120/60)',
-    boostTier: function (r) {
-      const t = qkCountBoostTier(r, 'baseScore', 20, 10);
-      if (t >= 0) return t;
-      const ti = (r && r.tierIndex != null) ? r.tierIndex : (r && r.coins);
-      return qkClampTier(ti);
-    },
-    startRoom: function (room, meta, q, qIndex, key, opts) { return qkStartContainerRoomGame('bubble-pop', room, meta, q, qIndex, key, opts); },
-    startSolo: function (container, opts) {
-      if (typeof window === 'undefined' || !window.BubblePopGame || typeof window.BubblePopGame.start !== 'function') return null;
-      return window.BubblePopGame.start(container, opts);
-    },
-  },
-  {
-    id: 'ice-curl', emoji: '🧊', name: '얼음 썰매 멈추기!', sub: '힘을 맞춰 빙판 위 딱 멈춰요!',
-    miniKind: 'ice-curl', scoreKind: 'boost', keyPrefix: 'ic', mode: 0,
-    quizrunMs: 10000, soloMs: 10000, soloTimes: [10, 30, 60],
-    boostDesc: '12점↑ +6% · 6~11점 +3% · 5점↓ +0% (30초 36/18 · 60초 72/36)',
-    boostTier: function (r) {
-      const t = qkCountBoostTier(r, 'baseScore', 12, 6);
-      if (t >= 0) return t;
-      const ti = (r && r.tierIndex != null) ? r.tierIndex : (r && r.coins);
-      return qkClampTier(ti);
-    },
-    startRoom: function (room, meta, q, qIndex, key, opts) { return qkStartContainerRoomGame('ice-curl', room, meta, q, qIndex, key, opts); },
-    startSolo: function (container, opts) {
-      if (typeof window === 'undefined' || !window.IceCurlGame || typeof window.IceCurlGame.start !== 'function') return null;
-      return window.IceCurlGame.start(container, opts);
-    },
-  },
-  {
-    id: 'croc-tooth', emoji: '🦷', name: '악어 이빨 쏙!', sub: '썩은 이는 피하고 멀쩡한 이만 쏙!',
+    id: 'croc-tooth', emoji: '🦷', name: '악어 이빨 쏙!', sub: '충치가 숨은 이빨! 멈출까 더 뽑을까?',
     miniKind: 'croc-tooth', scoreKind: 'boost', keyPrefix: 'ct', mode: 0,
     quizrunMs: 10000, soloMs: 10000, soloTimes: [10, 30, 60],
     boostDesc: '24점↑ +6% · 12~23점 +3% · 11점↓ +0% (30초 72/36 · 60초 144/72)',
@@ -983,6 +928,92 @@ const QK_GAMES = [
     startSolo: function (container, opts) {
       if (typeof window === 'undefined' || !window.PaperTossGame || typeof window.PaperTossGame.start !== 'function') return null;
       return window.PaperTossGame.start(container, opts);
+    },
+  },
+  /* ── v3.10.0: ID-031 ~ ID-035 신규 미니게임 5종 (호닝님·피클 니니 제출 원문 · minigames/*.js · 2글자 keyPrefix tw·sn·fl·fb·cu) ── */
+  {
+    id: 'tissue-wipe', emoji: '🤧', name: '콧물 딱! 휴지 뽑기', sub: '휴지를 좌우로 쓱싹 뽑아 닦아요!',
+    miniKind: 'tissue-wipe', scoreKind: 'boost', keyPrefix: 'tw', mode: 0,
+    quizrunMs: 10000, soloMs: 10000, soloTimes: [10, 30, 60],
+    boostDesc: '10초 기준 560점↑ +6% · 280점↑ +3% · 그 외 +0% (30초 1680/840 · 60초 3360/1680)',
+    boostTier: function (r) {
+      const t = qkCountBoostTier(r, 'baseScore', 560, 280);
+      if (t >= 0) return t;
+      const ti = (r && r.tierIndex != null) ? r.tierIndex : (r && r.coins);
+      return qkClampTier(ti);
+    },
+    startRoom: function (room, meta, q, qIndex, key, opts) { return qkStartContainerRoomGame('tissue-wipe', room, meta, q, qIndex, key, opts); },
+    startSolo: function (container, opts) {
+      if (typeof window === 'undefined' || !window.TissueWipeGame || typeof window.TissueWipeGame.start !== 'function') return null;
+      return window.TissueWipeGame.start(container, opts);
+    },
+  },
+  {
+    id: 'sneaky-bone', emoji: '🦴', name: '멍멍이 몰래 뼈다귀!', sub: '잠든 강아지 몰래 뼈다귀를 챙겨요!',
+    miniKind: 'sneaky-bone', scoreKind: 'boost', keyPrefix: 'sn', mode: 0,
+    quizrunMs: 10000, soloMs: 10000, soloTimes: [10, 30, 60],
+    boostDesc: '10초 기준 330점↑ +6% · 150점↑ +3% · 그 외 +0% (30초 990/450 · 60초 1980/900)',
+    boostTier: function (r) {
+      const t = qkCountBoostTier(r, 'baseScore', 330, 150);
+      if (t >= 0) return t;
+      const ti = (r && r.tierIndex != null) ? r.tierIndex : (r && r.coins);
+      return qkClampTier(ti);
+    },
+    startRoom: function (room, meta, q, qIndex, key, opts) { return qkStartContainerRoomGame('sneaky-bone', room, meta, q, qIndex, key, opts); },
+    startSolo: function (container, opts) {
+      if (typeof window === 'undefined' || !window.SneakyBoneGame || typeof window.SneakyBoneGame.start !== 'function') return null;
+      return window.SneakyBoneGame.start(container, opts);
+    },
+  },
+  {
+    id: 'frame-level', emoji: '🖼️', name: '삐뚤어진 액자 딱!', sub: '액자를 반듯하게 맞춰 딱! 걸어요!',
+    miniKind: 'frame-level', scoreKind: 'boost', keyPrefix: 'fl', mode: 0,
+    quizrunMs: 10000, soloMs: 10000, soloTimes: [10, 30, 60],
+    boostDesc: '10초 기준 480점↑ +6% · 240점↑ +3% · 그 외 +0% (30초 1440/720 · 60초 2880/1440)',
+    boostTier: function (r) {
+      const t = qkCountBoostTier(r, 'baseScore', 480, 240);
+      if (t >= 0) return t;
+      const ti = (r && r.tierIndex != null) ? r.tierIndex : (r && r.coins);
+      return qkClampTier(ti);
+    },
+    startRoom: function (room, meta, q, qIndex, key, opts) { return qkStartContainerRoomGame('frame-level', room, meta, q, qIndex, key, opts); },
+    startSolo: function (container, opts) {
+      if (typeof window === 'undefined' || !window.FrameLevelGame || typeof window.FrameLevelGame.start !== 'function') return null;
+      return window.FrameLevelGame.start(container, opts);
+    },
+  },
+  {
+    id: 'fuse-blow', emoji: '💣', name: '폭탄 도화선 불어 끄기!', sub: '도화선에 불이 붙기 전에 후후 불어요!',
+    miniKind: 'fuse-blow', scoreKind: 'boost', keyPrefix: 'fb', mode: 0,
+    quizrunMs: 10000, soloMs: 10000, soloTimes: [10, 30, 60],
+    boostDesc: '10초 기준 800점↑ +6% · 420점↑ +3% · 그 외 +0% (30초 2400/1260 · 60초 4800/2520)',
+    boostTier: function (r) {
+      const t = qkCountBoostTier(r, 'baseScore', 800, 420);
+      if (t >= 0) return t;
+      const ti = (r && r.tierIndex != null) ? r.tierIndex : (r && r.coins);
+      return qkClampTier(ti);
+    },
+    startRoom: function (room, meta, q, qIndex, key, opts) { return qkStartContainerRoomGame('fuse-blow', room, meta, q, qIndex, key, opts); },
+    startSolo: function (container, opts) {
+      if (typeof window === 'undefined' || !window.FuseBlowGame || typeof window.FuseBlowGame.start !== 'function') return null;
+      return window.FuseBlowGame.start(container, opts);
+    },
+  },
+  {
+    id: 'cat-umbrella', emoji: '🐱', name: '비 오는 날 고양이 우산!', sub: '비 맞는 고양이에게 우산을 씌워요!',
+    miniKind: 'cat-umbrella', scoreKind: 'boost', keyPrefix: 'cu', mode: 0,
+    quizrunMs: 10000, soloMs: 10000, soloTimes: [10, 30, 60],
+    boostDesc: '10초 기준 70점↑ +6% · 45점↑ +3% · 그 외 +0% (30초 210/135 · 60초 420/270)',
+    boostTier: function (r) {
+      const t = qkCountBoostTier(r, 'baseScore', 70, 45);
+      if (t >= 0) return t;
+      const ti = (r && r.tierIndex != null) ? r.tierIndex : (r && r.coins);
+      return qkClampTier(ti);
+    },
+    startRoom: function (room, meta, q, qIndex, key, opts) { return qkStartContainerRoomGame('cat-umbrella', room, meta, q, qIndex, key, opts); },
+    startSolo: function (container, opts) {
+      if (typeof window === 'undefined' || !window.CatUmbrellaGame || typeof window.CatUmbrellaGame.start !== 'function') return null;
+      return window.CatUmbrellaGame.start(container, opts);
     },
   },
 ];

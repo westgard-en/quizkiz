@@ -9,6 +9,7 @@
             뷰포트 안에 보이게 헤더·그리드를 접고 자동 스크롤(scrollIntoView).
           🐾 아바타 미리보기 — 7동물 · 35종 전체 갤러리(판다·나무늘보 포함) 추가.
    v3.2.2: 🐾 아바타 미리보기 — 11동물 · 55종 전체 갤러리(카피바라·아홀로틀·펭귄·여우 20종 추가).
+   v3.3.0: 🐾 아바타 미리보기 — 16동물 · 80종 전체 갤러리(장수풍뎅이·물범·호랑이·사막비개구리·상어 25종 추가).
    v3.2.3: 🎮 미니게임 테스트 — 🧺 과일가게 주문!(fruit-shop) 추가(registry.js 자동 목록 · onFinish → window.__qkFruitShopLast).
    v3.3.1: 🎮 미니게임 테스트 — 신규 5종(쓱싹 빨래 분류! · 아슬아슬 버거 쌓기! · 팝콘 팡팡! · 하나만 다른 그림! · 떨어지는 자 잡기!) 자동 추가
             (registry.js QK_GAMES 10종 · onFinish(score, stats) → window.__qkSoloLast + 게임별 __qk<Name>Last).
@@ -27,9 +28,11 @@
     'rps-flash': '__qkRpsFlashLast',
     /* v3.6.0: ID-014 ~ ID-021 신규 8종 */
     'pipe-turn': '__qkPipeTurnLast', 'wood-chop': '__qkWoodChopLast', 'mole-bonk': '__qkMoleBonkLast', 'color-mix': '__qkColorMixLast', 'cake-pin': '__qkCakePinLast',
-    /* v3.8.0: ID-022 ~ ID-029 신규 8종 */
-    'noodle-cut': '__qkNoodleCutLast', 'egg-flip': '__qkEggFlipLast', 'bubble-pop': '__qkBubblePopLast', 'ice-curl': '__qkIceCurlLast',
+    /* v3.8.0: ID-022 ~ ID-029 중 4종 유지 (v3.10.0: 면발·계란·버블랩·얼음 썰매 삭제) */
     'croc-tooth': '__qkCrocToothLast', 'fly-swat': '__qkFlySwatLast', 'soap-bubble': '__qkSoapBubbleLast', 'paper-toss': '__qkPaperTossLast',
+    /* v3.10.0: ID-031 ~ ID-035 신규 5종 */
+    'tissue-wipe': '__qkTissueWipeLast', 'sneaky-bone': '__qkSneakyBoneLast', 'frame-level': '__qkFrameLevelLast',
+    'fuse-blow': '__qkFuseBlowLast', 'cat-umbrella': '__qkCatUmbrellaLast',
   };
   function overlay(html) {
     const el = document.createElement('div');
@@ -186,7 +189,7 @@
     });
   }
 
-  /* ── 🐾 아바타 미리보기 (v3.2.2: 11동물 · 55종 전체 갤러리) ── */
+  /* ── 🐾 아바타 미리보기 (v3.2.2: 11동물 · 55종 → v3.3.0: 16동물 · 80종 전체 갤러리) ── */
   function openAvatarPreview() {
     const el = overlay(
       '<div class="av-prev-head"><h2>🐾 아바타 미리보기</h2>' +

@@ -319,7 +319,7 @@ function renderTeacherModePicker() {
     '</div>' +
     (mode === 'race' ? rcTimeCardHTML() : '') +
     (mode === 'acorn' ? acornTimeCardHTML() : '') +
-    (mode === 'defense' ? defenseTimeCardHTML() : '') +
+    (mode === 'defense' ? defenseTimeCardHTML() + (typeof defenseDifficultyCardHTML === 'function' ? defenseDifficultyCardHTML() : '') : '') +
     '<details class="card class-settings" id="class-settings"' + (settingsOpen ? ' open' : '') + '>' +
     '<summary><span class="cs-title">⚙️ 수업 설정</span><span class="hint">문제 순서 섞기 · 답안지 섞기 · 하단 1~5등 랭킹 · 아바타 직접 선택' + (mode === 'race' ? ' · 포함할 미니게임' : ((mode === 'acorn' || mode === 'defense') ? ' · 게임 제한시간은 위에서' : '')) + ' · 자동 저장</span></summary>' +
     '<div id="picker-settings" class="settings-card-body"></div>' +
@@ -335,6 +335,7 @@ function renderTeacherModePicker() {
   if (mode === 'race') bindRcTimeControls();
   if (mode === 'acorn') bindAcornTimeControls();
   if (mode === 'defense' && typeof bindDefenseTimeControls === 'function') bindDefenseTimeControls();
+  if (mode === 'defense' && typeof bindDefenseDifficultyControls === 'function') bindDefenseDifficultyControls();
   $$('[data-picker-mode]', root).forEach(function (b) {
     b.addEventListener('click', function () {
       T.pickedMode = normalizeTeacherMode(b.dataset.pickerMode);
@@ -372,7 +373,7 @@ async function openTeacherRoom() {
         mode: mode, teamSeed: 0,
         // v1.8.4: 교사가 고른 섞기 설정을 방 meta에 저장 → 접속한 모든 학생에게 똑같이 적용
         shuffleQuestions: !!settings.shuffleQuestions, shuffleOptions: !!settings.shuffleOptions,
-        // v2.6.3: 기본 설정의 '아바타 직접 선택하기'(localStorage, 기본값 ON)를 방 meta 로 전달 — 학생이 대기실에서 동물 55종 중 골라요
+        // v2.6.3: 기본 설정의 '아바타 직접 선택하기'(localStorage, 기본값 ON)를 방 meta 로 전달 — 학생이 대기실에서 동물 80종 중 골라요
         avatarChoose: settings.avatarChoose !== false,
         questionStartedAt: 0, questionEndsAt: 0,
         createdAt: Date.now(), updatedAt: Date.now(),
@@ -382,6 +383,7 @@ async function openTeacherRoom() {
         roundCount: mode === 'race' ? 1 : 0, // v3.6.0: 퀴즈런은 라운드 없이 단일 레이스
         infinite: mode === 'race', round: 1, attempt: 1, roundBaseQ: 0, endReason: null, acornStartedAt: 0, acornEndedAt: 0,
         defenseStartedAt: 0, defenseEndedAt: 0, defensePhaseIdx: -1, defensePhaseAt: 0, defenseWaveIdx: -1, defenseScale: 0,
+        defenseDifficulty: (mode === 'defense') ? defenseDifficultyOf(T.dfDifficulty || DF_DEFAULT_DIFFICULTY) : '',
         roundStartedAt: 0, roundEndsAt: 0, gameStartedAt: 0, gameEndsAt: 0,
         roundFlashAt: 0, roundFlashOk: false, roundFlashRound: 0,
       },

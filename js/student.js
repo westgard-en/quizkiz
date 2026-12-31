@@ -488,7 +488,7 @@ function studentWaitingHTML(room) {
   } else if (mode === 'defense') {
     gameNote = '<div class="wait-game" id="stu-wait-game">🍰 별빛 디저트 디펜스 — 정답으로 🪙 코인을 모아 타워를 설치하고, 웨이브를 막아 내요!</div>';
   }
-  // v2.6.3: 대기실 아바타 — meta.avatarChoose ON 이면 동물 55종 선택, OFF 면 배정된 아바타·이름만 표시
+  // v2.6.3: 대기실 아바타 — meta.avatarChoose ON 이면 동물 80종 선택, OFF 면 배정된 아바타·이름만 표시
   const lobbyChooseOn = room.meta.state === 'lobby' && room.meta.avatarChoose === true;
   const avatarPanel = '<div id="stu-lobby-avatar" class="avatar-panel stu-lobby-avatar" data-avatar-choose="' + (lobbyChooseOn ? 'on' : 'off') + '">' + studentLobbyAvatarHTML(room) + '</div>';
   return '<div class="student-wrap"><div class="card waiting-card">' +
