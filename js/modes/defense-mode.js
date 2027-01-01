@@ -1,7 +1,10 @@
 'use strict';
 /* ═══════════════════════════════════════════════════════════════════
-   Quizkiz (퀴즈키즈) · js/modes/defense-mode.js  (v3.10.5)
+   Quizkiz (퀴즈키즈) · js/modes/defense-mode.js  (v3.10.6)
    🏰 별빛 판타지 디펜스 — 정답 → 🪙 코인 → 타워 설치 → 웨이브 방어!
+   v3.10.6: 아트 전면 리뉴얼 — 성 3단계 스프라이트(멀쩡/균열/반파·화염 · 거대 +50% 좌우 반전 · 72% 노출) · 받침대 올라간 4색 수비수 4종(1.14칸 타일 안쪽 정렬) ·
+   매트 3대 테마(① 매트 올리브 초원 ② 매트 황토 사막 ③ 매트 회백 설원) — 무광 종이/흙 그레인 · 어두운 1px 실선 타일 · 따뜻한 흙길 + 무광 납작 돌멩이 · 가장자리 소품(덤불/선인장/눈 소나무)
+   그리기 순서: 배경 → 그림자 → 타워·몬스터(Y좌표 순) → 이펙트 · 피격 시 성 흔들림 + 붉은 플래시 · 얼음 마법사 시전 발광/회전
    v3.10.5: 계단식 황금 밸런스(강화비 통일 Lv.2×1.0 · Lv.3×1.5 · 사거리 축소) · 최종 보스 레이드화(HP ×2.5) ·
    맵 ②·③ 여백 균형 재배치(각 38칸) · 강화 가능 타워 ⬆ 초록 화살표 · 동적 난이도(DDA — 최대 침투 거리 기준)
    v3.10.4: 카툰 판타지 전체 리뉴얼 — 15×9 초원/숲/성곽 맵 3종(각 38칸 길 · 97칸 설치) ·
@@ -52,6 +55,7 @@ const DF_ASSET_BASE = 'assets/modes/defense/';
 /* v3.10.4: 카툰 판타지 스프라이트 — 내부 ID(heart·ice·popcorn·star)는 Firebase 규칙 호환을 위해 그대로 */
 const DF_SPRITE_FILES = {
   heart: 'tower-heart.webp', ice: 'tower-ice.webp', popcorn: 'tower-popcorn.webp', star: 'tower-star.webp',
+  castleFull: 'castle-full.webp', castleDamaged: 'castle-damaged.webp', castleCritical: 'castle-critical.webp',
   slime: 'mob-slime.webp', donut: 'mob-donut.webp', cupcake: 'mob-cupcake.webp', pebble: 'mob-miniboss.webp',
   miniboss: 'mob-miniboss.webp', bossGolem: 'mob-boss-golem.webp', bossOrc: 'mob-boss-orc.webp', bossDragon: 'mob-boss-dragon.webp',
   coin: 'coin-star.webp',
@@ -913,202 +917,236 @@ function dfCanvasLayout(canvas) {
   const cell = Math.min(W / DF_COLS, H / DF_ROWS);
   return { W: W, H: H, cell: cell, ox: (W - cell * DF_COLS) / 2, oy: (H - cell * DF_ROWS) / 2 };
 }
-/* 성 위치 (길 끝 칸 위 · 오른쪽 끝에 붙지 않게 살짝 안쪽) */
+/* 성 배치 (v3.10.6) — 거대 성(+50%) · 좌우 반전(성문이 길 오는 왼쪽을 정면으로) · 오른쪽으로 걸쳐 약 72% 노출 */
+const DF_CASTLE_ASP = 420 / 461;   // castle-*.webp 가로/세로 비율
+const DF_CASTLE_GATE_U = 0.638;    // 원본 스프라이트 안 성문 중심 x 비율 (좌우 반전 후 1 - 0.638)
+const DF_CASTLE_GATE_V = 0.90;     // 원본 스프라이트 안 성문 바닥 y 비율
+const DF_CASTLE_SCALE = 1.50;      // v3.10.5(높이 2.18칸) 대비 +50% 확대
+const DF_CASTLE_VISIBLE = 0.72;    // 보드 오른쪽으로 걸쳐 보이는 비율 (나머지 28%는 보드 밖 · 캔버스 경계가 클립)
 function dfCastleAnchor(L, mapIdx) {
   const tiles = dfMapPath(mapIdx);
   const rc = dfTileRC(tiles[tiles.length - 1]);
   const cell = L.cell;
-  let cx = L.ox + (rc.c + 0.5) * cell;
-  const maxX = L.ox + (DF_COLS - 0.92) * cell;
-  if (cx > maxX) cx = maxX;
-  const cy = L.oy + (rc.r + 0.5) * cell;
-  return { x: cx, y: cy, w: cell * 1.78, h: cell * 1.95 };
+  const endX = L.ox + (rc.c + 0.5) * cell;
+  const endY = L.oy + (rc.r + 0.5) * cell;
+  const boardRight = L.ox + cell * DF_COLS;
+  const h = cell * 2.18 * DF_CASTLE_SCALE;
+  const w = h * DF_CASTLE_ASP;
+  const left = boardRight - w * DF_CASTLE_VISIBLE;
+  const minTop = L.oy + cell * 0.04;
+  let top = endY + cell * 0.62 - h;
+  if (top < minTop) top = minTop;   // 위쪽 끝이 보드 밖으로 잘리지 않게
+  const bottomY = top + h;
+  return {
+    left: left, top: top, w: w, h: h, bottomY: bottomY,
+    x: left + w / 2, y: endY,
+    gateX: left + (1 - DF_CASTLE_GATE_U) * w, gateY: top + DF_CASTLE_GATE_V * h,
+    endX: endX, endY: endY,
+  };
 }
 
-/* 정적 배경 — 밝은 초원 + 체크 격자 + 풀숲/나무/꽃/버섯/바위 + 노란 흙길 + 끝 지점 성 — 크기/맵 바뀔 때만 다시 그림 */
+/* v3.10.6: 매트 3대 테마 — ① 매트 올리브 초원 ② 매트 황토 사막 ③ 매트 회백 설원 (확정 프리뷰 톤 그대로) */
+const DF_MATTE_THEMES = [
+  { key: 'meadow',
+    base: '#6d8749', blotL: 'rgba(196,214,150,0.05)', blotD: 'rgba(44,60,28,0.06)',
+    tile: [122, 148, 86], tileLine: 'rgba(50,66,32,0.66)', tileHi: 'rgba(226,238,190,0.09)',
+    grainD: 'rgba(46,62,28,0.22)', grainL: 'rgba(214,228,170,0.20)',
+    road: '#c2a278', roadLight: '#cbad83', roadLine: '#7b6544', roadShadow: 'rgba(44,58,28,0.26)',
+    pebble: '#a48a66', pebbleHi: 'rgba(196,172,134,0.55)', pebbleLine: 'rgba(100,80,52,0.62)', pebbleDot: 'rgba(112,90,60,0.60)',
+    portalLight: '#ebe3cf', portalRing: '#60387e', portalDark: '#2c1640',
+    frameIn: 'rgba(30,42,20,0.45)' },
+  { key: 'desert',
+    base: '#a68c60', blotL: 'rgba(236,212,166,0.06)', blotD: 'rgba(110,86,52,0.07)',
+    tile: [190, 158, 112], tileLine: 'rgba(102,80,48,0.66)', tileHi: 'rgba(255,240,200,0.10)',
+    grainD: 'rgba(108,82,48,0.24)', grainL: 'rgba(244,222,174,0.20)',
+    road: '#b8905d', roadLight: '#c29a66', roadLine: '#6d5330', roadShadow: 'rgba(84,62,30,0.26)',
+    pebble: '#8f734c', pebbleHi: 'rgba(178,150,108,0.55)', pebbleLine: 'rgba(78,58,30,0.64)', pebbleDot: 'rgba(96,72,40,0.58)',
+    portalLight: '#efe3c8', portalRing: '#924b2a', portalDark: '#44200f',
+    frameIn: 'rgba(72,52,24,0.45)' },
+  { key: 'snow',
+    base: '#a3adb6', blotL: 'rgba(250,253,255,0.08)', blotD: 'rgba(96,110,124,0.07)',
+    tile: [202, 210, 216], tileLine: 'rgba(100,112,124,0.62)', tileHi: 'rgba(255,255,255,0.12)',
+    grainD: 'rgba(108,122,136,0.20)', grainL: 'rgba(255,255,255,0.28)',
+    road: '#adb7c0', roadLight: '#b8c2ca', roadLine: '#66727d', roadShadow: 'rgba(66,80,94,0.26)',
+    pebble: '#7d8994', pebbleHi: 'rgba(190,198,206,0.55)', pebbleLine: 'rgba(52,64,76,0.62)', pebbleDot: 'rgba(74,86,98,0.58)',
+    portalLight: '#eef2f5', portalRing: '#2f5a9e', portalDark: '#12204a',
+    frameIn: 'rgba(46,58,70,0.45)' },
+];
+function dfThemeOf(mi) { return DF_MATTE_THEMES[dfMapIndexNum(mi)] || DF_MATTE_THEMES[0]; }
+
+/* 정적 배경 (v3.10.6 매트) — 무광 종이/흙 그레인 + 어두운 1px 실선 타일 + 따뜻한 흙길 + 무광 납작 돌멩이 + 지역 가장자리 소품 — 크기/맵 바뀔 때만 다시 그림 */
 function dfBuildStaticCanvas(W, H, L, dpr, mapIdx) {
   const mi = dfMapIndexNum(mapIdx);
   const mapDef = DF_MAPS[mi];
   const pathSet = mapDef.set;
+  const th = dfThemeOf(mi);
   const c = document.createElement('canvas');
   c.width = Math.max(1, Math.round(W * dpr)); c.height = Math.max(1, Math.round(H * dpr));
   const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
   const cell = L.cell, ox = L.ox, oy = L.oy;
-  const unit = cell / 70;
-  // 1) 초원 바탕
-  const gr = g.createLinearGradient(0, 0, 0, H);
-  gr.addColorStop(0, '#9bd95f'); gr.addColorStop(0.5, '#7cc94c'); gr.addColorStop(1, '#63b23d');
-  g.fillStyle = gr; g.fillRect(0, 0, W, H);
-  // 하늘빛 은은한 빛줄기
-  const sun = g.createRadialGradient(W * 0.12, -H * 0.15, 0, W * 0.12, -H * 0.15, Math.max(W, H) * 0.85);
-  sun.addColorStop(0, 'rgba(255,246,170,0.32)'); sun.addColorStop(1, 'rgba(255,246,170,0)');
-  g.fillStyle = sun; g.fillRect(0, 0, W, H);
+  const rnd = mulberry32(20270102 + mi * 977);
+  const rr = function (a, b) { return a + rnd() * (b - a); };
+  const bw = cell * DF_COLS, bh = cell * DF_ROWS;
 
-  // 2) 칸별 잔디 체크 + 설치 칸 표시
-  for (let r = 0; r < DF_ROWS; r++) {
-    for (let cc = 0; cc < DF_COLS; cc++) {
-      const tile = cc + r * DF_COLS;
-      const x = ox + cc * cell, y = oy + r * cell;
-      const dark = ((cc + r) % 2 === 0);
-      g.fillStyle = dark ? 'rgba(255,255,255,0.055)' : 'rgba(20,80,20,0.05)';
-      g.fillRect(x, y, cell, cell);
-    }
-  }
-  // 3) 풀숲·나무·꽃·버섯·바위 장식 (결정적 난수)
-  const rnd = mulberry32(20270101 + mi * 977);
-  const drawBush = function (cx, cy, s) {
-    g.fillStyle = 'rgba(20,70,20,0.18)'; g.beginPath(); g.ellipse(cx, cy + s * 0.34, s * 0.7, s * 0.22, 0, 0, 6.2832); g.fill();
-    const cols = ['#3f8f3a', '#4ea344', '#5cb54e'];
-    [[-0.34, 0.08, 0.45], [0.3, 0.1, 0.42], [0, -0.12, 0.55]].forEach(function (b, i) {
-      g.fillStyle = cols[i]; g.beginPath(); g.arc(cx + b[0] * s, cy + b[1] * s, b[2] * s, 0, 6.2832); g.fill();
-    });
-    g.fillStyle = 'rgba(255,255,255,0.18)'; g.beginPath(); g.arc(cx - s * 0.1, cy - s * 0.28, s * 0.22, 0, 6.2832); g.fill();
-  };
-  const drawTree = function (cx, cy, s) {
-    g.fillStyle = 'rgba(20,60,20,0.22)'; g.beginPath(); g.ellipse(cx, cy + s * 0.62, s * 0.55, s * 0.18, 0, 0, 6.2832); g.fill();
-    g.fillStyle = '#8a5a2e'; g.fillRect(cx - s * 0.11, cy + s * 0.05, s * 0.22, s * 0.5);
-    g.fillStyle = '#2f7d33'; g.beginPath(); g.arc(cx, cy - s * 0.15, s * 0.5, 0, 6.2832); g.fill();
-    g.fillStyle = '#3f963d'; g.beginPath(); g.arc(cx - s * 0.26, cy - s * 0.02, s * 0.34, 0, 6.2832); g.fill();
-    g.fillStyle = '#4fae49'; g.beginPath(); g.arc(cx + s * 0.22, cy - s * 0.24, s * 0.36, 0, 6.2832); g.fill();
-    g.fillStyle = 'rgba(255,255,255,0.2)'; g.beginPath(); g.arc(cx + s * 0.1, cy - s * 0.42, s * 0.15, 0, 6.2832); g.fill();
-  };
-  const drawTuft = function (cx, cy, s, col) {
-    g.strokeStyle = col || '#4d9a3c'; g.lineWidth = Math.max(1, s * 0.14); g.lineCap = 'round';
-    g.beginPath(); g.moveTo(cx - s * 0.4, cy); g.lineTo(cx - s * 0.55, cy - s * 0.7);
-    g.moveTo(cx, cy); g.lineTo(cx, cy - s * 0.95);
-    g.moveTo(cx + s * 0.4, cy); g.lineTo(cx + s * 0.55, cy - s * 0.7); g.stroke();
-  };
-  const drawFlower = function (cx, cy, s, col) {
-    drawTuft(cx, cy + s * 0.2, s * 0.9, '#4d9a3c');
-    g.fillStyle = col; for (let p = 0; p < 5; p++) { const a = p * 1.2566; g.beginPath(); g.arc(cx + Math.cos(a) * s * 0.32, cy - s * 0.5 + Math.sin(a) * s * 0.32, s * 0.24, 0, 6.2832); g.fill(); }
-    g.fillStyle = '#ffd84d'; g.beginPath(); g.arc(cx, cy - s * 0.5, s * 0.22, 0, 6.2832); g.fill();
-  };
-  const drawMushroom = function (cx, cy, s) {
-    g.fillStyle = '#fff3df'; g.fillRect(cx - s * 0.16, cy - s * 0.18, s * 0.32, s * 0.42);
-    g.fillStyle = '#e2533f'; g.beginPath(); g.moveTo(cx - s * 0.5, cy - s * 0.14); g.quadraticCurveTo(cx, cy - s * 0.82, cx + s * 0.5, cy - s * 0.14); g.closePath(); g.fill();
-    g.fillStyle = '#fff8ec'; [[-0.22, -0.28, 0.09], [0.14, -0.36, 0.08], [0.3, -0.2, 0.06]].forEach(function (d) { g.beginPath(); g.arc(cx + d[0] * s, cy + d[1] * s, d[2] * s, 0, 6.2832); g.fill(); });
-  };
-  const drawRock = function (cx, cy, s) {
-    g.fillStyle = 'rgba(20,60,20,0.2)'; g.beginPath(); g.ellipse(cx, cy + s * 0.26, s * 0.5, s * 0.15, 0, 0, 6.2832); g.fill();
-    g.fillStyle = '#9aa3ad'; g.beginPath(); g.moveTo(cx - s * 0.45, cy + s * 0.24); g.lineTo(cx - s * 0.25, cy - s * 0.24); g.lineTo(cx + s * 0.12, cy - s * 0.36); g.lineTo(cx + s * 0.42, cy - s * 0.05); g.lineTo(cx + s * 0.34, cy + s * 0.24); g.closePath(); g.fill();
-    g.fillStyle = '#b9c2cb'; g.beginPath(); g.moveTo(cx - s * 0.25, cy - s * 0.24); g.lineTo(cx + s * 0.12, cy - s * 0.36); g.lineTo(cx + s * 0.05, cy - s * 0.02); g.lineTo(cx - s * 0.18, cy); g.closePath(); g.fill();
-  };
-  // 길이 아닌 칸에만 풀숲 장식 — 테두리 바깥에는 나무/덤불
-  for (let r = 0; r < DF_ROWS; r++) {
-    for (let cc = 0; cc < DF_COLS; cc++) {
-      const tile = cc + r * DF_COLS;
-      const x = ox + cc * cell, y = oy + r * cell;
-      if (pathSet[tile]) continue;
-      const k = rnd();
-      const bx = x + cell * (0.2 + rnd() * 0.6), by = y + cell * (0.24 + rnd() * 0.56);
-      if (k < 0.3) drawTuft(bx, by, cell * 0.2, rnd() < 0.5 ? '#4d9a3c' : '#5fae47');
-      else if (k < 0.48) drawFlower(bx, by, cell * 0.17, ['#ffffff', '#ffd1e8', '#ffe27a', '#c9b6ff'][Math.floor(rnd() * 4)]);
-      else if (k < 0.58) drawMushroom(bx, by, cell * 0.24);
-      else if (k < 0.68) drawRock(bx, by, cell * 0.28);
-      else if (k < 0.76) drawBush(bx, by, cell * 0.34);
-      else drawTuft(bx, by, cell * 0.16, '#57a541');
-    }
-  }
-  // 길 위가 아닌 '성 주변'과 위/아래 여백 숲
-  (function () {
-    const cam = dfCastleAnchor(L, mi);
-    const spots = [[cam.x - cam.w * 0.95, cam.y - cell * 0.55, cell * 0.9], [cam.x + 0.1 * cell, cam.y - cell * 1.85, cell * 0.8]];
-    spots.forEach(function (s) { const rc = dfTileRC(dfPathTileNear(s[0], s[1], L)); if (!pathSet[rc.c + rc.r * DF_COLS]) drawTree(s[0], s[1], s[2]); });
-  })();
-  // 격자 + 설치 가능 칸(빈 칸 97칸 전체 — 명당 표시 없음)
-  for (let r = 0; r < DF_ROWS; r++) {
-    for (let cc = 0; cc < DF_COLS; cc++) {
-      const tile = cc + r * DF_COLS;
-      if (pathSet[tile]) continue;
-      const x = ox + cc * cell, y = oy + r * cell, pad = cell * 0.07;
-      dfRoundRect(g, x + pad, y + pad, cell - pad * 2, cell - pad * 2, cell * 0.2);
-      g.fillStyle = 'rgba(255,255,255,0.10)'; g.fill();
-      g.strokeStyle = 'rgba(255,255,255,0.30)'; g.lineWidth = Math.max(1, cell * 0.022); g.stroke();
-    }
-  }
-  // 4) 노란 흙길
-  const pts = mapDef.tiles.map(function (t) { const rc = dfTileRC(t); return { x: ox + (rc.c + 0.5) * cell, y: oy + (rc.r + 0.5) * cell }; });
-  const trace = function () { g.beginPath(); g.moveTo(pts[0].x, pts[0].y); for (let i = 1; i < pts.length; i++) g.lineTo(pts[i].x, pts[i].y); };
-  g.lineJoin = 'round'; g.lineCap = 'round';
-  trace(); g.strokeStyle = 'rgba(70,45,15,0.35)'; g.lineWidth = cell * 1.06; g.stroke();
-  trace(); g.strokeStyle = '#a86b2e'; g.lineWidth = cell * 0.98; g.stroke();
-  trace(); g.strokeStyle = '#d99b47'; g.lineWidth = cell * 0.90; g.stroke();
-  trace(); g.strokeStyle = '#f3cb7c'; g.lineWidth = cell * 0.80; g.stroke();
-  trace(); g.strokeStyle = '#fbe0a4'; g.lineWidth = cell * 0.5; g.stroke();
-  // 길 위 흙 점·자갈
-  mapDef.tiles.forEach(function (t, i) {
-    const rc = dfTileRC(t);
-    const cx = ox + (rc.c + 0.5) * cell, cy = oy + (rc.r + 0.5) * cell;
-    const pr = mulberry32(3000 + mi * 100 + t);
-    for (let k = 0; k < 5; k++) {
-      const sx = cx + (pr() - 0.5) * cell * 0.6, sy = cy + (pr() - 0.5) * cell * 0.58;
-      g.fillStyle = k % 2 ? 'rgba(180,120,50,0.28)' : 'rgba(255,240,200,0.5)';
-      g.beginPath(); g.arc(sx, sy, Math.max(1, cell * (0.02 + pr() * 0.035)), 0, 6.2832); g.fill();
-    }
-  });
-  // 진행 방향 화살표 (옅은 흰색)
-  for (let i = 2; i < pts.length - 1; i += 5) {
-    const a = pts[i], b = pts[i + 1], ang = Math.atan2(b.y - a.y, b.x - a.x);
-    g.save(); g.translate(a.x, a.y); g.rotate(ang);
-    g.strokeStyle = 'rgba(255,255,255,0.55)'; g.lineWidth = Math.max(1.5, cell * 0.055); g.lineCap = 'round'; g.lineJoin = 'round';
-    g.beginPath(); g.moveTo(-cell * 0.09, -cell * 0.11); g.lineTo(cell * 0.05, 0); g.lineTo(-cell * 0.09, cell * 0.11); g.stroke();
+  /* ── 1) 바탕 — 무광 단색 + 낮은 대비의 불규칙한 흙/종이 얼룩 (매끈한 원형 광택 없음) ── */
+  g.fillStyle = th.base; g.fillRect(0, 0, W, H);
+  for (let i = 0; i < 46; i++) {
+    const bx = rr(ox - cell, ox + bw + cell), by = rr(oy - cell, oy + bh + cell);
+    const rx = cell * rr(1.1, 2.8), ry = cell * rr(0.8, 2.0);
+    g.save(); g.translate(bx, by); g.rotate(rr(0, 3.1416));
+    g.fillStyle = rnd() < 0.5 ? th.blotL : th.blotD;
+    g.beginPath(); g.ellipse(0, 0, rx, ry, 0, 0, 6.2832); g.fill();
     g.restore();
   }
-  // 5) 시작 지점 — 보랏빛 소환진
-  {
-    const p = pts[0];
-    const rg = g.createRadialGradient(p.x, p.y, 0, p.x, p.y, cell * 0.6);
-    rg.addColorStop(0, 'rgba(150,110,255,0.85)'); rg.addColorStop(0.55, 'rgba(120,90,240,0.35)'); rg.addColorStop(1, 'rgba(120,90,240,0)');
-    g.fillStyle = rg; g.beginPath(); g.arc(p.x, p.y, cell * 0.6, 0, 6.2832); g.fill();
-    g.strokeStyle = 'rgba(255,255,255,0.75)'; g.lineWidth = Math.max(1, cell * 0.04);
-    g.beginPath(); g.arc(p.x, p.y, cell * 0.34, 0, 6.2832); g.stroke();
+
+  /* ── 2) 설치 칸 타일 — 무광 라운드 사각형 + 은은한 어두운 1px 실선만 (흰 유리 테두리 제거) ── */
+  for (let r = 0; r < DF_ROWS; r++) {
+    for (let cc = 0; cc < DF_COLS; cc++) {
+      const tile = cc + r * DF_COLS;
+      if (pathSet[tile]) continue;
+      const x = ox + cc * cell, y = oy + r * cell, pad = cell * 0.05, rad = cell * 0.115;
+      const jit = Math.round((rnd() - 0.5) * 9);
+      dfRoundRect(g, x + pad, y + pad, cell - pad * 2, cell - pad * 2, rad);
+      g.fillStyle = 'rgb(' + clamp(th.tile[0] + jit, 0, 255) + ',' + clamp(th.tile[1] + jit, 0, 255) + ',' + clamp(th.tile[2] + Math.round(jit * 0.7), 0, 255) + ')';
+      g.fill();
+      // 옅은 안쪽 상단 빛 (무광 종이 질감 — 유리 반사 아님)
+      g.strokeStyle = th.tileHi; g.lineWidth = Math.max(1, cell * 0.018);
+      g.beginPath(); g.moveTo(x + pad + cell * 0.13, y + pad + cell * 0.04); g.lineTo(x + cell - pad - cell * 0.13, y + pad + cell * 0.04); g.stroke();
+      // 은은한 어두운 1px 실선 테두리
+      dfRoundRect(g, x + pad, y + pad, cell - pad * 2, cell - pad * 2, rad);
+      g.strokeStyle = th.tileLine; g.lineWidth = Math.max(1, cell * 0.015); g.stroke();
+      // 타일 안 미세 스펙클
+      for (let k = 0; k < 5; k++) {
+        g.fillStyle = rnd() < 0.5 ? th.grainD : th.grainL;
+        g.beginPath(); g.arc(x + rr(pad + cell * 0.07, cell - pad - cell * 0.07), y + rr(pad + cell * 0.07, cell - pad - cell * 0.07), Math.max(0.7, cell * rr(0.008, 0.016)), 0, 6.2832); g.fill();
+      }
+    }
   }
-  // 6) 끝 지점 — 성 (실제 HP 게이지는 동적 렌더에서)
-  {
-    const ca = dfCastleAnchor(L, mi);
-    const ax = ca.x, ay = ca.y + cell * 0.42;
-    const w = ca.w, h = ca.h;
-    // 그림자
-    g.fillStyle = 'rgba(20,50,20,0.28)'; g.beginPath(); g.ellipse(ax, ay + cell * 0.02, w * 0.56, cell * 0.2, 0, 0, 6.2832); g.fill();
-    const stone = '#d8dee8', stoneD = '#b4bdcc', line = '#4b5468';
-    const tower = function (tx, tw2, th) {
-      g.fillStyle = stone; g.fillRect(tx - tw2 / 2, ay - th, tw2, th);
-      g.strokeStyle = line; g.lineWidth = Math.max(1.2, cell * 0.045); g.strokeRect(tx - tw2 / 2, ay - th, tw2, th);
-      g.fillStyle = stoneD; g.fillRect(tx - tw2 * 0.2, ay - th, tw2 * 0.18, th);
-      // 성벽 홈
-      g.fillStyle = stone; const mer = tw2 / 3;
-      for (let k = 0; k < 3; k++) { g.fillRect(tx - tw2 / 2 + k * mer + mer * 0.18, ay - th - mer * 0.5, mer * 0.64, mer * 0.55); }
-      g.strokeRect(tx - tw2 / 2 + mer * 0.18, ay - th - mer * 0.5, mer * 0.64, mer * 0.55);
-      // 파란 원뿔지붕
-      const ry0 = ay - th - mer * 0.55;
-      g.fillStyle = '#4a7ddb'; g.beginPath(); g.moveTo(tx - tw2 * 0.62, ry0); g.lineTo(tx, ry0 - tw2 * 0.95); g.lineTo(tx + tw2 * 0.62, ry0); g.closePath(); g.fill();
-      g.strokeStyle = line; g.lineWidth = Math.max(1.2, cell * 0.04); g.stroke();
-      g.fillStyle = 'rgba(255,255,255,0.3)'; g.beginPath(); g.moveTo(tx - tw2 * 0.5, ry0 - 1); g.lineTo(tx, ry0 - tw2 * 0.95); g.lineTo(tx - tw2 * 0.1, ry0 - 1); g.closePath(); g.fill();
-      // 깃발
-      g.strokeStyle = '#6b4a2a'; g.lineWidth = Math.max(1.2, cell * 0.04);
-      g.beginPath(); g.moveTo(tx, ry0 - tw2 * 0.95); g.lineTo(tx, ry0 - tw2 * 1.45); g.stroke();
-      g.fillStyle = '#ff5a4d'; g.beginPath(); g.moveTo(tx, ry0 - tw2 * 1.45); g.lineTo(tx + tw2 * 0.5, ry0 - tw2 * 1.28); g.lineTo(tx, ry0 - tw2 * 1.08); g.closePath(); g.fill();
-      // 창문
-      g.fillStyle = '#ffe38a'; dfRoundRect(g, tx - tw2 * 0.12, ay - th * 0.62, tw2 * 0.24, th * 0.24, tw2 * 0.1); g.fill();
-    };
-    // 성벽 몸통
-    g.fillStyle = stone; g.fillRect(ax - w * 0.46, ay - h * 0.42, w * 0.92, h * 0.42);
-    g.strokeStyle = line; g.lineWidth = Math.max(1.2, cell * 0.045); g.strokeRect(ax - w * 0.46, ay - h * 0.42, w * 0.92, h * 0.42);
-    // 벽돌 줄
-    g.strokeStyle = 'rgba(75,84,104,0.35)'; g.lineWidth = Math.max(1, cell * 0.025);
-    for (let k = 1; k < 3; k++) { g.beginPath(); g.moveTo(ax - w * 0.44, ay - h * 0.42 + (h * 0.42) * k / 3); g.lineTo(ax + w * 0.44, ay - h * 0.42 + (h * 0.42) * k / 3); g.stroke(); }
-    // 성문
-    g.fillStyle = '#7a4e27'; g.beginPath(); g.moveTo(ax - w * 0.14, ay); g.lineTo(ax - w * 0.14, ay - h * 0.26); g.quadraticCurveTo(ax, ay - h * 0.4, ax + w * 0.14, ay - h * 0.26); g.lineTo(ax + w * 0.14, ay); g.closePath(); g.fill();
-    g.strokeStyle = line; g.lineWidth = Math.max(1.2, cell * 0.04); g.stroke();
-    g.strokeStyle = 'rgba(255,220,150,0.5)'; g.lineWidth = Math.max(1, cell * 0.025); g.beginPath(); g.moveTo(ax, ay - h * 0.34); g.lineTo(ax, ay); g.stroke();
-    // 좌우 탑 + 가운데 높은 탑
-    tower(ax - w * 0.42, w * 0.2, h * 0.68);
-    tower(ax + w * 0.42, w * 0.2, h * 0.68);
-    tower(ax, w * 0.3, h * 0.86);
+
+  /* ── 3) 지역별 가장자리 소품 (초원=덤불 · 사막=선인장 · 설원=눈 덮인 소나무) ── */
+  const propBush = function (cx, cy, s) {
+    g.fillStyle = 'rgba(40,58,24,0.26)'; g.beginPath(); g.ellipse(cx, cy + s * 0.50, s * 0.96, s * 0.28, 0, 0, 6.2832); g.fill();
+    g.fillStyle = '#587a3c'; g.beginPath(); g.ellipse(cx, cy + s * 0.22, s * 0.92, s * 0.46, 0, 0, 6.2832); g.fill();
+    g.fillStyle = '#688c47'; g.beginPath(); g.arc(cx - s * 0.04, cy - s * 0.16, s * 0.58, 0, 6.2832); g.fill();
+    g.fillStyle = 'rgba(146,176,104,0.28)'; g.beginPath(); g.arc(cx - s * 0.2, cy - s * 0.34, s * 0.2, 0, 6.2832); g.fill();
+  };
+  const propCactus = function (cx, cy, s) {
+    g.fillStyle = 'rgba(92,68,34,0.24)'; g.beginPath(); g.ellipse(cx, cy + s * 1.52, s * 0.86, s * 0.22, 0, 0, 6.2832); g.fill();
+    const grn = '#4f8a57', grnD = '#3e7346';
+    g.fillStyle = grn;
+    dfRoundRect(g, cx - s * 0.30, cy - s * 0.82, s * 0.60, s * 2.34, s * 0.30); g.fill();
+    dfRoundRect(g, cx - s * 0.98, cy - s * 0.34, s * 0.42, s * 0.80, s * 0.21); g.fill();
+    dfRoundRect(g, cx - s * 0.86, cy - s * 0.14, s * 0.80, s * 0.36, s * 0.18); g.fill();
+    dfRoundRect(g, cx + s * 0.58, cy - s * 0.60, s * 0.42, s * 0.80, s * 0.21); g.fill();
+    dfRoundRect(g, cx + s * 0.10, cy - s * 0.40, s * 0.80, s * 0.36, s * 0.18); g.fill();
+    g.fillStyle = grnD; g.fillRect(cx - s * 0.06, cy - s * 0.68, s * 0.09, s * 2.08);
+  };
+  const propPine = function (cx, cy, s) {
+    g.fillStyle = 'rgba(64,78,92,0.26)'; g.beginPath(); g.ellipse(cx, cy + s * 1.02, s * 0.72, s * 0.2, 0, 0, 6.2832); g.fill();
+    g.fillStyle = '#4a4334'; g.fillRect(cx - s * 0.09, cy + s * 0.74, s * 0.18, s * 0.32);
+    g.fillStyle = '#3d6b55';
+    g.beginPath(); g.moveTo(cx, cy - s * 0.88); g.lineTo(cx + s * 0.62, cy + s * 0.22); g.lineTo(cx - s * 0.62, cy + s * 0.22); g.closePath(); g.fill();
+    g.beginPath(); g.moveTo(cx, cy - s * 0.26); g.lineTo(cx + s * 0.86, cy + s * 0.86); g.lineTo(cx - s * 0.86, cy + s * 0.86); g.closePath(); g.fill();
+    // 눈 덮인 꼭대기
+    g.fillStyle = '#e9eff3';
+    g.beginPath(); g.moveTo(cx, cy - s * 0.88); g.lineTo(cx + s * 0.36, cy - s * 0.12); g.lineTo(cx + s * 0.16, cy - s * 0.24); g.lineTo(cx + s * 0.02, cy - s * 0.04); g.lineTo(cx - s * 0.16, cy - s * 0.24); g.lineTo(cx - s * 0.36, cy - s * 0.12); g.closePath(); g.fill();
+    g.fillStyle = 'rgba(233,239,243,0.92)';
+    g.beginPath(); g.moveTo(cx - s * 0.44, cy + s * 0.40); g.lineTo(cx + s * 0.44, cy + s * 0.40); g.lineTo(cx + s * 0.64, cy + s * 0.64); g.lineTo(cx - s * 0.64, cy + s * 0.64); g.closePath(); g.fill();
+  };
+  const themeKey = th.key;
+  const propFn = themeKey === 'desert' ? propCactus : (themeKey === 'snow' ? propPine : propBush);
+  const propS = themeKey === 'desert' ? cell * 0.15 : (themeKey === 'snow' ? cell * 0.15 : cell * 0.20);
+  const edgeProps = [];
+  for (let cc = 0; cc < DF_COLS; cc++) {
+    if (!pathSet[cc] && rnd() < 0.70) edgeProps.push([ox + (cc + rr(0.28, 0.72)) * cell, oy + cell * (themeKey === 'desert' ? 0.56 : 0.30)]);
+    if (!pathSet[cc + (DF_ROWS - 1) * DF_COLS] && rnd() < 0.70) edgeProps.push([ox + (cc + rr(0.28, 0.72)) * cell, oy + cell * (DF_ROWS - (themeKey === 'desert' ? 0.68 : 0.30))]);
   }
-  // 보드 테두리 프레임
-  dfRoundRect(g, ox - cell * 0.08, oy - cell * 0.08, cell * DF_COLS + cell * 0.16, cell * DF_ROWS + cell * 0.16, cell * 0.35);
-  g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = Math.max(2, cell * 0.05); g.stroke();
+  for (let r = 1; r < DF_ROWS - 1; r++) {
+    if (!pathSet[0 + r * DF_COLS] && rnd() < 0.55) edgeProps.push([ox + cell * 0.30, oy + (r + rr(0.30, 0.70)) * cell]);
+    if (!pathSet[(DF_COLS - 1) + r * DF_COLS] && rnd() < 0.55) edgeProps.push([ox + cell * (DF_COLS - 0.30), oy + (r + rr(0.30, 0.70)) * cell]);
+  }
+  edgeProps.forEach(function (p) { propFn(p[0], p[1], propS); });
+
+  /* ── 4) 길 — 따뜻한 흙길 (둥근 코너 · 은은한 어두운 1px 실선 · 무광 납작 돌멩이) ── */
+  const pts = mapDef.tiles.map(function (t) { const rc = dfTileRC(t); return { x: ox + (rc.c + 0.5) * cell, y: oy + (rc.r + 0.5) * cell }; });
+  const tracePath = function (ctx) { ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y); for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y); };
+  const pathW = cell * 0.90;
+  g.save();
+  g.lineJoin = 'round'; g.lineCap = 'round';
+  g.shadowColor = th.roadShadow; g.shadowBlur = cell * 0.18; g.shadowOffsetY = cell * 0.05;
+  tracePath(g); g.strokeStyle = th.roadShadow; g.lineWidth = pathW + cell * 0.06; g.stroke();
+  g.restore();
+  g.lineJoin = 'round'; g.lineCap = 'round';
+  tracePath(g); g.strokeStyle = th.roadLine; g.lineWidth = pathW + cell * 0.055; g.stroke();
+  tracePath(g); g.strokeStyle = th.road; g.lineWidth = pathW; g.stroke();
+  tracePath(g); g.strokeStyle = th.roadLight; g.lineWidth = pathW * 0.74; g.stroke();
+
+  /* 무광 납작 돌멩이 — 작은 네모 판석 제거, 불규칙한 납작 돌멩이 + 티끌 */
+  const blob = function (bx, by, rad, pr) {
+    const n = 7, vp = [];
+    for (let i = 0; i < n; i++) {
+      const a = i / n * 6.2832 + 0.35;
+      const rj = rad * (0.72 + pr() * 0.5);
+      vp.push([bx + Math.cos(a) * rj * 1.12, by + Math.sin(a) * rj * 0.84]);
+    }
+    g.beginPath();
+    const mid = function (p, q) { return [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; };
+    const m0 = mid(vp[n - 1], vp[0]);
+    g.moveTo(m0[0], m0[1]);
+    for (let i = 0; i < n; i++) {
+      const p = vp[i], q = vp[(i + 1) % n], m = mid(p, q);
+      g.quadraticCurveTo(p[0], p[1], m[0], m[1]);
+    }
+    g.closePath();
+  };
+  mapDef.tiles.forEach(function (t, ti) {
+    const rc = dfTileRC(t);
+    const cx = ox + (rc.c + 0.5) * cell, cy = oy + (rc.r + 0.5) * cell;
+    const pr = mulberry32(7100 + mi * 131 + ti * 17);
+    const n = 5 + Math.floor(pr() * 3);
+    for (let k = 0; k < n; k++) {
+      const ax = cx + (pr() - 0.5) * cell * 0.62, ay = cy + (pr() - 0.5) * cell * 0.60;
+      const rad = cell * (0.045 + pr() * 0.055);
+      blob(ax, ay, rad, pr);
+      g.fillStyle = th.pebble; g.fill();
+      g.strokeStyle = th.pebbleLine; g.lineWidth = Math.max(1, cell * 0.013); g.stroke();
+      g.fillStyle = th.pebbleHi;
+      g.beginPath(); g.ellipse(ax - rad * 0.18, ay - rad * 0.26, rad * 0.5, rad * 0.22, -0.3, 0, 6.2832); g.fill();
+    }
+    for (let k = 0; k < 6; k++) {
+      g.fillStyle = th.pebbleDot;
+      g.beginPath(); g.arc(cx + (pr() - 0.5) * cell * 0.8, cy + (pr() - 0.5) * cell * 0.78, Math.max(0.8, cell * (0.012 + pr() * 0.014)), 0, 6.2832); g.fill();
+    }
+  });
+
+  /* ── 5) 시작 지점 — 매트 소환진 (옅은 테 · 테마 고리 · 짙은 중심) ── */
+  {
+    const p = pts[0], R = Math.max(6, cell * 0.34);
+    g.fillStyle = th.portalLight; g.beginPath(); g.arc(p.x, p.y, R, 0, 6.2832); g.fill();
+    g.fillStyle = th.portalRing; g.beginPath(); g.arc(p.x, p.y, R * 0.86, 0, 6.2832); g.fill();
+    g.fillStyle = th.portalDark; g.beginPath(); g.arc(p.x, p.y, R * 0.56, 0, 6.2832); g.fill();
+  }
+
+  /* ── 6) 전체 무광 종이/흙 그레인 — 미세 스펙클 + 짧은 티끌 획 ── */
+  for (let i = 0; i < 1100; i++) {
+    const gx = rr(ox, ox + bw), gy = rr(oy, oy + bh);
+    g.fillStyle = rnd() < 0.5 ? th.grainD : th.grainL;
+    g.beginPath(); g.arc(gx, gy, Math.max(0.7, cell * rr(0.006, 0.013)), 0, 6.2832); g.fill();
+  }
+  g.lineCap = 'round';
+  for (let i = 0; i < 170; i++) {
+    const gx = rr(ox, ox + bw), gy = rr(oy, oy + bh);
+    const a = rr(0.6, 2.5), len = cell * rr(0.028, 0.065);
+    g.strokeStyle = rnd() < 0.5 ? th.grainD : th.grainL;
+    g.lineWidth = Math.max(0.8, cell * 0.013);
+    g.beginPath(); g.moveTo(gx, gy); g.lineTo(gx + Math.cos(a) * len, gy + Math.sin(a) * len); g.stroke();
+  }
+
+  /* ── 7) 보드 테두리 프레임 — 얇은 밝은 테 + 어두운 실선 ── */
+  dfRoundRect(g, ox - cell * 0.06, oy - cell * 0.06, bw + cell * 0.12, bh + cell * 0.12, cell * 0.30);
+  g.strokeStyle = 'rgba(255,255,255,0.42)'; g.lineWidth = Math.max(2, cell * 0.05); g.stroke();
+  dfRoundRect(g, ox - cell * 0.015, oy - cell * 0.015, bw + cell * 0.03, bh + cell * 0.03, cell * 0.28);
+  g.strokeStyle = th.frameIn; g.lineWidth = Math.max(1.5, cell * 0.035); g.stroke();
   return c;
 }
 /* 좌표 → 가장 가까운 길 칸 (숲 장식이 길 위에 그려지지 않게) */
@@ -1118,7 +1156,24 @@ function dfPathTileNear(x, y, L) {
   return cc + rr * DF_COLS;
 }
 
-/* 동적 장면 (타워 · 몬스터 · 이펙트 · 데미지 숫자 · 성 HP) — 교사 보드와 학생 전투 캔버스 공용 */
+/* 붉은 피격 플래시용 실루엣 캐시 (성 스프라이트 단계별) */
+const DF_CASTLE_TINT_CACHE = {};
+function dfCastleTint(stage, img) {
+  if (DF_CASTLE_TINT_CACHE[stage]) return DF_CASTLE_TINT_CACHE[stage];
+  try {
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round((img.naturalWidth || img.width || 420) / 2));
+    c.height = Math.max(1, Math.round((img.naturalHeight || img.height || 461) / 2));
+    const tg = c.getContext('2d');
+    tg.drawImage(img, 0, 0, c.width, c.height);
+    tg.globalCompositeOperation = 'source-in';
+    tg.fillStyle = '#ff3a1e'; tg.fillRect(0, 0, c.width, c.height);
+    DF_CASTLE_TINT_CACHE[stage] = c;
+    return c;
+  } catch (e) { return null; }
+}
+
+/* 동적 장면 (성 · 타워 · 몬스터 · 이펙트 · 데미지 숫자 · 성 HP) — 교사 보드와 학생 전투 캔버스 공용 */
 function dfRenderScene(canvas, holder, scene) {
   if (!canvas) return;
   const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -1144,8 +1199,46 @@ function dfRenderScene(canvas, holder, scene) {
   const now = scene.now || Date.now();
   const simT = sim ? sim.time : 0;
 
+  // 0) 거대 성 — HP 비율 3단계 스프라이트 · 좌우 반전(성문이 길 오는 왼쪽을 정면으로) · 피격 흔들림 + 붉은 플래시
+  {
+    const cas = dfCastleAnchor(L, mi);
+    const maxHp = sim ? sim.castleMax : DF_CASTLE_HP;
+    const hp = sim ? sim.castleHp : (scene.castleHp != null ? scene.castleHp : DF_CASTLE_HP);
+    const ratio = clamp(hp / Math.max(1, maxHp), 0, 1);
+    const stage = ratio > 0.5 ? 'castleFull' : (ratio > 0.2 ? 'castleDamaged' : 'castleCritical');
+    const hitAge = sim ? (sim.time - (sim.castleHitAt != null ? sim.castleHitAt : -9)) : 9;
+    const hitK = hitAge >= 0 && hitAge < 0.42 ? (1 - hitAge / 0.42) : 0;
+    const casShake = hitK > 0 ? Math.sin(hitAge * 62) * cell * 0.08 * hitK : 0;
+    const cimg = dfSpriteFor(stage);
+    if (cimg) {
+      // 성 아래 부드러운 무광 그림자
+      g.fillStyle = 'rgba(22,30,14,0.24)';
+      g.beginPath(); g.ellipse(cas.left + cas.w * 0.5, cas.bottomY - cas.h * 0.03, cas.w * 0.44, cas.h * 0.085, 0, 0, 6.2832); g.fill();
+      // v3.10.6: 좌우 반전(scale(-1,1)) — 성문이 길 오는 쪽(왼쪽)을 정면으로
+      g.save(); g.translate(casShake, 0);
+      g.translate(cas.left + cas.w, cas.top); g.scale(-1, 1);
+      g.drawImage(cimg, 0, 0, cas.w, cas.h);
+      g.restore();
+      if (hitK > 0) {
+        const tint = dfCastleTint(stage, cimg);
+        if (tint) { g.save(); g.globalAlpha = hitK * 0.30; g.translate(casShake, 0); g.translate(cas.left + cas.w, cas.top); g.scale(-1, 1); g.drawImage(tint, 0, 0, cas.w, cas.h); g.restore(); }
+      }
+      // 성 위험(20% 이하) — 성탑 화염 일렁임 발광 (반전 후 중앙 탑 위치)
+      if (ratio <= 0.2 && !(sim && sim.castleDown)) {
+        const fl = 0.55 + 0.45 * Math.sin(now / 130);
+        const fx = cas.left + cas.w * 0.46, fy = cas.top + cas.h * 0.17;
+        g.save(); g.globalCompositeOperation = 'lighter';
+        const fg2 = g.createRadialGradient(fx, fy, 0, fx, fy, cell * 0.72);
+        fg2.addColorStop(0, 'rgba(255,176,64,' + (0.34 * fl).toFixed(2) + ')'); fg2.addColorStop(1, 'rgba(255,120,30,0)');
+        g.fillStyle = fg2; g.beginPath(); g.arc(fx, fy, cell * 0.72, 0, 6.2832); g.fill();
+        g.restore();
+      }
+    }
+  }
+
   // 1) 얼음 마법사 냉기 오라 (타워 아래)
-  (scene.towers || []).forEach(function (t) {
+  const towers = scene.towers || [];
+  towers.forEach(function (t) {
     if (t.type !== 'ice') return;
     const p = dfTowerPower(t);
     const cx = px(t.x), cy = py(t.y);
@@ -1155,55 +1248,156 @@ function dfRenderScene(canvas, holder, scene) {
     g.strokeStyle = 'rgba(140,215,255,0.35)'; g.lineWidth = Math.max(1, cell * 0.03); g.stroke();
   });
 
-  // 2) 타워
-  (scene.towers || []).forEach(function (t) {
+  // 2) 그림자 레이어 — 타워·몬스터 발밑 그림자를 먼저 한 번에 (v3.10.6 그리기 순서: 배경 → 그림자 → 타워·몬스터(Y좌표 순) → 이펙트)
+  towers.forEach(function (t) {
+    const cx = px(t.x), cy = py(t.y);
+    const pop = t.at ? dfEaseOutBack(clamp((now - t.at) / 380, 0, 1)) : 1;
+    g.fillStyle = 'rgba(28,40,18,0.30)';
+    g.beginPath(); g.ellipse(cx, cy + cell * 0.325, cell * 0.32 * pop, cell * 0.10 * pop, 0, 0, 6.2832); g.fill();
+  });
+  if (sim) {
+    for (let i = 0; i < sim.monsters.length; i++) {
+      const m = sim.monsters[i];
+      if (m.state !== 'live') continue;
+      const cx = px(m.x), cy = py(m.y);
+      g.fillStyle = 'rgba(28,40,18,0.32)';
+      g.beginPath(); g.ellipse(cx, cy + cell * 0.26 * Math.min(2, m.draw * 0.55), cell * 0.26 * (m.draw * 0.8), cell * 0.09 * (m.draw * 0.8), 0, 0, 6.2832); g.fill();
+    }
+  }
+
+  // 3) 타워 + 몬스터 본체 — Y좌표 순 (아래쪽에 있는 것이 앞에 그려져 서로 가리지 않음)
+  const dfDrawTower = function (t) {
     const cx = px(t.x), cy = py(t.y);
     const pop = t.at ? dfEaseOutBack(clamp((now - t.at) / 380, 0, 1)) : 1;
     const idle = 1 + Math.sin(now / 420 + t.tile * 0.7) * 0.028;
-    const sz = cell * 1.14 * Math.max(0.2, pop) * idle;
+    const sz = cell * 1.14 * Math.max(0.2, pop) * idle;   // v3.10.6: 1.30 → 1.14 (타일 안쪽 정렬)
+    const footY = cy + cell * 0.36;                       // 받침대를 자기 타일 안쪽으로 살짝 올림 (아래 줄 길을 가리지 않게)
     const stunned = !!(sim && t.stunUntil && t.stunUntil > sim.time);
     if (t.lvl >= 3) {
-      const rg = g.createRadialGradient(cx, cy, 0, cx, cy, cell * 0.66);
-      rg.addColorStop(0, 'rgba(255,224,130,0.5)'); rg.addColorStop(1, 'rgba(255,224,130,0)');
-      g.fillStyle = rg; g.beginPath(); g.arc(cx, cy, cell * 0.66, 0, 6.2832); g.fill();
+      const rg = g.createRadialGradient(cx, cy, 0, cx, cy, cell * 0.60);
+      rg.addColorStop(0, 'rgba(255,224,130,0.46)'); rg.addColorStop(1, 'rgba(255,224,130,0)');
+      g.fillStyle = rg; g.beginPath(); g.arc(cx, cy, cell * 0.60, 0, 6.2832); g.fill();
     } else if (t.lvl === 2) {
-      g.fillStyle = 'rgba(190,170,255,0.22)'; g.beginPath(); g.arc(cx, cy, cell * 0.52, 0, 6.2832); g.fill();
+      g.fillStyle = 'rgba(190,170,255,0.20)'; g.beginPath(); g.arc(cx, cy, cell * 0.48, 0, 6.2832); g.fill();
     }
-    // 타일 바닥 그림자
-    g.fillStyle = 'rgba(30,50,20,0.28)';
-    g.beginPath(); g.ellipse(cx, cy + cell * 0.32, cell * 0.32 * pop, cell * 0.12 * pop, 0, 0, 6.2832); g.fill();
     const img = dfSpriteFor(t.type);
     if (img) {
       if (stunned) g.globalAlpha = 0.55;
-      g.drawImage(img, cx - sz / 2, cy - sz / 2 - cell * 0.08, sz, sz);
+      g.drawImage(img, cx - sz / 2, footY - sz, sz, sz);
       g.globalAlpha = 1;
     }
+    // v3.10.6: 얼음 마법사 — 시전 순간 마법진 발광 + 별가루 회전
+    if (t.type === 'ice' && sim && sim.effects) {
+      let castK = 0;
+      for (let ei = 0; ei < sim.effects.length; ei++) {
+        const ef = sim.effects[ei];
+        if (ef.type === 'ring' && Math.abs(ef.x - t.x) < 0.01 && Math.abs(ef.y - t.y) < 0.01) {
+          const kk = (sim.time - ef.born) / (ef.life || 0.45);
+          if (kk >= 0 && kk <= 1) castK = Math.max(castK, 1 - kk);
+        }
+      }
+      if (castK > 0) {
+        const bx = cx, by = cy + cell * 0.30;
+        g.save(); g.globalCompositeOperation = 'lighter';
+        const cg = g.createRadialGradient(bx, by, 0, bx, by, cell * 0.60);
+        cg.addColorStop(0, 'rgba(170,236,255,' + (0.55 * castK).toFixed(2) + ')'); cg.addColorStop(1, 'rgba(120,200,255,0)');
+        g.fillStyle = cg; g.beginPath(); g.ellipse(bx, by, cell * 0.60, cell * 0.36, 0, 0, 6.2832); g.fill();
+        const rot = now / 150;
+        for (let p = 0; p < 3; p++) {
+          const ang = rot + p * 2.0944;
+          dfDrawStar(g, bx + Math.cos(ang) * cell * 0.44, by + Math.sin(ang) * cell * 0.22 - cell * 0.32, cell * 0.085, cell * 0.038, 'rgba(220,250,255,' + (0.9 * castK).toFixed(2) + ')', null);
+        }
+        g.restore();
+      }
+    }
     // 레벨 별 핍 (1~3)
-    for (let k = 0; k < t.lvl; k++) {
-      const sx = cx + (k - (t.lvl - 1) / 2) * cell * 0.17, sy = cy + cell * 0.4;
-      dfDrawStar(g, sx, sy, cell * 0.07, cell * 0.032, '#ffe27a', 'rgba(120,70,10,0.8)');
+    if (t.lvl > 0) {
+      for (let k = 0; k < t.lvl; k++) {
+        const sx = cx + (k - (t.lvl - 1) / 2) * cell * 0.16, sy = cy + cell * 0.385;
+        dfDrawStar(g, sx, sy, cell * 0.058, cell * 0.027, '#ffe27a', 'rgba(120,70,10,0.8)');
+      }
     }
     if (stunned) {
       const label = '🔥 기절!';
       g.font = '900 ' + Math.round(cell * 0.3) + 'px system-ui, sans-serif';
       const tw2 = g.measureText(label).width + cell * 0.24, bh = cell * 0.42;
-      dfRoundRect(g, cx - tw2 / 2, cy - cell * 0.95, tw2, bh, bh / 2);
+      dfRoundRect(g, cx - tw2 / 2, cy - cell * 0.86, tw2, bh, bh / 2);
       g.fillStyle = 'rgba(200,40,20,0.92)'; g.fill();
       g.strokeStyle = '#fff'; g.lineWidth = Math.max(1.5, cell * 0.04); g.stroke();
       g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillText(label, cx, cy - cell * 0.74);
+      g.fillText(label, cx, cy - cell * 0.65);
     }
-  });
+  };
+  const dfDrawMonster = function (m) {
+    const cx = px(m.x), cy = py(m.y);
+    const bob = Math.sin(simT * 7 + m.id * 1.3) * cell * 0.03;
+    const sc = (1 + m.recoil * 0.16) * (1 - m.flash * 0.3);
+    const sz = cell * m.draw * sc;
+    const drawY = cy + bob - (m.boss ? cell * 0.12 : 0) - (m.mini ? cell * 0.06 : 0);
+    const img = dfSpriteFor(DF_MOB_SPRITE[m.kind] || 'slime');
+    if (img) g.drawImage(img, cx - sz / 2, drawY - sz / 2, sz, sz);
+    // 둔화 표시 (얼음 링)
+    if (m.slow > 0) {
+      g.strokeStyle = 'rgba(150,220,255,' + (0.55 + 0.25 * Math.sin(simT * 9 + m.id)).toFixed(2) + ')';
+      g.lineWidth = Math.max(1.5, cell * 0.05);
+      g.beginPath(); g.ellipse(cx, cy + cell * 0.2, sz * 0.34, sz * 0.14, 0, 0, 6.2832); g.stroke();
+    }
+    // 오크 대장 폭주 — 붉은 오라
+    if (m.enraged) {
+      const rg2 = g.createRadialGradient(cx, drawY, 0, cx, drawY, sz * 0.6);
+      rg2.addColorStop(0, 'rgba(255,60,30,' + (0.32 + 0.16 * Math.sin(simT * 16)).toFixed(2) + ')'); rg2.addColorStop(1, 'rgba(255,60,30,0)');
+      g.fillStyle = rg2; g.beginPath(); g.arc(cx, drawY, sz * 0.6, 0, 6.2832); g.fill();
+      g.font = '900 ' + Math.round(cell * 0.3) + 'px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillStyle = '#ff3b1f'; g.strokeStyle = '#fff'; g.lineWidth = Math.max(2, cell * 0.05);
+      g.strokeText('폭주!', cx, drawY - sz * 0.56); g.fillText('폭주!', cx, drawY - sz * 0.56);
+    }
+    // 피격 플래시
+    if (m.flash > 0) {
+      const a = Math.min(0.6, m.flash * 3.2);
+      const rg = g.createRadialGradient(cx, drawY, 0, cx, drawY, sz * 0.62);
+      rg.addColorStop(0, 'rgba(255,255,255,' + a.toFixed(2) + ')'); rg.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = rg; g.beginPath(); g.arc(cx, drawY, sz * 0.62, 0, 6.2832); g.fill();
+    }
+    // 체력 바 (보스 상시 · 아픈 몬스터만)
+    if (m.boss || m.hp < m.maxHp) {
+      const bw = Math.max(cell * 0.56, sz * 0.62), bh = m.boss ? Math.max(6, cell * 0.085) : Math.max(3, cell * 0.05);
+      const bx = cx - bw / 2;
+      let by = drawY - sz * 0.55 - bh - cell * 0.06;
+      if (by < cell * 0.42) by = cell * 0.42; // 큰 보스가 맨 위 칸에 있어도 체력 바·이름이 캔버스 밖으로 잘리지 않게
+      g.fillStyle = 'rgba(20,15,10,0.78)';
+      dfRoundRect(g, bx - 1.5, by - 1.5, bw + 3, bh + 3, bh); g.fill();
+      const ratio = clamp(m.hp / m.maxHp, 0, 1);
+      g.fillStyle = ratio > 0.5 ? '#4ee07a' : (ratio > 0.25 ? '#ffd166' : '#ff5a6e');
+      dfRoundRect(g, bx, by, Math.max(2, bw * ratio), bh, bh * 0.5); g.fill();
+      if (m.boss) {
+        g.font = '900 ' + Math.round(cell * 0.26) + 'px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'bottom';
+        g.lineWidth = Math.max(2.5, cell * 0.07); g.strokeStyle = 'rgba(30,20,10,0.9)'; g.fillStyle = '#fff7d6';
+        const ny = Math.max(cell * 0.3, by - cell * 0.04);
+        g.strokeText(m.name, cx, ny); g.fillText(m.name, cx, ny);
+      }
+    }
+  };
+  const drawables = [];
+  towers.forEach(function (t) { drawables.push({ y: t.y, k: 0, t: t }); });
+  if (sim) {
+    for (let i = 0; i < sim.monsters.length; i++) {
+      const m = sim.monsters[i];
+      if (m.state !== 'live') continue;
+      drawables.push({ y: m.y, k: 1, m: m });
+    }
+  }
+  drawables.sort(function (a, b) { return (a.y - b.y) || (a.k - b.k); });
+  drawables.forEach(function (d) { if (d.k === 0) dfDrawTower(d.t); else dfDrawMonster(d.m); });
 
-  // 2-b) v3.10.5: 강화 가능한 내 타워 위 ⬆ 초록 화살표 배지 (코인 충분 · Lv.3 미만) — 부드럽게 통통 튀기
+  // 3-b) v3.10.5: 강화 가능한 내 타워 위 ⬆ 초록 화살표 배지 (코인 충분 · Lv.3 미만) — 부드럽게 통통 튀기
   const upTiles = scene.upTiles || null;
   if (upTiles) {
-    (scene.towers || []).forEach(function (t) {
+    towers.forEach(function (t) {
       if (!upTiles[t.tile]) return;
       const cx = px(t.x), cy = py(t.y);
       const bounce = Math.abs(Math.sin(now / 260 + t.tile * 0.9));
       const r = cell * 0.21;
-      const bx = cx, by = cy - cell * 0.52 - bounce * cell * 0.16;
+      const bx = cx, by = cy - cell * 0.46 - bounce * cell * 0.14;
       const glow = g.createRadialGradient(bx, by, 0, bx, by, r * 1.9);
       glow.addColorStop(0, 'rgba(80,255,120,' + (0.42 + bounce * 0.22).toFixed(2) + ')'); glow.addColorStop(1, 'rgba(80,255,120,0)');
       g.fillStyle = glow; g.beginPath(); g.arc(bx, by, r * 1.9, 0, 6.2832); g.fill();
@@ -1224,62 +1418,8 @@ function dfRenderScene(canvas, holder, scene) {
     });
   }
 
-  // 3) 몬스터 · 이펙트 · 데미지 숫자
+  // 4) 이펙트 · 데미지 숫자
   if (sim) {
-    for (let i = 0; i < sim.monsters.length; i++) {
-      const m = sim.monsters[i];
-      if (m.state !== 'live') continue;
-      const cx = px(m.x), cy = py(m.y);
-      const bob = Math.sin(simT * 7 + m.id * 1.3) * cell * 0.03;
-      const sc = (1 + m.recoil * 0.16) * (1 - m.flash * 0.3);
-      const sz = cell * m.draw * sc;
-      const drawY = cy + bob - (m.boss ? cell * 0.12 : 0) - (m.mini ? cell * 0.06 : 0);
-      // 그림자
-      g.fillStyle = 'rgba(25,45,15,0.32)';
-      g.beginPath(); g.ellipse(cx, cy + cell * 0.26 * Math.min(2, m.draw * 0.55), cell * 0.26 * (m.draw * 0.8), cell * 0.09 * (m.draw * 0.8), 0, 0, 6.2832); g.fill();
-      const img = dfSpriteFor(DF_MOB_SPRITE[m.kind] || 'slime');
-      if (img) g.drawImage(img, cx - sz / 2, drawY - sz / 2, sz, sz);
-      // 둔화 표시 (얼음 링)
-      if (m.slow > 0) {
-        g.strokeStyle = 'rgba(150,220,255,' + (0.55 + 0.25 * Math.sin(simT * 9 + m.id)).toFixed(2) + ')';
-        g.lineWidth = Math.max(1.5, cell * 0.05);
-        g.beginPath(); g.ellipse(cx, cy + cell * 0.2, sz * 0.34, sz * 0.14, 0, 0, 6.2832); g.stroke();
-      }
-      // 오크 대장 폭주 — 붉은 오라
-      if (m.enraged) {
-        const rg2 = g.createRadialGradient(cx, drawY, 0, cx, drawY, sz * 0.6);
-        rg2.addColorStop(0, 'rgba(255,60,30,' + (0.32 + 0.16 * Math.sin(simT * 16)).toFixed(2) + ')'); rg2.addColorStop(1, 'rgba(255,60,30,0)');
-        g.fillStyle = rg2; g.beginPath(); g.arc(cx, drawY, sz * 0.6, 0, 6.2832); g.fill();
-        g.font = '900 ' + Math.round(cell * 0.3) + 'px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-        g.fillStyle = '#ff3b1f'; g.strokeStyle = '#fff'; g.lineWidth = Math.max(2, cell * 0.05);
-        g.strokeText('폭주!', cx, drawY - sz * 0.56); g.fillText('폭주!', cx, drawY - sz * 0.56);
-      }
-      // 피격 플래시
-      if (m.flash > 0) {
-        const a = Math.min(0.6, m.flash * 3.2);
-        const rg = g.createRadialGradient(cx, drawY, 0, cx, drawY, sz * 0.62);
-        rg.addColorStop(0, 'rgba(255,255,255,' + a.toFixed(2) + ')'); rg.addColorStop(1, 'rgba(255,255,255,0)');
-        g.fillStyle = rg; g.beginPath(); g.arc(cx, drawY, sz * 0.62, 0, 6.2832); g.fill();
-      }
-      // 체력 바 (보스 상시 · 아픈 몬스터만)
-      if (m.boss || m.hp < m.maxHp) {
-        const bw = Math.max(cell * 0.56, sz * 0.62), bh = m.boss ? Math.max(6, cell * 0.085) : Math.max(3, cell * 0.05);
-        const bx = cx - bw / 2;
-        let by = drawY - sz * 0.55 - bh - cell * 0.06;
-        if (by < cell * 0.42) by = cell * 0.42; // 큰 보스가 맨 위 칸에 있어도 체력 바·이름이 캔버스 밖으로 잘리지 않게
-        g.fillStyle = 'rgba(20,15,10,0.78)';
-        dfRoundRect(g, bx - 1.5, by - 1.5, bw + 3, bh + 3, bh); g.fill();
-        const ratio = clamp(m.hp / m.maxHp, 0, 1);
-        g.fillStyle = ratio > 0.5 ? '#4ee07a' : (ratio > 0.25 ? '#ffd166' : '#ff5a6e');
-        dfRoundRect(g, bx, by, Math.max(2, bw * ratio), bh, bh * 0.5); g.fill();
-        if (m.boss) {
-          g.font = '900 ' + Math.round(cell * 0.26) + 'px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'bottom';
-          g.lineWidth = Math.max(2.5, cell * 0.07); g.strokeStyle = 'rgba(30,20,10,0.9)'; g.fillStyle = '#fff7d6';
-          const ny = Math.max(cell * 0.3, by - cell * 0.04);
-          g.strokeText(m.name, cx, ny); g.fillText(m.name, cx, ny);
-        }
-      }
-    }
     // 4) 이펙트 (v3.10.4: 1.6~2배 확대 + 밝은 글로우)
     const fx = sim.effects || [];
     for (let i = 0; i < fx.length; i++) {
@@ -1408,12 +1548,17 @@ function dfRenderScene(canvas, holder, scene) {
     const ratio = clamp(hp / Math.max(1, maxHp), 0, 1);
     const hitAge = sim ? (sim.time - (sim.castleHitAt != null ? sim.castleHitAt : -9)) : 9;
     const shake = hitAge >= 0 && hitAge < 0.4 ? Math.sin(hitAge * 60) * cell * 0.07 * (1 - hitAge / 0.4) : 0;
-    const bw = cell * 1.66, bh = Math.max(8, cell * 0.16);
-    const bx = ca.x - bw / 2, by = ca.y + cell * 0.62;
+    const bw = cell * 1.90, bh = Math.max(8, cell * 0.17);
+    // v3.10.6: 거대 성의 '보이는 부분' 가운데에 HP 바를 맞춤 (캔버스 오른쪽 밖으로 잘리지 않게)
+    const visL = Math.max(2, ca.left), visR = Math.min(L.W - 2, ca.left + ca.w);
+    const barCx = clamp((visL + visR) / 2, bw / 2 + 4, L.W - bw / 2 - 4);
+    const bx = barCx - bw / 2, by = ca.bottomY + cell * 0.08;
     if (hitAge >= 0 && hitAge < 0.4) {
-      const fg = g.createRadialGradient(ca.x, ca.y - cell * 0.5, 0, ca.x, ca.y - cell * 0.5, cell * 1.4);
-      fg.addColorStop(0, 'rgba(255,90,40,' + ((1 - hitAge / 0.4) * 0.5).toFixed(2) + ')'); fg.addColorStop(1, 'rgba(255,90,40,0)');
-      g.fillStyle = fg; g.beginPath(); g.arc(ca.x, ca.y - cell * 0.5, cell * 1.4, 0, 6.2832); g.fill();
+      const fg = g.createRadialGradient(barCx, ca.top + ca.h * 0.45, 0, barCx, ca.top + ca.h * 0.45, cell * 1.5);
+      fg.addColorStop(0, 'rgba(255,90,40,' + ((1 - hitAge / 0.4) * 0.36).toFixed(2) + ')'); fg.addColorStop(1, 'rgba(255,90,40,0)');
+      g.save(); g.globalCompositeOperation = 'lighter';
+      g.fillStyle = fg; g.beginPath(); g.arc(barCx, ca.top + ca.h * 0.45, cell * 1.5, 0, 6.2832); g.fill();
+      g.restore();
     }
     g.save(); g.translate(shake, 0);
     dfRoundRect(g, bx - 2.5, by - 2.5, bw + 5, bh + 5, bh);
@@ -1426,8 +1571,8 @@ function dfRenderScene(canvas, holder, scene) {
     g.font = '900 ' + Math.round(Math.max(10, cell * 0.27)) + 'px "Jua", system-ui, sans-serif';
     g.textAlign = 'center'; g.textBaseline = 'middle';
     g.lineWidth = Math.max(2.5, cell * 0.07); g.strokeStyle = 'rgba(30,25,10,0.9)'; g.fillStyle = '#fff';
-    g.strokeText('HP ' + hp + '/' + maxHp, ca.x, by + bh / 2 + 0.5);
-    g.fillText('HP ' + hp + '/' + maxHp, ca.x, by + bh / 2 + 0.5);
+    g.strokeText('HP ' + hp + '/' + maxHp, barCx, by + bh / 2 + 0.5);
+    g.fillText('HP ' + hp + '/' + maxHp, barCx, by + bh / 2 + 0.5);
     g.restore();
   }
 }
@@ -1587,7 +1732,7 @@ function defenseBoardHTML(room) {
   }).join('');
   return '<div class="df-board" id="df-board" data-df-min="' + mins + '" data-df-map="' + mi + '">' +
     '<div class="df-topbar">' +
-      '<span class="df-brand"><span aria-hidden="true">🏰</span><b>별빛 판타지 디펜스</b><span class="df-tag">' + mins + '분 · ' + tl.totalWaves + '웨이브 · ' + esc(mapDef.name) + ' · v3.10.5</span></span>' +
+      '<span class="df-brand"><span aria-hidden="true">🏰</span><b>별빛 판타지 디펜스</b><span class="df-tag">' + mins + '분 · ' + tl.totalWaves + '웨이브 · ' + esc(mapDef.name) + ' · v3.10.6</span></span>' +
       '<span class="df-chip phase" id="df-phase-chip" data-df-phase>1차 준비</span>' +
       '<span class="df-chip clock">⏱ <b data-df-timer>00:00</b></span>' +
       '<span class="df-chip wave">🌊 <b data-df-wave>0</b>/' + tl.totalWaves + '</span>' +
@@ -1935,7 +2080,10 @@ function defenseTeacherFrame() {
   }
   const mi = defenseMapIndex(room);
   const towers = df.sim ? df.sim.towers : defenseTowersOf(room, mi).map(function (t) { const c = dfTileCenter(t.tile); t.x = c.x; t.y = c.y; return t; });
-  dfRenderScene(df.canvas, df.holder, { now: now, towers: towers, sim: df.sim, map: mi });
+  const metaNow = room.meta || {};
+  const metaHp = Number(metaNow.defenseCastleHp);
+  const prepHp = (metaNow.defenseCastleHp !== undefined && metaNow.defenseCastleHp !== null && metaNow.defenseCastleHp !== '' && isFinite(metaHp)) ? metaHp : DF_CASTLE_HP;
+  dfRenderScene(df.canvas, df.holder, { now: now, towers: towers, sim: df.sim, map: mi, castleHp: prepHp });
   df.raf = requestAnimationFrame(defenseTeacherFrame);
 }
 

@@ -16,46 +16,82 @@ function answerFlash(ok, detail) {
 document.addEventListener('click', function (e) {
   if (e.target.closest('#btn-rc-end') && window.confirm('게임을 끝내고 결과를 볼까요?')) finishChaseGame();
 });
+/* v3.10.6: 교사 뒤로가기 방어 강화 — #room 해시 병행(모바일 크롬·네이버앱 History Manipulation Intervention 완화) +
+            뒤로가기 확인은 window.confirm() 대신 앱 내부 confirmDialog 모달 사용 */
 (function () {
   const stack = [];
-  let armed = false, backing = false;
+  let armed = false, backing = false, asking = false, leaving = false;
   const show = window.showScreen;
+  const ROOM_HASH = '#room';
   const live = function () {
     if (currentScreen === 'solo') return true;
     if (currentScreen === 'student') return S.phase === 'in';
     return currentScreen === 'teacher' && !!(T.room && T.room.meta && T.room.meta.state !== 'podium');
   };
-  const arm = function () { if (!armed) { try { history.pushState({ qk: 1 }, ''); } catch (e) {} armed = true; } };
+  const roomURL = function (on) { return location.pathname + location.search + (on ? ROOM_HASH : ''); };
+  const hasRoomHash = function () { return location.hash === ROOM_HASH; };
+  const arm = function () {
+    if (armed) return;
+    try { history.pushState({ qk: 1, room: live() ? 1 : 0 }, '', roomURL(live())); } catch (e) {}
+    armed = true;
+  };
   const armIfLive = function () { if (live() && !armed) arm(); };
+  const clearHash = function () {
+    // 수업이 끝났을 때 #room 표시만 정리 (히스토리 칸은 늘리지 않음)
+    if (!live() && hasRoomHash()) { try { history.replaceState({ qk: 1 }, '', roomURL(false)); } catch (e) {} }
+  };
   window.showScreen = function (name) {
     if (!backing && currentScreen && name !== currentScreen) stack.push(currentScreen);
     show(name);
     armIfLive();
+    clearHash();
   };
   // v3.10.4: 첫 pointerdown 만 기다리지 않고, 방이 열려 있으면 즉시 방어막 장착 (클릭 전 뒤로가기로 네이버에 튕기던 버그 수정)
   document.addEventListener('pointerdown', arm, true);
-  setInterval(armIfLive, 150);
+  setInterval(function () { armIfLive(); clearHash(); }, 150);
+
+  // v3.10.6: 진행 중 수업에서 뒤로가기 → 앱 내부 confirmDialog 모달로 확인
+  const leaveLive = function () {
+    leaving = true;   // beforeunload 경고를 다시 띄우지 않고 바로 나감
+    try { location.replace(roomURL(false)); } catch (e) { location.assign(roomURL(false)); }
+  };
+  const guardBack = function () {
+    if (!live()) return false;
+    if (asking) return true;
+    asking = true;
+    const ask = (typeof confirmDialog === 'function')
+      ? confirmDialog({ title: '진행 중인 수업(게임)을 나갈까요?', message: '지금 나가면 진행 중인 방에서 나오게 돼요. 계속 나갈까요?', okText: '나가기', cancelText: '계속하기' })
+      : Promise.resolve(window.confirm('진행 중인 수업(게임)을 나갈까요?'));
+    Promise.resolve(ask).then(function (ok) {
+      asking = false;
+      if (ok) { leaveLive(); return; }
+      // 계속하기 — #room 해시 방어막을 다시 장착
+      armed = false;
+      arm();
+    });
+    return true;
+  };
   window.addEventListener('popstate', function () {
+    if (live() && (armed || hasRoomHash())) { armed = false; guardBack(); return; }
     if (!armed) return;
     armed = false;
-    if (live()) {
-      if (window.confirm('진행 중인 수업(게임)을 나갈까요?')) location.assign(location.pathname);
-      else arm();
-      return;
-    }
     const prev = stack.pop();
     if (!prev) { history.back(); return; }
     backing = true; window.showScreen(prev); backing = false;
     arm();
   });
+  // 일부 인앱 브라우저는 해시 변화만 hashchange 로 알려 줌 — #room 이 사라지면 함께 방어
+  window.addEventListener('hashchange', function () {
+    if (live() && !hasRoomHash() && !armed) guardBack();
+  });
   // v3.10.4: 새로고침(F5) · 탭 닫기 경고
   window.addEventListener('beforeunload', function (e) {
-    if (!live()) return undefined;
+    if (!live() || leaving) return undefined;
     e.preventDefault();
     e.returnValue = '수업이 진행 중이에요. 정말 나갈까요?';
     return e.returnValue;
   });
-  window.QKBackGuard = { isLive: live, isArmed: function () { return armed; }, armIfLive: armIfLive };
+  window.QKBackGuard = { isLive: live, isArmed: function () { return armed; }, armIfLive: armIfLive, hasRoomHash: hasRoomHash };
 })();
 
 /* v3.10.4: 진행 중인 교사 방 복구 — localStorage 에 PIN 임시 저장(4시간) → 홈 상단 「이어서 하기」 버튼 */
