@@ -3839,6 +3839,9 @@ body.df-board-on { background: radial-gradient(1200px 700px at 25% 0%, #2e4f7a 0
 .df-panel .df-pick { padding: 4px 2px 5px; border-radius: 13px; }
 .df-panel .df-pick img { width: 42px; height: 42px; }
 .df-panel-up { display: flex; flex-direction: column; gap: 5px; padding: 6px; border-radius: 14px; background: rgba(12,22,46,.55); border: 1.5px solid rgba(150,190,255,.28); }
+/* v3.10.5: 선택한 내 타워를 지금 강화할 수 있을 때 우측 ⬆ 강화 버튼 강조 */
+.df-panel-up.can-up { border-color: rgba(125,242,154,.9); background: linear-gradient(180deg, rgba(30,84,48,.72), rgba(12,34,26,.72)); box-shadow: 0 0 14px rgba(80,230,110,.5); animation: dfCanUpPulse .8s ease-in-out infinite alternate; }
+@keyframes dfCanUpPulse { from { box-shadow: 0 0 6px rgba(80,230,110,.3); } to { box-shadow: 0 0 18px rgba(80,230,110,.75); } }
 .df-panel-up-empty small { display: block; text-align: center; font-size: 10.5px; font-weight: 700; color: #9fb4dd; }
 .df-panel-sel { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .df-panel-sel img { width: 38px; height: 38px; object-fit: contain; flex: 0 0 auto; filter: drop-shadow(0 2px 3px rgba(0,0,0,.4)); }

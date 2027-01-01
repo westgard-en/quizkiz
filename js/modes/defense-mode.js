@@ -1,7 +1,9 @@
 'use strict';
 /* ═══════════════════════════════════════════════════════════════════
-   Quizkiz (퀴즈키즈) · js/modes/defense-mode.js  (v3.10.4)
+   Quizkiz (퀴즈키즈) · js/modes/defense-mode.js  (v3.10.5)
    🏰 별빛 판타지 디펜스 — 정답 → 🪙 코인 → 타워 설치 → 웨이브 방어!
+   v3.10.5: 계단식 황금 밸런스(강화비 통일 Lv.2×1.0 · Lv.3×1.5 · 사거리 축소) · 최종 보스 레이드화(HP ×2.5) ·
+   맵 ②·③ 여백 균형 재배치(각 38칸) · 강화 가능 타워 ⬆ 초록 화살표 · 동적 난이도(DDA — 최대 침투 거리 기준)
    v3.10.4: 카툰 판타지 전체 리뉴얼 — 15×9 초원/숲/성곽 맵 3종(각 38칸 길 · 97칸 설치) ·
    궁수·얼음 마법사·대포·번개 마법사 탑 + 구울·고블린·오크 전사·돌 골렘·대왕 돌 골렘·오크 대장·붉은 드래곤 ·
    성 HP · 강화 B안 · 인원수 타워 상한(3~12) · 웨이브 중 실시간 설치/강화 · 좌우 분할 · 20초 경고 · 효과음 · 데미지 숫자
@@ -57,27 +59,28 @@ const DF_SPRITE_FILES = {
 const DF_MOB_SPRITE = { slime: 'slime', donut: 'donut', cupcake: 'cupcake', pebble: 'pebble', miniboss: 'miniboss', golem: 'bossGolem', orc: 'bossOrc', dragon: 'bossDragon' };
 
 /* ── 타워 4종 (판타지 · 내부 ID 유지) ──
-   가격: [Lv.1 설치, Lv.2 강화, Lv.3 강화] · v3.10.4 강화 보상형 B안:
-   레벨이 오를수록 코인당 DPS 가 미세하게 상승 (궁수 0.311 → 0.331 → 0.357 / 4종 모두 Lv.2 가 Lv.1 보다 이득) */
+   가격: [Lv.1 설치, Lv.2 강화, Lv.3 강화] · v3.10.5 계단식 황금 밸런스(7.5/7.8/8.1/8.4):
+   강화비 통일(Lv.2 = 설치가 ×1.0 · Lv.3 = 설치가 ×1.5) · 사거리 축소(전맵 3줄 동시 저격 해소) ·
+   레벨이 오를수록 코인당 DPS 상승 (궁수 0.240 → 0.244 → 0.245 등 4종 모두 Lv.3 이 가장 효율적) */
 const DF_TOWERS = {
   heart: {
     id: 'heart', name: '궁수 탑', short: '궁수', emoji: '🏹', kind: 'single', sprite: 'heart',
-    cost: [100, 120, 200], dmg: [14, 24, 45], cd: [0.45, 0.33, 0.30], range: [3.2, 3.5, 3.8],
+    cost: [100, 100, 150], dmg: [12, 22, 36], cd: [0.50, 0.45, 0.42], range: [2.2, 2.4, 2.6],
     desc: '빠른 화살 연사 · 앞선 적 1명 집중 공격',
   },
   ice: {
     id: 'ice', name: '얼음 마법사 탑', short: '얼음 마법사', emoji: '❄️', kind: 'ice', sprite: 'ice',
-    cost: [150, 150, 240], dmg: [9, 18, 36], cd: [1.0, 0.9, 0.8], range: [2.2, 2.5, 2.8], slow: [0.35, 0.42, 0.50],
+    cost: [150, 150, 225], dmg: [14, 27, 51], cd: [1.0, 0.9, 0.8], range: [2.4, 2.6, 2.8], slow: [0.40, 0.48, 0.55],
     desc: '냉기 둔화 + 얼음 파동 (점수도 쏠쏠!)',
   },
   popcorn: {
     id: 'popcorn', name: '대포 탑', short: '대포', emoji: '💥', kind: 'splash', sprite: 'popcorn',
-    cost: [200, 180, 280], dmg: [24, 52, 112], cd: [1.25, 1.15, 1.0], range: [3.0, 3.3, 3.6], splash: [1.5, 1.65, 1.8],
+    cost: [200, 200, 300], dmg: [30, 64, 126], cd: [1.20, 1.10, 1.00], range: [2.4, 2.6, 2.8], splash: [1.5, 1.65, 1.8],
     desc: '광역 폭발 · 몰려올 때 최고',
   },
   star: {
     id: 'star', name: '번개 마법사 탑', short: '번개 마법사', emoji: '⚡', kind: 'chain', sprite: 'star',
-    cost: [350, 260, 380], dmg: [32, 70, 150], cd: [0.9, 0.82, 0.72], range: [3.4, 3.7, 4.0], targets: [2, 3, 4], chain: [2.2, 2.4, 2.6],
+    cost: [300, 300, 450], dmg: [32, 66, 120], cd: [0.94, 0.85, 0.73], range: [2.8, 3.0, 3.2], targets: [2, 3, 4], chain: [2.2, 2.4, 2.6],
     desc: '연쇄 번개 · 2 → 3 → 4명',
   },
 };
@@ -96,16 +99,17 @@ function dfTowerDpsPerCoin(type, lvl) {
 }
 
 /* ── 몬스터 (카툰 판타지 — 구울 · 고블린 · 오크 전사 · 돌 골렘 · 보스 3종) ──
-   v3.10.4 밸런스: 인원 스케일 최소 0.5 → 1인용(보통) 구울 HP 65 (Lv.1 궁수 14뎀 기준 5방) · 속도 약 2배 */
+   v3.10.5: 최종 보스 레이드화 — HP ×2.5 상향 (돌 골렘 3200 · 대왕 돌 골렘 13000 · 오크 대장 11500 · 붉은 드래곤 12500)
+   → 혼자서는 못 잡아도 되는 압도적 포스! (여러 명이 힘을 합쳐야 잡아요) */
 const DF_MOBS = {
   slime:    { name: '구울', hp: 130, speed: 2.15, r: 0.30, draw: 0.95, sprite: 'slime', castle: 1 },
   donut:    { name: '고블린', hp: 190, speed: 3.50, r: 0.28, draw: 0.92, sprite: 'donut', castle: 1 },
   cupcake:  { name: '오크 전사', hp: 430, speed: 1.20, r: 0.36, draw: 1.12, sprite: 'cupcake', castle: 2 },
   pebble:   { name: '작은 돌멩이', hp: 130, speed: 2.60, r: 0.24, draw: 0.78, sprite: 'pebble', castle: 1 },
-  miniboss: { name: '돌 골렘', hp: 1700, speed: 0.95, r: 0.56, draw: 2.30, sprite: 'miniboss', boss: true, mini: true, castle: 5 },
-  golem:    { name: '대왕 돌 골렘', hp: 5200, speed: 0.78, r: 0.72, draw: 3.00, sprite: 'bossGolem', boss: true, castle: 12 },
-  orc:      { name: '오크 대장', hp: 4600, speed: 0.86, r: 0.70, draw: 3.00, sprite: 'bossOrc', boss: true, castle: 12 },
-  dragon:   { name: '붉은 드래곤', hp: 5000, speed: 0.84, r: 0.70, draw: 3.00, sprite: 'bossDragon', boss: true, castle: 12 },
+  miniboss: { name: '돌 골렘', hp: 3200, speed: 0.95, r: 0.56, draw: 2.30, sprite: 'miniboss', boss: true, mini: true, castle: 5 },
+  golem:    { name: '대왕 돌 골렘', hp: 13000, speed: 0.78, r: 0.72, draw: 3.00, sprite: 'bossGolem', boss: true, castle: 12 },
+  orc:      { name: '오크 대장', hp: 11500, speed: 0.86, r: 0.70, draw: 3.00, sprite: 'bossOrc', boss: true, castle: 12 },
+  dragon:   { name: '붉은 드래곤', hp: 12500, speed: 0.84, r: 0.70, draw: 3.00, sprite: 'bossDragon', boss: true, castle: 12 },
 };
 
 /* ── 15×9 맵 3종 — 각 몹 길 38칸 · 설치 가능 97칸 · 길 끝(오른쪽) 칸에 성 ──
@@ -127,10 +131,12 @@ function dfPathTiles(segs) {
 const DF_MAP_DEFS = [
   { id: 0, key: 'meadow', name: 'S자 초원 길', emoji: '🌿', boss: 'golem', bossName: '대왕 돌 골렘', gimmick: '체력 50% 이하 → 작은 돌멩이 3마리 소환',
     segs: [[1, 1, 11, 1], [11, 2, 11, 3], [11, 4, 2, 4], [2, 5, 2, 6], [2, 7, 14, 7]] },
+  /* v3.10.5: 아래 3줄이 비어 있던 문제 해결 — 1·4·7행으로 세로로 쫙 펴서 3줄 동시 저격 해소 (38칸) */
   { id: 1, key: 'forest', name: '지그재그 숲길', emoji: '🌲', boss: 'orc', bossName: '오크 대장', gimmick: '체력 50% 이하 → 붉게 번쩍이며 속도 1.5배 폭주',
-    segs: [[1, 1, 12, 1], [12, 2, 12, 3], [11, 3, 2, 3], [2, 4, 2, 5], [3, 5, 14, 5]] },
+    segs: [[1, 1, 12, 1], [12, 2, 12, 3], [12, 4, 3, 4], [3, 5, 3, 6], [3, 7, 14, 7]] },
+  /* v3.10.5: 위 3줄이 비어 있던 문제 + 벽 밀착 해결 — 1~7행 세로 중앙, 좌우 벽에서 한 칸씩 띄움 (38칸) */
   { id: 2, key: 'fortress', name: '중앙 회전 성곽 길', emoji: '🏯', boss: 'dragon', bossName: '붉은 드래곤', gimmick: '주기적으로 주변 타워 1~2개 2초 기절',
-    segs: [[0, 4, 0, 8], [1, 8, 14, 8], [14, 7, 14, 5], [13, 5, 7, 5], [7, 4, 7, 3], [8, 3, 14, 3]] },
+    segs: [[1, 3, 1, 7], [2, 7, 14, 7], [14, 6, 14, 4], [13, 4, 7, 4], [7, 3, 7, 1], [8, 1, 14, 1]] },
 ];
 const DF_MAPS = DF_MAP_DEFS.map(function (d) {
   const tiles = dfPathTiles(d.segs);
@@ -310,6 +316,43 @@ function defenseWaveSeed(room, waveIdx) {
   return (h >>> 0) || 1;
 }
 
+/* ═════════════════════ v3.10.5 동적 난이도 조절 (DDA — 최대 침투 거리 기준) ═════════════════════
+   웨이브가 끝날 때 ① 몬스터가 길 38칸 중 가장 멀리 온 비율(maxProgress 0~1) ② 이번 웨이브 성 피격 합계(castleDmg) 로
+   다음 웨이브에 누적 적용할 배율을 정해요. 누적 범위 HP ×0.7~×2.0 · 속도 ×0.9~×1.35 (교사가 meta 에 기록 → 전원 같은 값) */
+const DF_DDA = {
+  hpMin: 0.7, hpMax: 2.0, spdMin: 0.9, spdMax: 1.35,
+  crush:  { hp: 1.30, spd: 1.10, text: '⚠️ 초장에 컷! 다음 웨이브 대폭 강화!' },
+  mild:   { hp: 1.15, spd: 1.00, text: '⚔️ 다음 웨이브가 조금 강해집니다!' },
+  clutch: { hp: 1.00, spd: 1.00, text: '🔥 아슬아슬 명승부! 난이도 유지' },
+  relief: { hp: 0.85, spd: 1.00, text: '🛡️ 성이 큰 피해! 다음 웨이브 완화' },
+};
+function defenseDdaTier(maxProgress, castleDmg) {
+  const mp = clamp(Number(maxProgress) || 0, 0, 1);
+  const cd = Math.max(0, Number(castleDmg) || 0);
+  if (cd >= 5) return 'relief';          // 성 큰 피해 → 완화
+  if (mp < 0.40) return 'crush';         // 초장 컷 → 대폭 강화
+  if (mp < 0.70) return 'mild';          // 무난 방어 → 조금 강화
+  return 'clutch';                       // 아슬아슬 명승부 → 유지
+}
+function defenseDdaNext(prevHp, prevSpd, maxProgress, castleDmg) {
+  const tier = defenseDdaTier(maxProgress, castleDmg);
+  const step = DF_DDA[tier];
+  const hp0 = clamp(Number(prevHp) || 1, DF_DDA.hpMin, DF_DDA.hpMax);
+  const spd0 = clamp(Number(prevSpd) || 1, DF_DDA.spdMin, DF_DDA.spdMax);
+  const hp = clamp(Math.round(hp0 * step.hp * 1000) / 1000, DF_DDA.hpMin, DF_DDA.hpMax);
+  const spd = clamp(Math.round(spd0 * step.spd * 1000) / 1000, DF_DDA.spdMin, DF_DDA.spdMax);
+  return { tier: tier, hp: hp, spd: spd, text: step.text, maxProgress: clamp(Number(maxProgress) || 0, 0, 1), castleDmg: Math.max(0, Number(castleDmg) || 0) };
+}
+/* 웨이브 시작 순간 — 직전 웨이브에서 정해진 DDA 배너를 웨이브 시작 배너 뒤에 띄워요 (교사·학생 공용) */
+function defenseDdaBannerAtWaveStart(role, meta, waveIdx) {
+  if (!(waveIdx > 0)) return;
+  const tier = String((meta && meta.defenseDdaTier) || '');
+  const fromWave = Number(meta && meta.defenseDdaWave);
+  if (!DF_DDA[tier] || !(fromWave === waveIdx - 1)) return;
+  const txt = DF_DDA[tier].text;
+  setTimeout(function () { defenseBanner(role, txt, 2600); }, 1650);
+}
+
 /* ── 타워 능력치 (레벨 1~3) ── */
 function dfTowerPower(t) {
   const def = DF_TOWERS[t && t.type] || DF_TOWERS.heart;
@@ -339,7 +382,9 @@ function defenseCreateSim(opts) {
   const diff = defenseDifficultyMeta(o.difficulty); // 교사 고정 난이도 체력·속도 배율
   const mapIdx = dfMapIndexNum(o.map);
   const mapDef = DF_MAPS[mapIdx];
-  const scale = Math.max(0.05, Number(o.scale) || 1) * diff.hp;
+  const ddaHp = clamp(Number(o.ddaHp) || 1, DF_DDA.hpMin, DF_DDA.hpMax);
+  const ddaSpd = clamp(Number(o.ddaSpd) || 1, DF_DDA.spdMin, DF_DDA.spdMax);
+  const scale = Math.max(0.05, Number(o.scale) || 1) * diff.hp * ddaHp;
   const towers = (Array.isArray(o.towers) ? o.towers : []).map(function (t) {
     return { tile: Number(t.tile), type: DF_TOWERS[t.type] ? t.type : 'heart', lvl: clamp(Math.round(Number(t.lvl) || 1), 1, 3), pid: String(t.pid || '') };
   }).filter(function (t) { return t.tile >= 0 && t.tile < DF_TILE_COUNT && !mapDef.set[t.tile]; });
@@ -355,7 +400,7 @@ function defenseCreateSim(opts) {
     return {
       id: i, kind: p.kind, boss: !!def.boss, mini: !!def.mini, name: def.name, castle: def.castle || 1,
       maxHp: maxHp, hp: maxHp, spawnAt: p.spawnAt, state: 'wait',
-      pathPos: 0, baseSpeed: def.speed * diff.speed, speed: def.speed * diff.speed, r: def.r, draw: def.draw,
+      pathPos: 0, baseSpeed: def.speed * diff.speed * ddaSpd, speed: def.speed * diff.speed * ddaSpd, r: def.r, draw: def.draw,
       variant: 0, slow: 0, flash: 0, recoil: 0, x: 0, y: 0, enraged: false, summoned: false, nextStunAt: -1,
     };
   });
@@ -363,6 +408,7 @@ function defenseCreateSim(opts) {
   const sim = {
     minutes: mins, waveIdx: waveIdx, waveDur: waveDur, seed: seed, scale: scale, map: mapIdx, mapKey: mapDef.key,
     difficulty: diff.id, difficultyHp: diff.hp, difficultySpeed: diff.speed,
+    ddaHp: ddaHp, ddaSpd: ddaSpd, maxPos: 0, castleDmg: 0,
     time: 0, stepCount: 0, towers: towers, monsters: monsters, effects: [], events: [], scores: {}, bombs: [], popups: [],
     castleMax: DF_CASTLE_HP, castleHp: hasCHp ? clamp(Math.round(Number(o.castleHp)), 0, DF_CASTLE_HP) : DF_CASTLE_HP,
     castleDown: false, castleHitAt: -9, nextMonId: monsters.length, popSeq: 0, mvp: null,
@@ -409,7 +455,7 @@ function dfSimAddMonster(sim, kind, pathPos) {
   const m = {
     id: sim.nextMonId++, kind: kind, boss: !!def.boss, mini: !!def.mini, name: def.name, castle: def.castle || 1,
     maxHp: maxHp, hp: maxHp, spawnAt: sim.time, state: 'live', pathPos: pos,
-    baseSpeed: def.speed * sim.difficultySpeed, speed: def.speed * sim.difficultySpeed, r: def.r, draw: def.draw,
+    baseSpeed: def.speed * sim.difficultySpeed * sim.ddaSpd, speed: def.speed * sim.difficultySpeed * sim.ddaSpd, r: def.r, draw: def.draw,
     variant: 0, slow: 0, flash: 0.2, recoil: 0, x: pt.x, y: pt.y, enraged: false, summoned: false, nextStunAt: -1,
   };
   sim.monsters.push(m);
@@ -495,12 +541,14 @@ function defenseSimStep(sim) {
     if (m.recoil > 0) m.recoil = Math.max(0, m.recoil - dt * 5);
     m.speed = m.baseSpeed * (m.enraged ? 1.5 : 1);
     m.pathPos += m.speed * (1 - m.slow) * dt;
+    if (m.pathPos > sim.maxPos) sim.maxPos = m.pathPos; // v3.10.5 DDA: 이번 웨이브 최대 침투 거리
     if (m.pathPos >= pathLen - 1) {
       m.pathPos = pathLen - 1;
       const pt = dfPathPoint(m.pathPos, sim.map); m.x = pt.x; m.y = pt.y;
       m.state = 'escaped';
       sim.stats.escaped += 1;
       const cdmg = m.castle || 1;
+      sim.castleDmg += cdmg; // v3.10.5 DDA: 이번 웨이브 성 피격 합계
       sim.castleHp = Math.max(0, sim.castleHp - cdmg);
       sim.castleHitAt = t;
       sim.events.push({ type: 'escape', kind: m.kind, boss: m.boss, id: m.id, dmg: cdmg, castleHp: sim.castleHp, name: m.name });
@@ -774,6 +822,7 @@ async function startDefenseClass(room, quizView, active, shufQ, shufO) {
     'meta/gameMinutes': mins, 'meta/defenseStartedAt': now, 'meta/defenseEndedAt': 0,
     'meta/defenseMap': Math.floor(Math.random() * DF_MAPS.length), 'meta/defenseCastleHp': DF_CASTLE_HP,
     'meta/defensePhaseIdx': -1, 'meta/defensePhaseAt': 0, 'meta/defenseWaveIdx': -1, 'meta/defenseScale': 0,
+    'meta/defenseDdaHp': 1, 'meta/defenseDdaSpd': 1, 'meta/defenseDdaTier': '', 'meta/defenseDdaWave': -1,
     'meta/gameStartedAt': now, 'meta/gameEndsAt': now + totalMs, 'meta/endReason': null,
     'meta/questionStartedAt': 0, 'meta/questionEndsAt': 0, 'meta/updatedAt': now,
     'meta/miniKind': null, 'meta/miniKey': null, 'meta/miniQ': null, 'meta/miniSeed': 0, 'meta/miniMode': 0,
@@ -1146,6 +1195,35 @@ function dfRenderScene(canvas, holder, scene) {
     }
   });
 
+  // 2-b) v3.10.5: 강화 가능한 내 타워 위 ⬆ 초록 화살표 배지 (코인 충분 · Lv.3 미만) — 부드럽게 통통 튀기
+  const upTiles = scene.upTiles || null;
+  if (upTiles) {
+    (scene.towers || []).forEach(function (t) {
+      if (!upTiles[t.tile]) return;
+      const cx = px(t.x), cy = py(t.y);
+      const bounce = Math.abs(Math.sin(now / 260 + t.tile * 0.9));
+      const r = cell * 0.21;
+      const bx = cx, by = cy - cell * 0.52 - bounce * cell * 0.16;
+      const glow = g.createRadialGradient(bx, by, 0, bx, by, r * 1.9);
+      glow.addColorStop(0, 'rgba(80,255,120,' + (0.42 + bounce * 0.22).toFixed(2) + ')'); glow.addColorStop(1, 'rgba(80,255,120,0)');
+      g.fillStyle = glow; g.beginPath(); g.arc(bx, by, r * 1.9, 0, 6.2832); g.fill();
+      g.beginPath(); g.arc(bx, by, r, 0, 6.2832);
+      g.fillStyle = '#22c94e'; g.fill();
+      g.strokeStyle = '#f2fff5'; g.lineWidth = Math.max(1.6, cell * 0.05); g.stroke();
+      // ⬆ 화살 (흰색)
+      g.beginPath();
+      g.moveTo(bx, by - r * 0.58);
+      g.lineTo(bx + r * 0.58, by + r * 0.06);
+      g.lineTo(bx + r * 0.22, by + r * 0.06);
+      g.lineTo(bx + r * 0.22, by + r * 0.6);
+      g.lineTo(bx - r * 0.22, by + r * 0.6);
+      g.lineTo(bx - r * 0.22, by + r * 0.06);
+      g.lineTo(bx - r * 0.58, by + r * 0.06);
+      g.closePath();
+      g.fillStyle = '#ffffff'; g.fill();
+    });
+  }
+
   // 3) 몬스터 · 이펙트 · 데미지 숫자
   if (sim) {
     for (let i = 0; i < sim.monsters.length; i++) {
@@ -1509,7 +1587,7 @@ function defenseBoardHTML(room) {
   }).join('');
   return '<div class="df-board" id="df-board" data-df-min="' + mins + '" data-df-map="' + mi + '">' +
     '<div class="df-topbar">' +
-      '<span class="df-brand"><span aria-hidden="true">🏰</span><b>별빛 판타지 디펜스</b><span class="df-tag">' + mins + '분 · ' + tl.totalWaves + '웨이브 · ' + esc(mapDef.name) + ' · v3.10.4</span></span>' +
+      '<span class="df-brand"><span aria-hidden="true">🏰</span><b>별빛 판타지 디펜스</b><span class="df-tag">' + mins + '분 · ' + tl.totalWaves + '웨이브 · ' + esc(mapDef.name) + ' · v3.10.5</span></span>' +
       '<span class="df-chip phase" id="df-phase-chip" data-df-phase>1차 준비</span>' +
       '<span class="df-chip clock">⏱ <b data-df-timer>00:00</b></span>' +
       '<span class="df-chip wave">🌊 <b data-df-wave>0</b>/' + tl.totalWaves + '</span>' +
@@ -1737,6 +1815,10 @@ function defenseFinalizeWave(room, df, role) {
   const sim = df.sim;
   if (!sim) return;
   df.sim = null;
+  // v3.10.5 DDA — 이번 웨이브 최대 침투 거리(maxProgress 0~1) + 성 피격 합계로 다음 웨이브 배율 결정
+  const ddaPathLen = dfPathLength(sim.map);
+  const ddaMp = clamp((sim.maxPos || 0) / Math.max(1, ddaPathLen - 1), 0, 1);
+  const ddaNext = defenseDdaNext(sim.ddaHp, sim.ddaSpd, ddaMp, sim.castleDmg || 0);
   if (role === 'teacher') {
     if (!df.official) df.official = {};
     Object.keys(sim.scores).forEach(function (pid) {
@@ -1756,6 +1838,11 @@ function defenseFinalizeWave(room, df, role) {
     });
     // v3.10.4: 성 HP 를 meta 에 기록 (다음 웨이브가 이어받음)
     patch['meta/defenseCastleHp'] = sim.castleHp;
+    // v3.10.5 DDA: 다음 웨이브에 누적 적용할 배율을 meta 에 기록 (교사 확정 → 전원 같은 값)
+    patch['meta/defenseDdaHp'] = ddaNext.hp;
+    patch['meta/defenseDdaSpd'] = ddaNext.spd;
+    patch['meta/defenseDdaTier'] = ddaNext.tier;
+    patch['meta/defenseDdaWave'] = sim.waveIdx;
     if (Object.keys(patch).length && T.pin) {
       try { const pr = adapter.update(T.pin, '', patch); if (pr && pr.catch) pr.catch(function () {}); } catch (e) {}
     }
@@ -1771,9 +1858,11 @@ function defenseFinalizeWave(room, df, role) {
       df.lastMvp = { pid: mvp.pid, name: nm, score: mvp.score, wave: sim.waveIdx };
       defenseBanner('teacher', '🏅 Wave ' + (sim.waveIdx + 1) + ' MVP: ' + nm + ' (+' + fmtNum(mvp.score) + '점)', 2400);
     }
+    // v3.10.5 DDA 배너 (MVP 배너 뒤에 표시)
+    setTimeout(function () { defenseBanner('teacher', ddaNext.text, 2600); }, mvp ? 2500 : 150);
     df.lastRankSig = '';
   } else {
-    defenseStudentWaveResult(sim);
+    defenseStudentWaveResult(sim, ddaNext);
   }
 }
 function defenseSyncSimRoom(room, ph, df, role, now) {
@@ -1789,8 +1878,9 @@ function defenseSyncSimRoom(room, ph, df, role, now) {
         bombs.push({ id: b.id, pid: b.pid, at: clamp((b.ts - ph.startAt) / 1000, 0, ph.dur) });
       });
       const meta = room.meta || {};
-      df.sim = defenseCreateSim({ minutes: ph.minutes, waveIdx: ph.wave, waveDur: ph.dur, seed: defenseWaveSeed(room, ph.wave), scale: scale, difficulty: meta.defenseDifficulty || DF_DEFAULT_DIFFICULTY, map: mi, castleHp: meta.defenseCastleHp, towers: towers, bombs: bombs });
+      df.sim = defenseCreateSim({ minutes: ph.minutes, waveIdx: ph.wave, waveDur: ph.dur, seed: defenseWaveSeed(room, ph.wave), scale: scale, difficulty: meta.defenseDifficulty || DF_DEFAULT_DIFFICULTY, map: mi, castleHp: meta.defenseCastleHp, towers: towers, bombs: bombs, ddaHp: meta.defenseDdaHp, ddaSpd: meta.defenseDdaSpd });
       if (ph.elapsedMs <= 400) defenseBanner(role, '🌊 Wave ' + (ph.wave + 1) + ' 시작!', 1500);
+      defenseDdaBannerAtWaveStart(role, meta, ph.wave);
     } else {
       const have = {};
       (df.sim.bombs || []).forEach(function (b) { have[b.id] = true; });
@@ -2086,7 +2176,7 @@ function defenseQuestionHTML(room, df, q) {
   return '<div class="student-stage df-student df-stu-quiz" id="df-student" data-df-view="quiz">' +
     defenseTopBarHTML(room, df) +
     defenseWaveBarHTML() +
-    (ws ? '<div class="df-wave-note" data-df-wave-note>🌊 Wave ' + (ws.wave + 1) + ' 결과! 내 피해 <b>' + fmtNum(ws.damage) + '</b> · 처치 <b>' + ws.kills + '</b> · 점수 <b>+' + fmtNum(ws.score) + '</b>' + (ws.mvp ? '<br>🏅 MVP: <b>' + esc(ws.mvp.name) + '</b> (+' + fmtNum(ws.mvp.score) + '점)' : '') + '</div>' : '') +
+    (ws ? '<div class="df-wave-note" data-df-wave-note>🌊 Wave ' + (ws.wave + 1) + ' 결과! 내 피해 <b>' + fmtNum(ws.damage) + '</b> · 처치 <b>' + ws.kills + '</b> · 점수 <b>+' + fmtNum(ws.score) + '</b>' + (ws.mvp ? '<br>🏅 MVP: <b>' + esc(ws.mvp.name) + '</b> (+' + fmtNum(ws.mvp.score) + '점)' : '') + (ws.dda ? '<br>' + esc(ws.dda) : '') + '</div>' : '') +
     '<div class="df-qbar"><span class="df-qnum">문제 <b data-df-qn>' + (df.qn + 1) + '</b></span>' + typePillHTML(q) +
       '<span class="df-qstat">정답 <b data-df-correct>' + fmtNum(me.correct) + '</b> · 오답 <b data-df-wrong>' + fmtNum(me.wrong) + '</b>' + (me.streak >= 2 ? ' · 🔥 ' + me.streak + '연속' : '') + '</span></div>' +
     timerHTML() +
@@ -2290,7 +2380,8 @@ function defenseStudentSyncSim(room, ph, df) {
     const bombs = [];
     defenseBombsOf(room).forEach(function (b) { if (b.wave === ph.wave) bombs.push({ id: b.id, pid: b.pid, at: clamp((b.ts - ph.startAt) / 1000, 0, ph.dur) }); });
     const meta = room.meta || {};
-    df.sim = defenseCreateSim({ minutes: ph.minutes, waveIdx: ph.wave, waveDur: ph.dur, seed: defenseWaveSeed(room, ph.wave), scale: scale, difficulty: meta.defenseDifficulty || DF_DEFAULT_DIFFICULTY, map: mi, castleHp: meta.defenseCastleHp, towers: towers, bombs: bombs });
+    df.sim = defenseCreateSim({ minutes: ph.minutes, waveIdx: ph.wave, waveDur: ph.dur, seed: defenseWaveSeed(room, ph.wave), scale: scale, difficulty: meta.defenseDifficulty || DF_DEFAULT_DIFFICULTY, map: mi, castleHp: meta.defenseCastleHp, towers: towers, bombs: bombs, ddaHp: meta.defenseDdaHp, ddaSpd: meta.defenseDdaSpd });
+    defenseDdaBannerAtWaveStart('student', meta, ph.wave);
     df.preWave = Object.assign({}, defenseMe(room, df));
     df.simBombs = {};
     bombs.forEach(function (b) { df.simBombs[b.id] = true; });
@@ -2370,7 +2461,7 @@ function defenseShopPanelHTML(room, df) {
     const cost = dfTowerUpgradeCost(selTw.type, selTw.lvl);
     const maxed = selTw.lvl >= 3;
     const canUp = !maxed && me.coins >= cost;
-    upHtml = '<div class="df-panel-up" data-df-up-tile="' + selTw.tile + '">' +
+    upHtml = '<div class="df-panel-up' + (canUp ? ' can-up' : '') + '" data-df-up-tile="' + selTw.tile + '">' +
       '<div class="df-panel-sel"><img src="' + DF_ASSET_BASE + DF_SPRITE_FILES[tdef.sprite] + '" alt=""><div class="df-panel-selbody"><b>' + tdef.emoji + ' ' + esc(tdef.short || tdef.name) + ' Lv.' + selTw.lvl + '</b><small>' + esc(tdef.desc) + '</small></div></div>' +
       (maxed
         ? '<div class="df-up-btn is-max" data-df-up-max="' + selTw.tile + '">✨ 최고 레벨!</div>'
@@ -2483,7 +2574,13 @@ function defenseStudentBattleDraw(df, room, ph, now) {
   if (!df.battleCanvas) return;
   const mi = df.sim ? df.sim.map : defenseMapIndex(room);
   const towers = df.sim ? df.sim.towers : defenseTowersOf(room, mi).map(function (t) { const c = dfTileCenter(t.tile); t.x = c.x; t.y = c.y; return t; });
-  dfRenderScene(df.battleCanvas, df.battleHolder || (df.battleHolder = {}), { now: now, towers: towers, sim: df.sim, map: mi });
+  // v3.10.5: 코인이 충분해 강화 가능한 내 타워 위 ⬆ 초록 화살표
+  const upTiles = {};
+  const myCoins = defenseMe(room, df).coins;
+  towers.forEach(function (t) {
+    if (t.pid === S.playerId && t.lvl < 3 && myCoins >= dfTowerUpgradeCost(t.type, t.lvl)) upTiles[t.tile] = true;
+  });
+  dfRenderScene(df.battleCanvas, df.battleHolder || (df.battleHolder = {}), { now: now, towers: towers, sim: df.sim, map: mi, upTiles: upTiles });
   const root = $('#student-root');
   if (root) {
     const tl = root.querySelector('[data-df-battle-timer]'); if (tl) tl.textContent = String(Math.max(0, Math.ceil(ph.remainMs / 1000)));
@@ -2525,7 +2622,7 @@ function defenseStudentBattleFrame() {
   df.battleRaf = requestAnimationFrame(defenseStudentBattleFrame);
 }
 /* 웨이브 종료 — 이번 웨이브 내 점수를 내 누적 점수에 반영(최댓값 병합 → 중복 가산 없음) + MVP 한 줄 */
-function defenseStudentWaveResult(sim) {
+function defenseStudentWaveResult(sim, ddaNext) {
   const df = S.defense;
   if (!df || !sim) return;
   const sc = sim.scores[S.playerId] || { damage: 0, kills: 0, bonus: 0, score: 0 };
@@ -2549,7 +2646,7 @@ function defenseStudentWaveResult(sim) {
     const p = (S.room && S.room.players && S.room.players[mvp.pid]) || {};
     mvp.name = p.name || '친구';
   }
-  df.waveSummary = { wave: sim.waveIdx, damage: sc.damage, kills: sc.kills, score: sc.score, mvp: mvp, fresh: true };
+  df.waveSummary = { wave: sim.waveIdx, damage: sc.damage, kills: sc.kills, score: sc.score, mvp: mvp, fresh: true, dda: (ddaNext && ddaNext.text) || '' };
   df.preWave = null;
 }
 function defenseStudentFinishWave(room, ph, df) {
@@ -2961,6 +3058,9 @@ if (window.Quizkiz) {
   window.Quizkiz.defenseDifficultyMeta = defenseDifficultyMeta;
   window.Quizkiz.DF_DIFFICULTY = DF_DIFFICULTY;
   window.Quizkiz.defenseWaveSeed = defenseWaveSeed;
+  window.Quizkiz.DF_DDA = DF_DDA;
+  window.Quizkiz.defenseDdaTier = defenseDdaTier;
+  window.Quizkiz.defenseDdaNext = defenseDdaNext;
   window.Quizkiz.defenseCreateSim = defenseCreateSim;
   window.Quizkiz.defenseSimStep = defenseSimStep;
   window.Quizkiz.defenseSimAdvance = defenseSimAdvance;
