@@ -94,6 +94,8 @@
       '</div>' +
       '<div class="dash-grid">' + (cards || '<div class="empty-state">홈에 표시할 모듈 카드가 없어요. 🛠️ 관리자에서 <b>+ 추가</b>로 카드를 넣어 보세요.</div>') + '</div>' +
       (admin ? adminCatalogHTML(order) : '');
+    // v3.10.4: 진행 중인 교사 방이 있으면 홈 맨 위에 「↩️ 진행 중인 방(PIN) 이어서 하기」 복구 버튼
+    if (window.QKResumeRoom) window.QKResumeRoom.decorate(root);
   }
 
   function handleAction(e) {

@@ -10,6 +10,7 @@
 * 부스터(10초): 15점↑ +6% / 9~14점 +3% / 그 외 0 (30초 45/27 · 60초 90/54) · 아트: 크래프트 종이 콜라주 교실(data-art)
 * v3.10.0: ① 포물선 궤적 점선은 올라가는 구간(상향)만 표시 — 꼭짓점 이후 하향은 숨김 ② 칠판의 '골인!'·'슛!'·화살표 낙서 제거 → 현재 점수만 크게 기록(.ppt-chalk-score)
 * v3.10.2: 휴지 든 손을 투명 WebP 스프라이트(./assets/minigames/paper-toss/hand-toss.webp · 512×512)로 교체 — 손 안의 종이 뭉치 위치를 공 중심(12%·77.5%)에 맞추고, 날아가는 동안 손은 스냅 후 숨김 · 로드 실패 시 기존 SVG 폴백
+* v3.10.4: 연속 투척 — 판정(골인/실패)을 기다리지 않고 바로 다음 휴지 뭉치를 연속으로 던질 수 있어요(다중 공 배열 flies[] · 던진 직후 손/새 공 즉시 복귀 · 공마다 자기 궤적·결과)
 * v3.10.3: 던지는 스냅 모션(ppt-handsnap 250→230ms)을 오른쪽 수평이 아니라 발사 각도(74°)를 따라 오른쪽 위 대각선으로 이동(최대 +23px·-80px · 42%에서 +12px·-42px로 공 초기 궤적과 동행) + 스냅 회전(최대 +26°)으로 변경
 */
 (function(root){
@@ -274,7 +275,7 @@ var clean=0,bank=0,misses=0,shots=0,combo=0,maxCombo=0,baseScore=0,finalScore=0,
 var binX=BIN_INIT,windDir=0,windPow=0,windA=0;
 var ar=1.25,dy=0.5,sReach=1.5,sMin=1.3,smax=2.1,vMouth=0.43;
 var pStar=0.5,sweetLo=0.4,sweetHi=0.5,zoneLo=0.35,zoneHi=0.55;
-var power=0,predX=-1,chargeT=0,fly=null,resetTimer=0,pullTimer=0;
+var power=0,predX=-1,chargeT=0,flies=[],handBackTimer=0,pullTimer=0;
 var muted=false,userActed=false;
 var timers=new Set(),rafId=0,actx=null,humOsc=null,humGain=null,noiseSeed=97531,overEl=null;
 var reduceMotion=false;try{reduceMotion=!!(root.matchMedia&&root.matchMedia('(prefers-reduced-motion: reduce)').matches);}catch(e){}
@@ -457,15 +458,26 @@ else{misses++;combo=0;}
 updateHud(true);
 }
 function binWobble(){binEl.classList.remove('ppt-wob');void binEl.offsetWidth;binEl.classList.add('ppt-wob');}
-function resolveCross(x){
+function flyElCreate(){
+var b=mk('div','ppt-ball ppt-ball-fly');b.setAttribute('data-art','paper-ball-fly');b.appendChild(buildBall());stageEl.appendChild(b);return b;
+}
+function placeFlyRot(el,xs,ys,deg,op){
+if(!el)return;
+el.style.left=(xs*100).toFixed(2)+'%';
+el.style.top=(ys/ar*100).toFixed(2)+'%';
+el.style.opacity=String(op==null?1:op);
+el.style.transform='translate(-50%,-50%) rotate('+deg.toFixed(0)+'deg)';
+}
+function resolveCross(f,x){
 var dx=x-binX,ad=Math.abs(dx),res;
 if(ad<=CLEAN_HALF)res='clean';else if(ad<=BANK_HALF)res='bank';else res='miss';
-if(res==='miss'){fly.phase='drop';return;}
-fly.res=res;fly.phase='in';fly.t0b=nowT();
-fly.fromX=x;fly.fromY=vMouth*ar;
-fly.toX=binX+(res==='bank'?(dx<0?-0.02:0.02):0);
-fly.toY=vMouth*ar+0.075;
-fly.bank=(res==='bank');
+if(res==='miss'){f.phase='drop';return;}
+f.res=res;f.phase='in';f.t0b=nowT();
+f.fromX=x;f.fromY=vMouth*ar;
+f.toX=binX+(res==='bank'?(dx<0?-0.02:0.02):0);
+f.toY=vMouth*ar+0.075;
+f.bank=(res==='bank');
+f.needNext=true;f.moveAt=f.t0b+170;
 award(res);
 binWobble();
 if(res==='clean'){
@@ -479,15 +491,13 @@ sparkle(x,vMouth*ar,5,'#D98A1E');
 sBank();
 say('튕겨서 골인! +2점, '+combo+'콤보');
 }
-cancelT(resetTimer);resetTimer=later(resetRound,RESET_MS);
 }
-function resolveMiss(x){
-fly.phase='bounce';fly.t0b=nowT();fly.fromX=x;fly.fromY=V_FLOOR*ar;
+function resolveMiss(f,x){
+f.phase='bounce';f.t0b=nowT();f.fromX=x;f.fromY=V_FLOOR*ar;
 award('miss');
 popup('아깝다! +0',x,V_FLOOR*ar-0.07,'miss');
 sMiss();
 say('아깝다, 빗나감');
-cancelT(resetTimer);resetTimer=later(resetRound,MISS_MS+30);
 }
 function pickNext(){
 var g=clean+bank,nb=binX,nw=windPow,nd=windDir,k,cand,d,cd,cp,wa,ps;
@@ -510,23 +520,18 @@ if(ps<0.14||ps>0.90){nb=0.62+(Math.random()*0.08-0.04);nw=0;nd=0;}
 binX=nb;windPow=nw;windDir=nd;
 updateRound();
 }
-function resetRound(){
-resetTimer=0;
-if(!runningNow())return;
-if(lastVerdict==='clean'||lastVerdict==='bank')pickNext();
-fly=null;phase='idle';rootEl.setAttribute('data-phase','idle');
-ballEl.style.opacity=rootEl.getAttribute('data-hand-img')==='fail'?'1':'0';
-placeBallRot(X0,V_BALL*ar,0);
-power=0;predX=-1;
-setPull(0);handEl.classList.remove('ppt-throw');
-arcEl.classList.remove('ppt-arc-on');
-rootEl.classList.remove('ppt-charging');shootBtn.classList.remove('ppt-shoot-on');
+function removeFly(f){
+if(!f)return;
+if(f.el&&f.el.parentNode)f.el.parentNode.removeChild(f.el);
+f.el=null;
 }
+
 /* ── 차징·발사 ── */
 function startCharge(){
 if(!runningNow()||phase!=='idle')return;
 phase='charging';rootEl.setAttribute('data-phase','charging');
 chargeT=nowT();power=0;predX=-1;
+cancelT(handBackTimer);handBackTimer=0;
 rootEl.classList.add('ppt-charging');shootBtn.classList.add('ppt-shoot-on');
 setPull(0);handEl.classList.remove('ppt-throw');
 startHum();
@@ -546,39 +551,48 @@ if(phase!=='charging'||!runningNow())return;
 power=powerAt(nowT());
 rootEl.classList.remove('ppt-charging');shootBtn.classList.remove('ppt-shoot-on');
 arcEl.classList.remove('ppt-arc-on');
-ballEl.style.opacity='1';
-handEl.classList.remove('ppt-throw');void handEl.offsetWidth;handEl.classList.add('ppt-throw');
 setPull(0);cancelT(pullTimer);pullTimer=0;
 stopHum();
 var S=sMin+power*(smax-sMin);
-fly={S:S,w:windA,t0:nowT(),tHit:flightTime(S),phase:'air',spin:(power>0.5?-1:1),res:null,fromX:X0,fromY:V_BALL*ar};
+/* v3.10.4: 던진 공은 자기 DOM·궤적을 따로 갖고(다중 공 배열) 바로 다음 공을 던질 수 있어요 */
+var f={S:S,w:windA,t0:nowT(),tHit:flightTime(S),phase:'air',spin:(power>0.5?-1:1),res:null,fromX:X0,fromY:V_BALL*ar,el:flyElCreate(),needNext:false,moveAt:0};
+flies.push(f);
+placeFlyRot(f.el,X0,V_BALL*ar,0,1);
 shots++;
-phase='flying';rootEl.setAttribute('data-phase','flying');
-placeBallRot(X0,V_BALL*ar,0);
+handEl.classList.remove('ppt-throw');void handEl.offsetWidth;handEl.classList.add('ppt-throw');
+cancelT(handBackTimer);
+handBackTimer=later(function(){handBackTimer=0;if(!destroyed&&!stopped&&phase==='idle'){handEl.classList.remove('ppt-throw');setPull(0);}},230);
+/* 즉시 다음 투척 가능: phase 를 바로 idle 로 되돌림 */
+phase='idle';rootEl.setAttribute('data-phase','idle');
+ballEl.style.opacity=rootEl.getAttribute('data-hand-img')==='fail'?'1':'0';
 sWhoosh(power);
 say('슛!');
 }
-function updateFlight(t){
-var el=(t-fly.t0)/1000,x,y;
-if(fly.phase==='air'||fly.phase==='drop'){
-x=X0+fly.S*COS*el+0.5*fly.w*el*el;
-y=V_BALL*ar-fly.S*SIN*el+0.5*G_ACC*el*el;
-if(fly.phase==='air'&&fly.tHit>=0&&el>=fly.tHit){
-resolveCross(X0+fly.S*COS*fly.tHit+0.5*fly.w*fly.tHit*fly.tHit);
-return;
+function updateFlights(t){
+for(var i=flies.length-1;i>=0;i--){
+var f=flies[i],el=f.el,elapsed=(t-f.t0)/1000,x,y;
+if(f.phase==='air'||f.phase==='drop'){
+x=X0+f.S*COS*elapsed+0.5*f.w*elapsed*elapsed;
+y=V_BALL*ar-f.S*SIN*elapsed+0.5*G_ACC*elapsed*elapsed;
+if(f.phase==='air'&&f.tHit>=0&&elapsed>=f.tHit){
+resolveCross(f,X0+f.S*COS*f.tHit+0.5*f.w*f.tHit*f.tHit);
+continue;
 }
-if((G_ACC*el-fly.S*SIN)>0&&y>=V_FLOOR*ar){resolveMiss(x);return;}
-placeBallRot(x,y,el*900*fly.spin);
-}else if(fly.phase==='in'){
-var p=(t-fly.t0b)/170;if(p>1)p=1;
+if((G_ACC*elapsed-f.S*SIN)>0&&y>=V_FLOOR*ar){resolveMiss(f,x);continue;}
+placeFlyRot(el,x,y,elapsed*900*f.spin,1);
+}else if(f.phase==='in'){
+var p=(t-f.t0b)/170;if(p>1)p=1;
 var e2=1-(1-p)*(1-p);
-var x2=fly.fromX+(fly.toX-fly.fromX)*e2;
-var y2=fly.fromY+(fly.toY-fly.fromY)*e2-(fly.bank?Math.sin(p*Math.PI)*0.035*ar:0);
-placeBallRot(x2,y2,p*160*(fly.bank?-1:1));
-ballEl.style.opacity=String(1-0.4*p);
-}else if(fly.phase==='bounce'){
-var q=(t-fly.t0b)/MISS_MS;if(q>1)q=1;
-placeBallRot(fly.fromX+0.05*q,fly.fromY-Math.sin(q*Math.PI)*0.05,90*q);
+var x2=f.fromX+(f.toX-f.fromX)*e2;
+var y2=f.fromY+(f.toY-f.fromY)*e2-(f.bank?Math.sin(p*Math.PI)*0.035*ar:0);
+placeFlyRot(el,x2,y2,p*160*(f.bank?-1:1),1-0.4*p);
+if(f.needNext&&t>=f.moveAt){f.needNext=false;if(runningNow())pickNext();}
+if(p>=1){removeFly(f);flies.splice(i,1);}
+}else if(f.phase==='bounce'){
+var q=(t-f.t0b)/MISS_MS;if(q>1)q=1;
+placeFlyRot(el,f.fromX+0.05*q,f.fromY-Math.sin(q*Math.PI)*0.05,90*q,1-0.25*q);
+if(q>=1){removeFly(f);flies.splice(i,1);}
+}
 }
 }
 /* ── 메인 루프 ── */
@@ -592,7 +606,7 @@ timeFill.style.width=(left/dur*100).toFixed(2)+'%';
 barEl.classList.toggle('ppt-low',left<=Math.min(3000,dur*0.2));
 if(left<=0){finish();return;}
 if(phase==='charging')updateCharge(t);
-else if(phase==='flying')updateFlight(t);
+updateFlights(t);
 rafId=raf(tick);
 }
 /* ── 결과·종료 ── */
@@ -615,7 +629,9 @@ function finish(){
 if(finished||stopped||destroyed)return;
 finished=true;
 if(rafId){caf(rafId);rafId=0;}
-clearTimers();resetTimer=0;pullTimer=0;
+clearTimers();handBackTimer=0;pullTimer=0;
+for(var fi=flies.length-1;fi>=0;fi--)removeFly(flies[fi]);
+flies=[];
 stopHum();detach();
 handEl.classList.remove('ppt-throw');setPull(0);
 phase='finished';rootEl.setAttribute('data-phase','finished');
@@ -635,7 +651,9 @@ function stop(){
 if(stopped||destroyed)return;
 stopped=true;
 if(rafId){caf(rafId);rafId=0;}
-clearTimers();resetTimer=0;pullTimer=0;
+clearTimers();handBackTimer=0;pullTimer=0;
+for(var fi=flies.length-1;fi>=0;fi--)removeFly(flies[fi]);
+flies=[];
 detach();cA();
 if(!finished){phase='stopped';rootEl.setAttribute('data-phase','stopped');}
 }
@@ -643,7 +661,9 @@ function destroy(){
 if(destroyed)return;
 destroyed=true;stopped=true;
 if(rafId){caf(rafId);rafId=0;}
-clearTimers();resetTimer=0;
+clearTimers();handBackTimer=0;
+for(var fi=flies.length-1;fi>=0;fi--)removeFly(flies[fi]);
+flies=[];
 detach();cA();
 if(overEl&&overEl.parentNode)overEl.parentNode.removeChild(overEl);
 if(rootEl&&rootEl.parentNode)rootEl.parentNode.removeChild(rootEl);
@@ -660,7 +680,7 @@ sweetLo:Math.round(sweetLo*1000)/1000,sweetHi:Math.round(sweetHi*1000)/1000,zone
 binX:Math.round(binX*1000)/1000,windDir:windDir,windPow:windPow,
 boosterRate:rate,boosterTier:tierFor(rate),boostHi:th.hi,boostMid:th.mid,
 durationMs:dur,timeLeftMs:live?Math.max(0,Math.round(dur-(nowT()-startedAt))):0,
-muted:muted,lastVerdict:lastVerdict,arcD:arcPath.getAttribute('d')||'',chalk:chalkTextEl?chalkTextEl.textContent:'',pull:Math.round(power*1000)/1000,handThrow:handEl.classList.contains('ppt-throw'),theta:Math.round(THETA*180/Math.PI),gauge:!!rootEl.querySelector('.ppt-gauge'),hint:!!rootEl.querySelector('.ppt-hint')};
+muted:muted,lastVerdict:lastVerdict,arcD:arcPath.getAttribute('d')||'',chalk:chalkTextEl?chalkTextEl.textContent:'',pull:Math.round(power*1000)/1000,handThrow:handEl.classList.contains('ppt-throw'),theta:Math.round(THETA*180/Math.PI),gauge:!!rootEl.querySelector('.ppt-gauge'),hint:!!rootEl.querySelector('.ppt-hint'),ballsInFlight:flies.length};
 }
 /* ── 입력 ── */
 function onDown(ev){
