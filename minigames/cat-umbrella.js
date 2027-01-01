@@ -5,6 +5,7 @@
  * start(container,{durationMs,onFinish(score,stats)}) → {stop(), destroy(), getState()}
  * · durationMs 비유효/NaN/<=0 → 4500, 숫자 → clamp[3000,60000] · onFinish 자연 종료 1회 · stop()/destroy() 호출 0회
  * · v3.10.1: ① 다음 이동 방향 예고 화살표 삭제(갑자기 이동) ② 고양이·우산 0.7배 축소(판정 span 도 비례) ③ 비 오는 밤 골목 전면 개편(가로등·물웅덩이 파문·창 불빛 반사·세련된 고양이/우산)
+ * · v3.10.3: 시작 명령 배너("씌워!"·"고양이에게!") 삭제 · getState().bannerShown 제거
  * · 고양이 머리 위에 우산 씌우기: 하단 전용 슬라이더 트랙(64~78px, touch-action:none) + ←/→·A/D + 드래그 (손가락 가림 방지)
  * · 막은 시간 100ms당 +1점 · 뽀송함(100→0, 비맞으면 100ms당 -0.5) 보너스 최대 10 · 부스터 10초 기준 70/+6%·45/+3%
  * · 긴 모드(>=8000ms): 점점 빨라지는 고양이 + 42%·72% 소나기(빗줄기·바람 변화) · 이모지는 데이터 속성만
@@ -18,7 +19,7 @@ var TICK_MS=100,COVER_PTS=1,DRY0=100,WET_STEP=0.5,DRY_BONUS_MAX=10;
 var BOOST10_HI=70,BOOST10_MID=45;
 var U_MIN=0.06,U_SPAN=0.88,KEY_SPEED=1.15;
 var HEART_GAP=340,TICK_GAP=320,WET_GAP=300;
-var SPLASH_MS=1000,RAIN_N=34,RAIN_SHOWER_N=16;
+var RAIN_N=34,RAIN_SHOWER_N=16;
 var DOME_PATH='M6 66 C10 28 38 8 80 8 C122 8 150 28 154 66 Q139 76 124 66 Q109.5 76 95 66 Q80 76 65 66 Q50.5 76 36 66 Q21 76 6 66 Z';
 
 function mk(tag,cls,text){var n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=String(text);return n;}
@@ -229,11 +230,6 @@ var CSS_TEXT=`.cub-root,.cub-root *,.cub-root *::before,.cub-root *::after{box-s
 .cub-toast.cub-toast-sad{background:rgba(14,26,46,.86);border-color:rgba(140,190,230,.5);color:#a8d4f2}
 .cub-toast.cub-toast-on{animation:cub-toast .55s ease-out both}
 @keyframes cub-toast{0%{opacity:0;transform:translate(-50%,-30%) scale(.85)}20%{opacity:1;transform:translate(-50%,-50%) scale(1.05)}70%{opacity:1;transform:translate(-50%,-56%) scale(1)}100%{opacity:0;transform:translate(-50%,-72%) scale(.98)}}
-.cub-banner{position:absolute;left:50%;top:38%;z-index:10;width:min(72%,280px);padding:14px 10px 12px;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;opacity:0;transform:translate(-50%,-50%) scale(.5);border-radius:26px;background:rgba(12,22,40,.72);border:1.5px solid rgba(255,224,160,.55);box-shadow:0 14px 34px rgba(2,6,16,.5),inset 0 0 30px rgba(255,200,120,.08)}
-.cub-banner[data-show="1"]{animation:cub-banner 1s cubic-bezier(.2,.9,.3,1.1) both}
-.cub-banner-t{font-size:clamp(40px,9vh,68px);font-weight:800;letter-spacing:-.02em;line-height:1;color:#ffe0a4;text-shadow:0 2px 0 rgba(120,70,20,.5),0 0 18px rgba(255,190,110,.35);white-space:nowrap}
-.cub-banner-sub{margin-top:4px;font-size:clamp(11px,1.7vh,13px);font-weight:700;letter-spacing:.06em;color:#b9c8e0;white-space:nowrap}
-@keyframes cub-banner{0%{opacity:0;transform:translate(-50%,-50%) scale(.5)}18%{opacity:1;transform:translate(-50%,-50%) scale(1.06)}30%,74%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-50%,-60%) scale(1.03)}}
 .cub-ctrl{position:relative;z-index:6;flex:0 0 auto;padding:8px clamp(12px,3.4vw,16px) clamp(10px,1.6vh,14px)}
 .cub-hint{display:flex;align-items:center;justify-content:center;gap:6px;margin:0 2px 8px;font-size:clamp(10.5px,1.6vh,12.5px);font-weight:600;letter-spacing:.01em;color:#9db1cf;white-space:nowrap}
 .cub-kbd{padding:1px 6px 2px;border-radius:6px;background:rgba(255,235,200,.1);border:1px solid rgba(255,235,200,.28);font-family:inherit;font-size:.88em;font-weight:700;color:#f0dcb4}
@@ -253,7 +249,7 @@ var CSS_TEXT=`.cub-root,.cub-root *,.cub-root *::before,.cub-root *::after{box-s
 .cub-rnote,.cub-rdet{font-size:clamp(10px,1.6vh,12.5px);font-weight:500;color:#8ea3c4}
 @keyframes cub-fade{from{opacity:0}to{opacity:1}}
 .cub-root[data-reduce="1"] .cub-ripple,.cub-root[data-reduce="1"] .cub-rdrop{display:none}
-.cub-root[data-reduce="1"] .cub-heart,.cub-root[data-reduce="1"] .cub-wet,.cub-root[data-reduce="1"] .cub-puff,.cub-root[data-reduce="1"] .cub-tick,.cub-root[data-reduce="1"] .cub-toast.cub-toast-on,.cub-root[data-reduce="1"] .cub-banner[data-show="1"]{animation:cub-fade .5s linear both}
+.cub-root[data-reduce="1"] .cub-heart,.cub-root[data-reduce="1"] .cub-wet,.cub-root[data-reduce="1"] .cub-puff,.cub-root[data-reduce="1"] .cub-tick,.cub-root[data-reduce="1"] .cub-toast.cub-toast-on{animation:cub-fade .5s linear both}
 @media (hover:none){.cub-kbd{display:none}}`;
 
 function noopState(){return{id:GID,keyPrefix:KPREFIX,phase:'noop',mode:'short',running:false,finished:false,stopped:true,destroyed:false,score:0,baseScore:0,boosterRate:0,boosterTier:'none',covered:false,mood:'sad',coveredMs:0,wetMs:0,coverRatio:0,dryness:DRY0,dryRatio:1,showers:0,catX:0,umbrellaU:0,muted:false,durationMs:DEFMS,timeLeftMs:0,stageW:0,stageH:0};}
@@ -340,11 +336,6 @@ var toastEl=mk('div','cub-toast');toastEl.setAttribute('data-art','sfx-text');to
 var catEl=mk('div','cub-cat');catEl.setAttribute('data-art','cat-body');catEl.setAttribute('aria-hidden','true');catEl.appendChild(catSvg());
 var umbEl=mk('div','cub-umb');umbEl.setAttribute('data-art','umbrella-item');umbEl.setAttribute('aria-hidden','true');umbEl.appendChild(umbrellaSvg());
 stage.appendChild(catEl);stage.appendChild(umbEl);stage.appendChild(fxEl);stage.appendChild(toastEl);
-var bannerEl=mk('div','cub-banner');bannerEl.setAttribute('data-art','command-banner');bannerEl.setAttribute('aria-hidden','true');bannerEl.setAttribute('data-show','0');
-bannerEl.appendChild(mk('span','cub-banner-t','씌워!'));
-bannerEl.appendChild(mk('span','cub-banner-sub','고양이에게!'));
-stage.appendChild(bannerEl);
-
 var ctrl=mk('div','cub-ctrl');
 var hintEl=mk('div','cub-hint');hintEl.setAttribute('data-art','hint-card');
 hintEl.appendChild(mk('span','cub-hint-t','우산을 좌우로 움직여!'));
@@ -698,7 +689,6 @@ clearTimers();
 detach();
 keyL=false;keyR=false;dragging=false;
 rainEl.classList.remove('cub-shower','cub-wind-l','cub-wind-r');
-bannerEl.setAttribute('data-show','0');
 stopRain();
 var rate=boosterFor(baseScore,dur);
 dryBonus=baseScore>0?Math.round(dryness*DRY_BONUS_MAX/DRY0):0;
@@ -746,7 +736,7 @@ covered:covered,mood:(rootEl.getAttribute('data-cat')||'sad'),coveredMs:Math.rou
 coverRatio:r3(coverRatio()),dryness:r3(dryness),dryRatio:r3(dryness/DRY0),showers:showers,
 catX:W?r3(cat.x/W):0,catDir:cat.dir,catMoving:cat.moving,catTele:false,catAlert:false,
 umbrellaU:r3(u),umbrellaX:W?r3(umbX/W):0,umbrellaSpan:W?r3(span/W):0,catSpan:W?r3(catW/W):0,
-bannerShown:bannerEl.getAttribute('data-show')==='1',muted:muted,
+muted:muted,
 durationMs:dur,timeLeftMs:live?Math.max(0,Math.min(dur,Math.round(endAt-t))):0,stageW:W,stageH:H};
 }
 
@@ -767,8 +757,6 @@ nextWetAt=startedAt+520;
 measure();
 updateHud();
 barFill.style.width='100%';
-bannerEl.setAttribute('data-show','1');
-later(function(){bannerEl.setAttribute('data-show','0');},SPLASH_MS);
 rafId=raf(tick);
 later(finish,dur);
 var ctl={stop:stop,destroy:destroy,getState:getState};

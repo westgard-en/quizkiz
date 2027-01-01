@@ -8,6 +8,7 @@
  * 판정: |deg|<=1.5 완벽(100~120·연속 콤보+20/단계 최대+100) · <=4.0 좋아요(50~70) · 그 외 와장창(0)
  * 부스터: 짧은 110/100 · 긴 모드는 10초 480/240 기준 선형 스케일(30초 1440/720·60초 2880/1440) → +6%/+3%
  * v3.10.1: 유리 반사광을 은은한 반투명 그라데이션으로(그림 안 가림) · 확정 버튼 '확정' 한 줄 · 좌우 버튼 여유 패딩·반응형·회전 화살표 아이콘 잘림 수정
+ * v3.10.3: 시작 명령 배너("맞춰!" 버스트) 삭제 — banner 단계 없이 시작 즉시 play · getState().bannerShown 제거
  * stats={score,baseScore,boosterRate,boosterTier,rounds,perfect,good,crash,combo,maxCombo,bestError,lastVerdict,lastError,lastPoints,mode,durationMs}
  */
 (function(root){
@@ -15,7 +16,7 @@
 var GID='frame-level',GNAME='삐뚤어진 액자 딱!',GEMO='🖼️',KEYPREFIX='fl';
 var SATTR='data-qk-style',SVALUE='frame-level',SVGNS='http://www.w3.org/2000/svg';
 var DEFMS=4500,MINMS=3000,MAXMS=60000,LONG_MIN=8000;
-var BANNER_MS=450,REACT_MS=520,CRASH_MS=760,AUTO_REACT_MS=430;
+var REACT_MS=520,CRASH_MS=760,AUTO_REACT_MS=430;
 var PERFECT_DEG=1.5,GOOD_DEG=4.0,TILT_MIN=12,TILT_MAX=28,ANGLE_LIMIT=45;
 var NUDGE=1.4,KICK=7,ACC=110,MAXV=30,DAMP=16,SNAP_ZONE=1.1,SNAP_RATE=2.4,DRAG_SENS=0.14;
 var BOOST_REF_HI=480,BOOST_REF_MID=240,BOOST_SHORT_HI=110,BOOST_SHORT_MID=100;
@@ -189,15 +190,6 @@ pl(g,'M25 16 A9 9 0 1 0 20 8.6','currentColor',3.4);
 pg(g,'15.5,4.2 22.6,8.8 16,13.6','currentColor');
 return s;
 }
-function buildBurst(){
-var s=sv('svg',{class:'frl-burst',viewBox:'0 0 200 130','aria-hidden':'true',focusable:'false'});
-var pts=[],i,a,r;
-for(i=0;i<18;i++){a=Math.PI*2*i/18-Math.PI/2;r=(i%2===0)?62:44;pts.push((100+Math.cos(a)*r*1.42).toFixed(1)+','+(65+Math.sin(a)*r*0.9).toFixed(1));}
-pg(s,pts.join(' '),'#E9512E','#FFE454',5);
-for(i=0;i<5;i++){a=i*Math.PI*2/5+0.45;ci(s,+(100+Math.cos(a)*86).toFixed(1),+(65+Math.sin(a)*50).toFixed(1),3.6,'#FFE454');}
-return s;
-}
-
 var CSS_TEXT=`.frl-root,.frl-root *,.frl-root *::before,.frl-root *::after{box-sizing:border-box}
 .frl-root{position:relative;width:100%;height:100%;min-height:0;overflow:hidden;display:flex;align-items:center;justify-content:center;padding:clamp(6px,1.6vw,16px);color:#4a3524;line-height:1.15;font-family:"Jua","Pretendard","Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",sans-serif;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;background:radial-gradient(120% 90% at 50% 0,#fff4e2,#f2d9bc 60%,#e3be9b)}
 .frl-card{position:relative;display:flex;flex-direction:column;width:min(100%,560px);height:min(100%,760px);min-height:0;overflow:hidden;border-radius:24px;border:4px solid #b98b52;background:linear-gradient(180deg,#fff8ec,#f6e1c6);box-shadow:0 14px 32px #5a3a1e59,inset 0 0 0 2px #fffdf5,inset 0 0 0 7px #f3ddbd}
@@ -240,10 +232,6 @@ var CSS_TEXT=`.frl-root,.frl-root *,.frl-root *::before,.frl-root *::after{box-s
 .frl-badge-c{top:58%;color:#d8342a;font-size:clamp(34px,6.4vh,52px);letter-spacing:-.02em;transform:translate(-50%,-50%) rotate(-6deg);animation:frl-bpop .7s ease-out both}
 .frl-dust{position:absolute;width:clamp(26px,5vh,44px);height:clamp(26px,5vh,44px);border-radius:50%;background:radial-gradient(circle at 40% 35%,#fff8e8,#e7d2ae 68%,#e7d2ae00);opacity:0;animation:frl-dust .76s ease-out both}
 .frl-crack{position:absolute;left:50%;top:54%;width:min(46%,190px);transform:translate(-50%,-50%) rotate(-8deg);opacity:.85;animation:frl-crack .76s ease-out both}
-.frl-banner{position:absolute;left:50%;top:42%;z-index:12;display:flex;align-items:center;justify-content:center;width:min(86%,380px);aspect-ratio:200/130;transform:translate(-50%,-50%) rotate(-5deg);pointer-events:none;transition:opacity .2s,transform .2s}
-.frl-banner[data-show="0"]{opacity:0;visibility:hidden;transform:translate(-50%,-50%) rotate(-5deg) scale(1.05)}
-.frl-burst{position:absolute;inset:0;width:100%;height:100%;display:block;filter:drop-shadow(0 6px 0 #5a241459);animation:frl-burst .26s cubic-bezier(.2,.9,.3,1.2) both}
-.frl-banner-txt{position:relative;z-index:1;font-size:clamp(52px,12vh,92px);font-weight:900;letter-spacing:-.03em;color:#ffe454;-webkit-text-stroke:7px #d5312b;paint-order:stroke fill;text-shadow:0 8px 0 #8e1c18,0 12px 16px #46140a66;line-height:1;white-space:nowrap}
 .frl-ctrl{position:relative;z-index:6;display:flex;align-items:stretch;gap:clamp(6px,2vw,10px);padding:8px clamp(14px,4vw,18px) 12px}
 .frl-arrowbtn{flex:0 0 auto;width:clamp(54px,15.5vw,74px);height:clamp(56px,8.6vh,68px);min-width:0;padding:0 2px;border-radius:18px;border:2.5px solid #c49355;background:linear-gradient(180deg,#fffdf6,#f6e3c4);box-shadow:0 4px 0 #b98b52;color:#6b4a22;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;touch-action:none;-webkit-tap-highlight-color:transparent;user-select:none}
 .frl-arrowbtn svg{width:clamp(22px,3.6vh,28px);height:clamp(22px,3.6vh,28px);display:block;overflow:visible;flex:0 0 auto}
@@ -275,7 +263,6 @@ var CSS_TEXT=`.frl-root,.frl-root *,.frl-root *::before,.frl-root *::after{box-s
 @keyframes frl-bpop{0%{opacity:0;transform:translate(-50%,-50%) rotate(-4deg) scale(.4)}26%{opacity:1;transform:translate(-50%,-50%) rotate(-4deg) scale(1.15)}70%{opacity:1;transform:translate(-50%,-50%) rotate(-4deg) scale(1)}100%{opacity:0;transform:translate(-50%,-66%) rotate(-4deg) scale(1.04)}}
 @keyframes frl-dust{0%{opacity:0;transform:translateY(14px) scale(.4)}25%{opacity:.95}100%{opacity:0;transform:translateY(-16px) scale(1.5)}}
 @keyframes frl-crack{0%{opacity:0}25%,80%{opacity:.85}100%{opacity:0}}
-@keyframes frl-burst{0%{opacity:0;transform:scale(.4) rotate(-14deg)}100%{opacity:1;transform:none}}
 @keyframes frl-fade{from{opacity:0}to{opacity:1}}
 @media (hover:none),(max-width:820px){.frl-hint-pc{display:none}.frl-hint-mo{display:inline}.frl-ok .frl-kbd{display:none}}
 @media (max-width:360px){.frl-ctrl{gap:6px;padding-left:12px;padding-right:12px}.frl-arrowbtn{width:54px}.frl-ok{font-size:19px}}
@@ -298,7 +285,7 @@ var shortMode=dur<LONG_MIN;
 var finCb=typeof opts.onFinish==='function'?opts.onFinish:null;
 var th=boostTh(dur,shortMode);
 var reduceMotion=false;try{reduceMotion=!!(root.matchMedia&&root.matchMedia('(prefers-reduced-motion: reduce)').matches);}catch(e){}
-var finished=false,stopped=false,destroyed=false,phase='banner';
+var finished=false,stopped=false,destroyed=false,phase='play';
 var deg=0,vel=0,nearNow=false;
 var holdKeyL=false,holdKeyR=false,holdBtnL=false,holdBtnR=false;
 var dragId=null,dragX=0,dragDeg=0;
@@ -317,7 +304,7 @@ function vibrate(ms){if(root.navigator&&typeof root.navigator.vibrate==='functio
 /* ── 스타일·DOM ── */
 ensureStyle();
 var rE=mk('div','frl-root');
-rE.setAttribute('data-qk-game',GID);rE.setAttribute('role','group');rE.setAttribute('aria-label',GNAME+' 미니게임');rE.setAttribute('data-phase','banner');
+rE.setAttribute('data-qk-game',GID);rE.setAttribute('role','group');rE.setAttribute('aria-label',GNAME+' 미니게임');rE.setAttribute('data-phase','play');
 if(reduceMotion)rE.setAttribute('data-reduce','1');
 var card=mk('div','frl-card');
 var hud=mk('div','frl-hud');
@@ -340,7 +327,6 @@ var fO=buildFrameSvg();dE.appendChild(fO.svg);wE.appendChild(dE);stG.appendChild
 var paintG=fO.paint;
 var sE=mk('div','frl-sparkle');sE.setAttribute('data-art','sparkle-fx');stG.appendChild(sE);
 var cE=mk('div','frl-crashfx');cE.setAttribute('data-art','crash-fx');stG.appendChild(cE);
-var bE=mk('div','frl-banner');bE.setAttribute('data-art','command-banner');bE.setAttribute('data-show','1');bE.setAttribute('aria-hidden','true');bE.appendChild(buildBurst());bE.appendChild(mk('span','frl-banner-txt','맞춰!'));stG.appendChild(bE);
 var lv=mk('div','frl-live');lv.setAttribute('role','status');lv.setAttribute('aria-live','polite');stG.appendChild(lv);
 var ctrl=mk('div','frl-ctrl');ctrl.setAttribute('data-art','control-pad');
 var bL=mk('button','frl-arrowbtn frl-nudge-l');bL.type='button';bL.setAttribute('data-art','nudge-left');bL.setAttribute('aria-label','왼쪽으로 미세 회전 (←, A)');bL.appendChild(buildRotArrow(-1));bL.appendChild(mk('small','','왼쪽'));
@@ -380,7 +366,6 @@ sn.connect(flt);flt.connect(g);g.connect(c.destination);sn.start(t0);sn.stop(t0+
 }catch(e){}
 }
 function sTick(){tone(1080,26,'triangle',0.032);}
-function sPop(){tone(520,70,'square',0.045,0,780);}
 function sPerfect(){tone(1318,110,'sine',0.11,0);tone(1568,130,'sine',0.11,85);tone(2093,240,'sine',0.1,170);}
 function sGood(){tone(784,100,'sine',0.09,0);tone(988,170,'sine',0.09,85);}
 function sCrash(){noise(420,0.22,900,0.7);tone(110,260,'triangle',0.2,0,52);noise(240,0.12,300,1.2);}
@@ -497,7 +482,6 @@ var t=nowT(),elapsed=t-startedAt,left=dur-elapsed;
 if(left<0)left=0;
 bf.style.width=(left/dur*100).toFixed(2)+'%';
 bW.classList.toggle('frl-low',left<=Math.min(1200,dur*0.25));
-if(phase==='banner'&&elapsed>=BANNER_MS){phase='play';rE.setAttribute('data-phase','play');bE.setAttribute('data-show','0');sPop();}
 if(left<=0)timeUp();
 if(!runningNow())return;
 if(phase==='play'){var dt=Math.min(0.05,(t-lastT)/1000);if(dt<0)dt=0;updateAngle(t,dt);}
@@ -567,7 +551,7 @@ angleDeg:r3(deg),vel:r3(vel),rounds:rounds,perfect:perfects,good:goods,crash:cra
 bestError:rounds?r3(bestErr):null,lastVerdict:lastVerdict,lastError:r3(lastErr),lastPoints:lastPts,
 painting:paintingIdx>=0?PAINT_KEYS[paintingIdx]:null,muted:muted,mode:shortMode?'short':'long',
 durationMs:dur,timeLeftMs:live?Math.max(0,Math.round(dur-(nowT()-startedAt))):0,
-bannerShown:bE.getAttribute('data-show')==='1'};
+};
 }
 
 function onKeyDown(e){
@@ -656,9 +640,9 @@ bM.addEventListener('click',onMute,false);
 var ctrl={stop:stop,destroy:destroy,getState:getState};
 activeCtrl=ctrl;
 setupRound(true);
-rE.setAttribute('data-phase','banner');
+rE.setAttribute('data-phase','play');
 bf.style.width='100%';
-say('맞춰! 기울어진 액자를 수평으로 딱 맞추세요.');
+say('기울어진 액자를 수평으로 맞추세요.');
 startedAt=nowT();lastT=startedAt;
 rafId=raf(tick);
 endTimer=later(timeUp,dur);

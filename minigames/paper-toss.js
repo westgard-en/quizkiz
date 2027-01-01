@@ -10,6 +10,7 @@
 * 부스터(10초): 15점↑ +6% / 9~14점 +3% / 그 외 0 (30초 45/27 · 60초 90/54) · 아트: 크래프트 종이 콜라주 교실(data-art)
 * v3.10.0: ① 포물선 궤적 점선은 올라가는 구간(상향)만 표시 — 꼭짓점 이후 하향은 숨김 ② 칠판의 '골인!'·'슛!'·화살표 낙서 제거 → 현재 점수만 크게 기록(.ppt-chalk-score)
 * v3.10.2: 휴지 든 손을 투명 WebP 스프라이트(./assets/minigames/paper-toss/hand-toss.webp · 512×512)로 교체 — 손 안의 종이 뭉치 위치를 공 중심(12%·77.5%)에 맞추고, 날아가는 동안 손은 스냅 후 숨김 · 로드 실패 시 기존 SVG 폴백
+* v3.10.3: 던지는 스냅 모션(ppt-handsnap 250→230ms)을 오른쪽 수평이 아니라 발사 각도(74°)를 따라 오른쪽 위 대각선으로 이동(최대 +23px·-80px · 42%에서 +12px·-42px로 공 초기 궤적과 동행) + 스냅 회전(최대 +26°)으로 변경
 */
 (function(root){
 'use strict';
@@ -212,9 +213,9 @@ var CSS_TEXT=`.ppt,.ppt *,.ppt *::before,.ppt *::after{box-sizing:border-box}
 .ppt[data-hand-img="fail"] .ppt-handfb{display:block}
 .ppt[data-hand-img="fail"] .ppt-hand{width:34%}
 .ppt-charging .ppt-hand{transition:transform 70ms ease-out}
-.ppt-hand.ppt-throw{animation:ppt-handsnap 250ms cubic-bezier(.2,.85,.3,1) both}
+.ppt-hand.ppt-throw{animation:ppt-handsnap 230ms cubic-bezier(.2,.85,.3,1) both}
 .ppt-handsvg{display:block;width:100%;height:100%;overflow:visible}
-@keyframes ppt-handsnap{0%{transform:translate(-50%,-50%) translate(-12px,9px) rotate(-7deg);opacity:1}24%{transform:translate(-50%,-50%) translate(10px,-9px) rotate(8deg) scale(1.02);opacity:.7}45%{transform:translate(-50%,-50%) translate(20px,-18px) rotate(15deg) scale(1.03);opacity:0}100%{transform:translate(-50%,-50%) translate(5px,-3px) rotate(3deg);opacity:0}}
+@keyframes ppt-handsnap{0%{transform:translate(-50%,-50%) translate(-12px,9px) rotate(-7deg);opacity:1}16%{transform:translate(-50%,-50%) translate(3px,-13px) rotate(4deg) scale(1.02);opacity:1}42%{transform:translate(-50%,-50%) translate(12px,-42px) rotate(15deg) scale(1.05);opacity:.92}64%{transform:translate(-50%,-50%) translate(19px,-66px) rotate(22deg) scale(1.04);opacity:.5}80%{transform:translate(-50%,-50%) translate(23px,-80px) rotate(26deg) scale(1.02);opacity:0}100%{transform:translate(-50%,-50%) translate(23px,-80px) rotate(26deg);opacity:0}}
 .ppt-ball{position:absolute;left:12%;top:77.5%;width:9.5%;aspect-ratio:1;z-index:4;pointer-events:none;opacity:0;transform:translate(-50%,-50%) translate(calc(var(--ppt-pull,0) * -9px),calc(var(--ppt-pull,0) * 7px)) rotate(var(--ppt-rot,0deg));filter:drop-shadow(0 3px 3px rgba(60,40,20,.4))}
 .ppt-charging .ppt-ball{transition:transform 70ms ease-out}
 .ppt-ball-svg{display:block;width:100%;height:100%}

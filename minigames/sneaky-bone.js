@@ -6,7 +6,7 @@
  * · 비DOM container → console.warn + no-op · durationMs 비유효(NaN·<=0·비숫자) → 4500 · 숫자 → clamp(3000~60000)
  * · onFinish(score, { score, baseScore, boosterRate, boosterTier, mode, bones, misses, rounds, combo, maxCombo, distancePct, maxSpeedBonus, durationMs })
  *   자연 종료 시 정확히 1회 · stop()/destroy() 는 0회 · destroy() 는 루트 DOM·스타일 제거
- * · 시작 직후 0.45초 "멈춰!" / "살금살금!" 대형 배너 → SLEEP(쿨쿨) 중 홀드로 뼈다귀 당김(60%/초, 누적)
+ * · 시작 즉시 플레이(대형 명령 배너 없음 — v3.10.3에서 "멈춰!" 배너 삭제) → SLEEP(쿨쿨) 중 홀드로 뼈다귀 당김(60%/초, 누적)
  *   WARN(0.36~0.44초: 귀 쫑긋·눈꺼풀 꿈틀·"...?") → AWAKE: 누르고 있으면(유지·새 누름) "컹!" 깜짝 실패(뼈다귀 튕김·콤보 0)
  * · 조작: pointerdown 유지 / pointerup·pointercancel 떼기(무대 전체+하단 패드) · PC Space 유지/떼기(e.repeat·입력 중 키 무시)
  * · 점수 = 뼈다귀 당긴 거리 60 + 성공 속도 보너스 최대 40(이상 시간 대비) + 연속 성공 보너스 5×(콤보-1, 최대 4콤보) · 성공할수록 잠 시간↓·깨어 있기↓(경계↑)
@@ -16,12 +16,14 @@
  * · 아트: 따뜻한 동화 수채화/파스텔 벡터(노랑 #fff3d1·민트 #d6f3e8·따뜻한 갈색 #a8764f, 수채 얼룩·종이결) · data-art 부착
  * · v3.10.1 디자인 전면 수정: 무서운 불독(얼굴 위쪽=눈 위는 울타리 가림막 뒤로 숨고 입·아랫니·침이 보임 · 침 뚝뚝) · 손은 개 쪽이 아니라 아래쪽(플레이어 쪽)에서 뼈다귀를 잡는 깔끔한 둥근 만화 손
  * · v3.10.2: 불독·손을 투명 WebP 스프라이트로 교체 — assets/minigames/sneaky-bone/{bulldog-closed,bulldog-bark,hand-reach}.webp (같은 캔버스 512×512 · 잘 때↔으르렁 전환 점프 0 · 로드 실패 시 기존 SVG 폴백)
+ * · v3.10.3: ① "...?"(snb-say)·"!"(snb-bang) 경고 배지 크기·대비 확대(22→40px · 56→96px, 굵은 테두리·흰 외곽선) ② 손 스프라이트를 손등이 보이고 손가락으로 뼈다귀 오른쪽 끝을 위에서 감아 잡는 포즈로 교체 ③ 시작 명령 배너("멈춰!"·"살금살금!") 삭제 — splash 단계 없이 바로 play
  */
 (function(root){
 'use strict';
 var GID='sneaky-bone',GNAME='🦴 멍멍이 몰래 뼈다귀!',GEMO='🦴',KPREFIX='sn';
 var SATTR='data-qk-style',SVALUE='sneaky-bone',SVGNS='http://www.w3.org/2000/svg';
-var DEFMS=4500,MINMS=3000,MAXMS=60000,LONGMS=8000,SPLASH_MS=450;
+
+var DEFMS=4500,MINMS=3000,MAXMS=60000,LONGMS=8000;
 var SLEEP0=1100,SLEEP_MIN=560,SLEEP_STEP=80,WARN_MIN=360,WARN_MAX=440;
 var AWAKE0=520,AWAKE_MIN=380,AWAKE_STEP=20,PULL_RATE=60;
 var DIST_PTS=60,SPEED_PTS=40,COMBO_PTS=5,COMBO_CAP=4;
@@ -287,15 +289,15 @@ var CSS_TEXT=`.snb-root,.snb-root *,.snb-root *::before,.snb-root *::after{box-s
 .snb-z1{font-size:clamp(18px,3vh,24px)}
 .snb-z2{font-size:clamp(14px,2.2vh,18px);animation-delay:.25s}
 .snb-z3{font-size:clamp(11px,1.7vh,14px);animation-delay:.5s}
-.snb-say{position:absolute;z-index:5;left:71%;top:5%;padding:4px 10px 5px;border-radius:14px 14px 14px 4px;background:#fffdf5;border:2px solid #a8764f;color:#8a5a38;font-weight:900;font-size:clamp(16px,2.8vh,22px);white-space:nowrap;pointer-events:none;display:none;box-shadow:0 2px 0 rgba(168,118,79,.35)}
+.snb-say{position:absolute;z-index:5;left:auto;right:1%;top:2.5%;padding:6px 14px 7px;border-radius:20px 20px 20px 5px;background:#fffdf5;border:3px solid #8a5228;color:#7a3c18;font-weight:900;font-size:clamp(30px,5.2vh,40px);line-height:1.05;white-space:nowrap;pointer-events:none;display:none;text-shadow:0 2px 0 #fff;box-shadow:0 3px 0 rgba(138,82,40,.45),0 6px 14px rgba(120,82,48,.28)}
 .snb-root[data-dog="warn"] .snb-say{display:block;animation:snb-pop .28s cubic-bezier(.2,1.5,.4,1) both}
-.snb-bang{position:absolute;z-index:5;left:8%;top:7%;font-size:clamp(34px,6.6vh,56px);font-weight:900;line-height:1;color:#d2553f;text-shadow:0 0 6px #fff,0 0 12px #fff,0 3px 0 #fff;display:none;pointer-events:none}
+.snb-bang{position:absolute;z-index:5;left:5%;top:2.5%;font-size:clamp(60px,11.4vh,100px);font-weight:900;line-height:1;color:#d2361f;text-shadow:0 0 8px #fff,0 0 16px #fff,0 4px 0 #fff,0 -4px 0 #fff,4px 0 0 #fff,-4px 0 0 #fff,4px 4px 0 #fff,-4px 4px 0 #fff,4px -4px 0 #fff,-4px -4px 0 #fff,0 9px 14px rgba(120,50,30,.38);display:none;pointer-events:none}
 .snb-root[data-dog="awake"] .snb-bang,.snb-root[data-dog="bark"] .snb-bang{display:block;animation:snb-pop .26s cubic-bezier(.2,1.6,.4,1) both}
 .snb-bone{position:absolute;z-index:5;left:63%;top:45%;width:clamp(104px,28%,150px);transform:translate(-50%,-50%) rotate(-14deg);pointer-events:none;will-change:transform;filter:drop-shadow(0 4px 4px rgba(120,82,48,.28))}
 .snb-bonesvg{display:block;width:100%;height:auto}
 .snb-bone-fly{animation:snb-bonefly .64s cubic-bezier(.2,.7,.4,1) both}
 .snb-bone-got{animation:snb-bonegot .34s ease-out both}
-.snb-hand{position:absolute;left:54%;top:-14%;width:104%;transform:translate(-50%,0) rotate(-4deg);transform-origin:50% 100%;opacity:0;transition:opacity .08s ease;pointer-events:none}
+.snb-hand{position:absolute;left:92.5%;top:-31%;width:90%;transform:translate(-50%,0) rotate(-4deg);transform-origin:50% 100%;opacity:0;transition:opacity .08s ease;pointer-events:none}
 .snb-handimg{display:block;width:100%;height:auto;pointer-events:none}
 .snb-handfb{display:none}
 .snb-root[data-hand-img="fail"] .snb-handimg{display:none}
@@ -308,11 +310,6 @@ var CSS_TEXT=`.snb-root,.snb-root *,.snb-root *::before,.snb-root *::after{box-s
 .snb-fx{position:absolute;inset:0;z-index:7;pointer-events:none;overflow:hidden}
 .snb-fl{position:absolute;transform:translate(-50%,-50%);font-weight:900;font-size:clamp(18px,3.2vh,26px);color:#4f8f77;text-shadow:0 2px 0 #fff,0 -2px 0 #fff,2px 0 0 #fff,-2px 0 0 #fff,0 6px 10px rgba(120,88,52,.3);white-space:nowrap;animation:snb-float .92s ease-out both}
 .snb-fl-gold{color:#d98a2b}
-.snb-splash{position:absolute;inset:0;z-index:12;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;pointer-events:none;background:radial-gradient(62% 46% at 50% 50%,rgba(255,243,209,.94),rgba(255,243,209,0) 74%);animation:snb-splashin .26s cubic-bezier(.2,1.4,.4,1) both;transition:opacity .18s ease,visibility 0s linear .18s}
-.snb-root[data-phase="play"] .snb-splash,.snb-root[data-phase="finished"] .snb-splash,.snb-root[data-phase="stopped"] .snb-splash,.snb-root[data-phase="destroyed"] .snb-splash{opacity:0;visibility:hidden}
-.snb-splash-top{font-size:clamp(20px,4.6vh,34px);font-weight:900;color:#4f8f77;letter-spacing:.02em;transform:rotate(-5deg);text-shadow:0 2px 0 #fff,0 -2px 0 #fff,2px 0 0 #fff,-2px 0 0 #fff}
-.snb-splash-big{font-size:clamp(54px,15.5vh,106px);font-weight:900;color:#d9743a;letter-spacing:-.03em;transform:rotate(-4deg);line-height:1;text-shadow:0 3px 0 #fff,0 -3px 0 #fff,3px 0 0 #fff,-3px 0 0 #fff,0 0 18px #fff3d1,0 8px 14px rgba(168,118,79,.35)}
-.snb-splash-sub{margin-top:5px;padding:3px 12px 4px;border-radius:999px;background:rgba(255,253,245,.85);border:1.5px solid #e0c39a;font-size:clamp(11px,1.9vh,14px);font-weight:800;color:#8a6646}
 .snb-padwrap{position:relative;z-index:5;padding:10px clamp(10px,3vw,14px) 0}
 .snb-pad{position:relative;width:100%;height:clamp(92px,15vh,124px);min-height:84px;border-radius:26px;border:2.5px solid #fffaf0;background:linear-gradient(180deg,#fffdf4 0%,#ffeec9 55%,#f3d49b 100%);box-shadow:0 5px 0 #c99a62,0 9px 18px rgba(120,88,52,.25),inset 0 2px 0 #fff,inset 0 0 0 6px rgba(255,255,255,.35);color:#7a5235;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;transition:transform 70ms ease-out,box-shadow 70ms ease-out,filter 70ms ease-out}
 .snb-pad::before{content:"";position:absolute;inset:9px;border-radius:18px;border:2px dashed rgba(200,154,98,.55);pointer-events:none}
@@ -345,7 +342,6 @@ var CSS_TEXT=`.snb-root,.snb-root *,.snb-root *::before,.snb-root *::after{box-s
 @keyframes snb-bonegot{0%{transform:translate(-50%,-50%) scale(1) rotate(-4deg)}55%{transform:translate(-50%,-50%) scale(1.18) rotate(8deg)}100%{transform:translate(-50%,-50%) scale(.2) rotate(30deg);opacity:0}}
 @keyframes snb-barkpop{0%{transform:translate(-50%,-50%) scale(.3) rotate(-12deg);opacity:0}28%{transform:translate(-50%,-50%) scale(1.22) rotate(3deg);opacity:1}60%{transform:translate(-50%,-50%) scale(1) rotate(-2deg);opacity:1}100%{transform:translate(-50%,-58%) scale(1.04) rotate(0);opacity:1}}
 @keyframes snb-float{0%{transform:translate(-50%,-30%) scale(.5);opacity:0}22%{transform:translate(-50%,-60%) scale(1.1);opacity:1}60%{transform:translate(-50%,-90%) scale(1);opacity:1}100%{transform:translate(-50%,-150%) scale(.96);opacity:0}}
-@keyframes snb-splashin{0%{transform:scale(.6) rotate(-6deg);opacity:0}62%{transform:scale(1.08) rotate(1deg);opacity:1}100%{transform:scale(1) rotate(0);opacity:1}}
 @keyframes snb-fade{0%{opacity:0}100%{opacity:1}}
 @keyframes snb-up{0%{opacity:0;transform:translateY(22px) scale(.95)}100%{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.snb-root *{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}`;
@@ -365,11 +361,11 @@ var mode=dur<LONGMS?'short':'long';
 var finCb=typeof opts.onFinish==='function'?opts.onFinish:null;
 var th=boostTh(dur);
 var reduceMotion=false;try{reduceMotion=!!(root.matchMedia&&root.matchMedia('(prefers-reduced-motion: reduce)').matches);}catch(e){}
-var finished=false,stopped=false,destroyed=false,phase='splash',dogState='sleep';
+var finished=false,stopped=false,destroyed=false,phase='play',dogState='sleep';
 var keyHeld=false,ptrHeld=false,ptrId=null,muted=false,userActed=false;
 var progress=0,level=1,bones=0,misses=0,combo=0,maxCombo=0,rounds=0,pulledPct=0,speedMax=0,baseScore=0,finalScore=0;
 var boneStartedAt=0,idealMs=nominalIdeal(1);
-var startedAt=nowT(),lastT=startedAt,endAt=startedAt+dur,splashUntil=startedAt+SPLASH_MS,stateUntil=splashUntil;
+var startedAt=nowT(),lastT=startedAt,endAt=startedAt+dur,stateUntil=startedAt;
 var stepAcc=0,stepSide=0,padOn=false;
 var lastScoreTxt='',lastBoneTxt='',lastComboTxt='';
 var timers=new Set(),rafId=0,actx=null,noiseBuf=null,seed=24680,closeTimer=0;
@@ -385,7 +381,7 @@ var rootEl=mk('div','snb-root');
 rootEl.setAttribute('data-qk-game',GID);
 rootEl.setAttribute('role','group');
 rootEl.setAttribute('aria-label',GNAME+' 미니게임');
-rootEl.setAttribute('data-phase','splash');
+rootEl.setAttribute('data-phase','play');
 rootEl.setAttribute('data-dog','sleep');
 rootEl.setAttribute('data-hold','0');
 if(reduceMotion)rootEl.setAttribute('data-reduce','1');
@@ -423,11 +419,6 @@ boneEl.appendChild(handEl);
 stage.appendChild(boneEl);
 var barkEl=mk('div','snb-bark','컹!');barkEl.setAttribute('data-art','bark-text');barkEl.setAttribute('aria-hidden','true');stage.appendChild(barkEl);
 var fxEl=mk('div','snb-fx');fxEl.setAttribute('aria-hidden','true');stage.appendChild(fxEl);
-var splash=mk('div','snb-splash');splash.setAttribute('data-art','command-banner');
-splash.appendChild(mk('span','snb-splash-top','살금살금!'));
-splash.appendChild(mk('span','snb-splash-big','멈춰!'));
-splash.appendChild(mk('span','snb-splash-sub','눈 뜨면 바로 손 떼기!'));
-stage.appendChild(splash);
 
 var padWrap=mk('div','snb-padwrap');
 padEl=mk('div','snb-pad');padEl.setAttribute('data-art','cushion-pad');padEl.setAttribute('aria-hidden','true');
@@ -601,9 +592,7 @@ if(!runningNow())return;
 var now=nowT();
 var dt=Math.min(60,Math.max(0,now-lastT))/1000;
 lastT=now;
-if(phase==='splash'){
-if(now>=splashUntil){phase='play';rootEl.setAttribute('data-phase','play');beginBone(now);}
-}else if(phase==='play'){
+if(phase==='play'){
 stepDog(now,dt);
 }
 if(runningNow()){updateBar(now);render();rafId=raf(tick);}
@@ -731,7 +720,7 @@ held:held(),progress:r3(progress/100),progressPct:r3(progress),level:level,round
 score:finished?finalScore:liveScore(),baseScore:baseScore,liveScore:liveScore(),boosterRate:rate,boosterTier:tierFor(rate),
 pulledPct:Math.round(pulledPct),maxSpeedBonus:speedMax,durationMs:dur,
 timeLeftMs:live?Math.max(0,Math.min(dur,endAt-now)):0,
-splashLeftMs:phase==='splash'?Math.max(0,splashUntil-now):0,
+splashLeftMs:0,
 stateLeftMs:live?Math.max(0,stateUntil-now):0,
 boneX:r3(bp.x/100),boneY:r3(bp.y/100),muted:muted,stageW:stage.clientWidth||0,stageH:stage.clientHeight||0};
 }
@@ -745,6 +734,7 @@ document.addEventListener('pointerup',onUp,false);
 document.addEventListener('pointercancel',onUp,false);
 if(root.addEventListener)root.addEventListener('blur',onBlur,false);
 updateBar(startedAt);
+beginBone(startedAt);
 render();
 rafId=raf(tick);
 later(deadline,dur);
